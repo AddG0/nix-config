@@ -81,6 +81,8 @@ function Panel() {
   const [storedFlags, setStoredFlags] = useState("");
   const [selVrr, setSelVrr] = useState(false);
   const [selHdr, setSelHdr] = useState(false);
+  // Which screen the mode state describes; Apply waits for it to match the pick.
+  const [modesFor, setModesFor] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -119,6 +121,17 @@ function Panel() {
   useEffect(() => {
     if (!selected) return undefined;
     let stale = false;
+    // Cleared up front so a failed load never leaves the last screen's modes on offer.
+    setResolutions([]);
+    setRefresh({});
+    setStoredMode("");
+    setStoredFlags("");
+    setCaps({});
+    setSelRes(AUTO);
+    setSelHz(0);
+    setSelVrr(false);
+    setSelHdr(false);
+    setModesFor(null);
     (async () => {
       try {
         const m = await call("load_modes", selected);
@@ -142,6 +155,7 @@ function Panel() {
         const { res, hz } = parseMode(m.mode);
         setSelRes(m.resolutions.includes(res) ? res : AUTO);
         setSelHz(ratesFor(m.refresh, AUTO).includes(hz) ? hz : 0);
+        setModesFor(selected);
       } catch (err) {
         if (!stale) setError(String(err?.message ?? err));
       }
@@ -330,7 +344,7 @@ function Panel() {
         ButtonItem,
         {
           layout: "below",
-          disabled: busy || !changed,
+          disabled: busy || !changed || (!!selected && modesFor !== selected),
           onClick: () =>
             confirm(
               "Restart Gaming Mode?",
