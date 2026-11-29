@@ -6,6 +6,7 @@
   steamBin,
   marker,
   sessionFlag,
+  drmRoot ? "/sys/class/drm",
 }: let
   # Not in XDG_RUNTIME_DIR: the pick has to outlive a reboot.
   displayState = ''"$HOME/.local/state/gamescope-display"'';
@@ -17,7 +18,7 @@
   activeDisplay = ''"''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gamescope-display-active"'';
 
   drmTools = ''
-    drm=/sys/class/drm
+    drm=${drmRoot}
 
     card_of() {
       local path base
@@ -90,7 +91,7 @@
       local conn=$1 card name
       card=$(card_of "$conn") || { printf '%s' "$conn"; return 0; }
       name=$(edid-decode <"$drm/$card-$conn/edid" 2>/dev/null |
-        awk -F"'" '/Display Product Name/ { gsub(/[[:space:]]+$/, "", $2); print $2; exit }')
+        awk -F"'" '!done && /Display Product Name/ { gsub(/[[:space:]]+$/, "", $2); print $2; done = 1 }')
       printf '%s' "''${name:-$conn}"
     }
 
@@ -276,6 +277,7 @@
           ;;
         # VRR is a connector property; HDR is only in the EDID, and a panel may
         # declare it in either a CTA metadata block or a DisplayID EOTF pair.
+        # awk reads to the end: exiting early SIGPIPEs modetest, and pipefail ends the script.
         --caps)
           conn=$(connector_for "''${2:-}") || exit 0
           card=$(card_of "$conn") || exit 0
@@ -283,7 +285,7 @@
           vrr=$(modetest -M "$module" -c 2>/dev/null | awk -v want="$conn" '
             /^[0-9]+[ \t]/ { inc = ($4 == want); seen = 0 }
             inc && /vrr_capable:/ { seen = 1; next }
-            seen && $1 == "value:" { print $2; exit }
+            seen && !done && $1 == "value:" { print $2; done = 1 }
           ')
           hdr=0
           if edid-decode <"$drm/$card-$conn/edid" 2>/dev/null |
