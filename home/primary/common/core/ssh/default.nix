@@ -35,7 +35,7 @@
 in {
   programs.ssh.settings =
     {
-      # Mine, then whatever else the agent holds. Never a deny, gitlab.com
+      # Mine, then whatever else the agent holds. Never a deny, the forges
       # aside: a host that knows any of my keys gets in. IdentityFile accumulates across
       # matching blocks, so a block naming its own key is tried ahead of this
       # one rather than instead of it.
@@ -46,19 +46,18 @@ in {
         header = "Host ${hostString}";
         ForwardAgent = true;
       };
-      # The identity order from "*" already puts mine first here.
+      # Only mine: the shared mux socket keeps whichever account logs in first.
       "git" = {
         header = "Host gitlab.com github.com";
         User = "git";
+        IdentityFile = "~/.ssh/primary.pub";
+        IdentitiesOnly = true;
       };
-      # Only mine: the shared mux socket keeps whichever account logs in first.
       "gitlab" = {
         header = "Host gitlab.com";
         # gitlab.com:22 drops intermittently; altssh:443 is the same SSH.
         HostName = "altssh.gitlab.com";
         Port = 443;
-        IdentityFile = "~/.ssh/primary.pub";
-        IdentitiesOnly = true;
       };
     }
     // hostsAddrConfig;

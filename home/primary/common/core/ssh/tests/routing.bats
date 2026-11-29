@@ -18,3 +18,10 @@ opt() {
   assert_equal "$(opt "$sshConfig" port "$host")" "$sshPort"
   assert_equal "$(opt "$sshConfig" forwardagent "$host")" yes
 }
+
+@test "a forge logs in with only my key, never another key the agent holds" {
+  for forge in github.com gitlab.com; do
+    assert_equal "$(opt "$sshConfig" identitiesonly "$forge")" yes
+    assert_equal "$(opt "$sshConfig" identityfile "$forge" | sort -u)" "~/.ssh/primary.pub"
+  done
+}
