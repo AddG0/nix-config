@@ -1,0 +1,85 @@
+--- a/src/helpers/Monitor.cpp
++++ b/src/helpers/Monitor.cpp
+@@ -103,6 +103,8 @@
+         makeShared<SPoolBuffer>(Vector2D{static_cast<double>(constraints.width), static_cast<double>(constraints.height)}, FORMAT->format, static_cast<uint32_t>(stride));
+     pCaptureFrame = makeShared<CCExtImageCopyCaptureFrameV1>(pCaptureSession->sendCreateFrame());
+
++    frameTransform = WL_OUTPUT_TRANSFORM_NORMAL;
++    pCaptureFrame->setTransform([this](CCExtImageCopyCaptureFrameV1* r, auto transform) { frameTransform = transform; });
+     pCaptureFrame->setReady([this](CCExtImageCopyCaptureFrameV1* r) { captureReady(); });
+     pCaptureFrame->setFailed([this](CCExtImageCopyCaptureFrameV1* r, extImageCopyCaptureFrameV1FailureReason reason) { captureFailed(reason); });
+
+@@ -128,6 +130,11 @@
+         g_pHyprpicker->finish(1);
+     }
+
++    if (frameTransform != WL_OUTPUT_TRANSFORM_NORMAL) {
++        uprightCapture();
++        data = pLS->screenBuffer->paddedData;
++    }
++
+     const auto CAIROSTRIDE = static_cast<int32_t>(pLS->screenBuffer->pixelSize.x) * 4;
+     pLS->screenBuffer->surface =
+         cairo_image_surface_create_for_data(static_cast<unsigned char*>(data), CAIRO_FORMAT_ARGB32, pLS->screenBuffer->pixelSize.x, pLS->screenBuffer->pixelSize.y, CAIROSTRIDE);
+@@ -146,6 +153,45 @@
+     pCaptureSource.reset();
+ }
+
++// The compositor hands over the output's native buffer; turn it the way the output shows it, as grim does.
++void SMonitor::uprightCapture() {
++    const auto   BUF   = pLS->screenBuffer;
++    const auto*  SRC   = static_cast<const uint32_t*>(BUF->paddedData ? BUF->paddedData : BUF->data);
++    const size_t SRCW  = static_cast<size_t>(BUF->pixelSize.x);
++    const size_t SRCH  = static_cast<size_t>(BUF->pixelSize.y);
++    const bool   SWAP  = frameTransform & WL_OUTPUT_TRANSFORM_90;
++    const size_t DSTW  = SWAP ? SRCH : SRCW;
++    const size_t DSTH  = SWAP ? SRCW : SRCH;
++    const double ANGLE = (frameTransform & 3) * M_PI / 2;
++    const int    COS   = static_cast<int>(std::lround(std::cos(ANGLE)));
++    const int    SIN   = static_cast<int>(std::lround(std::sin(ANGLE)));
++    const int    FLIP  = frameTransform & WL_OUTPUT_TRANSFORM_FLIPPED ? -1 : 1;
++
++    auto*        dst = static_cast<uint32_t*>(malloc(DSTW * DSTH * 4));
++    if (!dst) {
++        Debug::log(CRIT, "Failed to allocate an upright capture buffer for output %s", name.c_str());
++        g_pHyprpicker->finish(1);
++    }
++
++    // Doubled coordinates keep pixel centres integral: upright = flip(rotate(native)) about the centre.
++    for (size_t y = 0; y < DSTH; ++y) {
++        for (size_t x = 0; x < DSTW; ++x) {
++            const long UX = (2 * static_cast<long>(x) + 1 - static_cast<long>(DSTW)) * FLIP;
++            const long UY = 2 * static_cast<long>(y) + 1 - static_cast<long>(DSTH);
++            const long BX = COS * UX + SIN * UY;
++            const long BY = -SIN * UX + COS * UY;
++            const auto SX = static_cast<size_t>((BX + static_cast<long>(SRCW) - 1) / 2);
++            const auto SY = static_cast<size_t>((BY + static_cast<long>(SRCH) - 1) / 2);
++            dst[y * DSTW + x] = SRC[SY * SRCW + SX];
++        }
++    }
++
++    if (BUF->paddedData)
++        free(BUF->paddedData);
++    BUF->paddedData = dst;
++    BUF->pixelSize  = Vector2D{static_cast<double>(DSTW), static_cast<double>(DSTH)};
++}
++
+ void SMonitor::captureFailed(extImageCopyCaptureFrameV1FailureReason reason) {
+     pCaptureFrame.reset();
+     pLS->screenBuffer.reset();
+--- a/src/helpers/Monitor.hpp
++++ b/src/helpers/Monitor.hpp
+@@ -34,6 +34,7 @@
+     void                capture();
+     void                captureReady();
+     void                captureFailed(extImageCopyCaptureFrameV1FailureReason reason);
++    void                uprightCapture();
+
+     SCaptureConstraints pendingConstraints;
+     SCaptureConstraints constraints;
+@@ -41,4 +42,5 @@
+     uint64_t            frameConstraintsGeneration = 0;
+     uint32_t            captureBytesPerPixel       = 0;
+     uint32_t            unknownFailureCount        = 0;
++    uint32_t            frameTransform             = WL_OUTPUT_TRANSFORM_NORMAL;
+ };
