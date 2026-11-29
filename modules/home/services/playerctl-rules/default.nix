@@ -165,7 +165,7 @@ in {
               RestartSec = 5;
             };
 
-            Install.WantedBy = ["default.target"];
+            Install.WantedBy = ["graphical-session.target"];
           }
       )
       cfg.players;
