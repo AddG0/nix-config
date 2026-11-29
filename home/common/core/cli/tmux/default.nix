@@ -123,6 +123,7 @@ in {
             set -g @catppuccin_window_number_position "right"
 
 
+            set -g @catppuccin_application_text " #{E:@pane_command_name}"
             set -g @catppuccin_directory_text "#{b:pane_current_path}"
             set -g @catppuccin_date_time_text " %I:%M %p %d/%m/%y "
           '';
@@ -165,6 +166,9 @@ in {
         }
       ];
     extraConfig = ''
+      # A pane's command without Nix's .<name>-wrapped[_] (macOS names panes by the file, Linux by a nested wrapper's argv0).
+      set -g @pane_command_name '#{s/^\.(.+)-wrapped_?$/\1/:pane_current_command}'
+
       # Stylix's tmux target is sourced after catppuccin and overwrites these.
       set -g pane-active-border-style 'fg=magenta,bg=default'
       set -g pane-border-style 'fg=brightblack,bg=default'

@@ -61,9 +61,7 @@ in {
 
         # Focusing the sidebar pane would rename the window to its binary; keep
         # its current name instead, else tmux's stock default.
-        # macOS tmux names panes by the executable file, so strip Nix's .<name>-wrapped;
-        # makeWrapper may also append a `_` to an internal bin.
-        set -g automatic-rename-format '#{?#{==:#{@pane_role},sidebar},#{window_name},#{?pane_in_mode,[tmux],#{s/^\.(.+)-wrapped_?$/\1/:pane_current_command}}#{?pane_dead,[dead],}}'
+        set -g automatic-rename-format '#{?#{==:#{@pane_role},sidebar},#{window_name},#{?pane_in_mode,[tmux],#{E:@pane_command_name}}#{?pane_dead,[dead],}}'
       '';
     }
   ];
