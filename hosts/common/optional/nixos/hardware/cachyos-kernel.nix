@@ -20,6 +20,7 @@
 # Generic BORE build by default; hosts may override with a march/LTO variant
 # (e.g. demon pins -lto-zen4). Don't force a march here — freya is Intel.
 {
+  config,
   pkgs,
   lib,
   ...
@@ -38,7 +39,11 @@
     config = {
       default_sched = lib.mkDefault "scx_lavd";
       # Autopilot, the default, core-compacts: it packs threads onto fewer cores.
-      scheds.scx_lavd.auto_mode = ["--performance"];
+      # --autopower follows the power profile; without power-profiles-daemon it would sit in balanced, so keep performance.
+      scheds.scx_lavd.auto_mode =
+        if config.services.power-profiles-daemon.enable
+        then ["--autopower"]
+        else ["--performance"];
     };
   };
 
