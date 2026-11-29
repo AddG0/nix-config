@@ -22,3 +22,9 @@ setup() {
   assert_success
   assert_line "GAME_OUTPUT_HDR=1"
 }
+
+@test "the game sees that the chain has run, so the default compat tool does not run it again" {
+  run "$gameOutput" "$reportChain"
+  assert_success
+  assert_line "STEAM_GAME_CHAIN=1"
+}

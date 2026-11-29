@@ -1,4 +1,4 @@
-# game-defaults' wrapper chain, focused-output's compositor queries, game-output's HDR lookup and
+# game-defaults' wrapper chain, the default compat tool, focused-output's compositor queries, game-output's HDR lookup and
 # ReShade preset rewriting, each against stubs; the cases live in the .bats files beside this.
 {
   harness,
@@ -86,6 +86,23 @@
     monitors = [panel];
     primaryMonitor = panel;
   };
+  reportChain = pkgs.writeShellScript "report-chain" ''
+    echo "STEAM_GAME_CHAIN=''${STEAM_GAME_CHAIN:-}"
+  '';
+
+  # A GE-Proton tree as the tool links it: manifest, compat entry, a proton and its files.
+  geTool = pkgs.runCommand "fake-ge-proton" {} ''
+    mkdir -p "$out/files/bin"
+    printf '"manifest"\n{\n  "commandline" "/proton %%verb%%"\n  "require_tool_appid" "4183110"\n}\n' >"$out/toolmanifest.vdf"
+    printf '"compatibilitytools" { "compat_tools" { "GE-Proton" {} } }\n' >"$out/compatibilitytool.vdf"
+    printf '#!/bin/sh\nexit 1\n' >"$out/proton"
+    touch "$out/files/bin/wine"
+  '';
+  compatTool = import ../compat-tool.nix {
+    inherit pkgs geTool;
+    gameDefaults = stub "game-defaults";
+    geProton = ''"$FAKE_PROTON"'';
+  };
   reportHdr = pkgs.writeShellScript "report-hdr" ''
     echo "GAME_OUTPUT_HDR=$GAME_OUTPUT_HDR"
   '';
@@ -132,7 +149,8 @@
     ."Look.ini"
     .source;
 in
-  harness.bats "steam-game-defaults" [./game-defaults.bats ./focused-output.bats ./game-output.bats ./reshade.bats] {
+  harness.bats "steam-game-defaults" [./game-defaults.bats ./focused-output.bats ./game-output.bats ./reshade.bats ./compat-tool.bats] {
     gameDefaults = lib.getExe gameDefaults;
-    inherit game focusedOutput gameOutput reportHdr reportMode presetOut presetWant;
+    compatTool = compatTool.tool;
+    inherit game focusedOutput gameOutput reportHdr reportMode reportChain presetOut presetWant;
   }

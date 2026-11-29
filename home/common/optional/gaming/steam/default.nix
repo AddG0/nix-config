@@ -8,7 +8,7 @@
   ...
 }: let
   razerEnabled = osConfig.hardware.openrazer.enable or false;
-  defaultCompatTool = "GE-Proton";
+  defaultCompatTool = compatTool.name;
   primaryMonitor = lib.findFirst (m: m.primary) null config.display.monitors;
   gamemoderun = lib.getExe' pkgs.gamemode "gamemoderun";
 
@@ -49,6 +49,13 @@
   gamescope = mkGamescope {hdr = false;} [];
   gamescopeHdr = mkGamescope {hdr = true;} [];
   gameDefaults = import ./game-defaults.nix {inherit lib pkgs gameOutput gamemoderun gamescope gpuOffload;};
+  geProton = config.xdg.dataFile."Steam/compatibilitytools.d/GE-Proton";
+  compatTool = import ./compat-tool.nix {
+    inherit pkgs;
+    gameDefaults = lib.getExe gameDefaults;
+    geProton = "${config.home.homeDirectory}/${geProton.target}/proton";
+    geTool = geProton.source;
+  };
 
   mouseDpi = import ./mouse-dpi.nix {inherit lib pkgs razerEnabled;};
 
@@ -135,6 +142,7 @@ in {
   };
 
   home.packages = [gameDefaults];
+  xdg.dataFile."Steam/compatibilitytools.d/${compatTool.name}".source = compatTool.tool;
 
   # Enable multi-threaded Vulkan shader compilation for Steam
   # By default Steam uses only 1 thread, causing slow shader processing

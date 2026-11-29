@@ -19,6 +19,8 @@ in
   lib.getExe (pkgs.writeShellApplication {
     name = "game-output";
     text = ''
+      # The chain has run: compat-tool.nix skips it for a game whose launch options already did.
+      export STEAM_GAME_CHAIN=1
       # Inside the gamescope session, its own gamescope picks the output and HDR.
       [ -z "''${GAMESCOPE_WAYLAND_DISPLAY:-}" ] || exec "$@"
       log() { printf 'game-output: %s\n' "$*" >&2; }
