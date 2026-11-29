@@ -143,7 +143,8 @@ in {
                 mkdir -p "${ownCompatdata}"
                 ${registerLibrary} ${lib.escapeShellArg library} \
                   || echo "steam-library: could not register ${library} in $HOME's Steam; add it under Settings > Storage" >&2
-              '';
+              ''
+              + (import ./_nvidia-steam-menus {inherit pkgs;}).preBwrapCmds;
           }
           // lib.optionalAttrs (library != null) {
             extraBwrapArgs = [''--bind "${ownCompatdata}" ${lib.escapeShellArg "${library}/steamapps/compatdata"}''];
