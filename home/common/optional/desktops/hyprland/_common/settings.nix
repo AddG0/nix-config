@@ -145,4 +145,9 @@ in {
       XCURSOR_SIZE=${toString config.stylix.cursor.size}
     '';
   };
+
+  # Autostarted apps miss Hyprland's env; as X11 clients they can't tell they're hidden and keep rendering.
+  xdg.configFile."environment.d/20-ozone-wayland.conf".text = ''
+    NIXOS_OZONE_WL=1
+  '';
 }
