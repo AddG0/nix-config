@@ -82,6 +82,17 @@
       '';
     };
 
+  # For environment.extraSetup: greeters and uwsm also read sessions from the system profile, so it gets exactly ours.
+  profileSessions = desktops: ''
+    for kind in wayland-sessions xsessions; do
+      rm -rf "$out/share/$kind"
+      if [ -d ${desktops}/share/$kind ]; then
+        mkdir -p "$out/share"
+        ln -s ${desktops}/share/$kind "$out/share/$kind"
+      fi
+    done
+  '';
+
   # greetd takes a command, not a session name, so this runs a session's Exec= as a display manager would.
   startSession = sessionsDir:
     pkgs.writeShellApplication {

@@ -61,6 +61,18 @@
   startSession = lib.getExe (render.startSession sessionsDir);
   entryOf = pkg: key: "${pkg}/share/wayland-sessions/${key}.desktop";
 
+  # The display manager's session list, as sessionData.desktops renders it.
+  registered = pkgs.symlinkJoin {
+    name = "registered-sessions";
+    paths = [wrapped gamingWithWrapper hiddenCompositor];
+  };
+  registeredDir = "${registered}/share/wayland-sessions";
+  # Runs the extraSetup fragment against the profile directory given as $1.
+  profileSessions = pkgs.writeShellScript "profile-sessions" ''
+    out=$1
+    ${render.profileSessions registered}
+  '';
+
   # The plan for a host with these desktops beside a Gaming Mode session that is not one.
   planFor = desktopKeys: primarySession: let
     plan = render.plan {
@@ -160,5 +172,5 @@
   '';
 in
   harness.bats "desktop-sessions" [./desktop-sessions.bats] {
-    inherit entries startSession sessionsDir launcher;
+    inherit entries startSession sessionsDir launcher profileSessions registeredDir;
   }

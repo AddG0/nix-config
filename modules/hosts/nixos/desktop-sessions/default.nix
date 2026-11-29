@@ -156,6 +156,9 @@ in {
       })
       homeDefaults;
 
+    # uwsm links upstream's entries into the profile, where noctalia-greeter finds them before ours. Why: ADR 0028.
+    environment.extraSetup = lib.mkIf (cfg.sessions != {}) (render.profileSessions config.services.displayManager.sessionData.desktops);
+
     services.displayManager = {
       # The session list keeps the first entry of a name, so ours, placed first, replace upstream's.
       sessionPackages =
