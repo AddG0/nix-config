@@ -2,6 +2,7 @@
 {
   lib,
   pkgs,
+  devices ? "/proc/bus/input/devices",
 }: game:
 lib.getExe (pkgs.writeShellApplication {
   name = "require-controller";
@@ -9,11 +10,12 @@ lib.getExe (pkgs.writeShellApplication {
   text = ''
     # Needs Steam Input's pad too: it lands seconds after the physical one, and a running game takes it as a second player.
     # It is matched by name, since keyd's virtual pointer also has a js node.
+    # Bluetooth pads are real but sit under /devices/virtual/misc/uhid.
     pads_ready() {
       awk -v need="$1" '/^N: Name=/ { steam = ($0 ~ /X-Box 360 pad/) }
-           /^S: Sysfs=/ { virt = ($0 ~ /\/virtual\//) }
+           /^S: Sysfs=/ { virt = ($0 ~ /\/virtual\//) && ($0 !~ /\/uhid\//) }
            /^H: Handlers=/ && / js[0-9]+/ { if (!virt) physical = 1; else if (steam) input = 1 }
-           END { exit !(physical && (need == "physical" || input)) }' /proc/bus/input/devices
+           END { exit !(physical && (need == "physical" || input)) }' ${lib.escapeShellArg devices}
     }
 
     if pads_ready both; then

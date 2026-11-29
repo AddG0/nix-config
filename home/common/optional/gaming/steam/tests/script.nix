@@ -1,5 +1,5 @@
-# game-defaults' wrapper chain, the default compat tool, focused-output's compositor queries, game-output's HDR lookup and
-# ReShade preset rewriting, each against stubs; the cases live in the .bats files beside this.
+# game-defaults' wrapper chain, the default compat tool, focused-output's compositor queries, game-output's HDR lookup,
+# ReShade preset rewriting and require-controller's pad detection, each against stubs; the cases live in the .bats files beside this.
 {
   harness,
   pkgs,
@@ -103,6 +103,27 @@
     gameDefaults = stub "game-defaults";
     geProton = ''"$FAKE_PROTON"'';
   };
+  # A /proc/bus/input/devices with keyd's pointer, the given physical pad, and Steam Input's pad.
+  inputDevices = padSysfs:
+    pkgs.writeText "input-devices" ''
+      N: Name="keyd virtual pointer"
+      S: Sysfs=/devices/virtual/input/input22
+      H: Handlers=mouse3 event22 js0
+
+      N: Name="Xbox Wireless Controller"
+      S: Sysfs=''${padSysfs}
+      H: Handlers=kbd event24 js1
+
+      N: Name="Microsoft X-Box 360 pad 0"
+      S: Sysfs=/devices/virtual/input/input34
+      H: Handlers=event25 js2
+    '';
+  requireControllerWith = padSysfs:
+    import ../require-controller.nix {
+      inherit lib pkgs;
+      devices = inputDevices padSysfs;
+    } "Test Game";
+
   reportHdr = pkgs.writeShellScript "report-hdr" ''
     echo "GAME_OUTPUT_HDR=$GAME_OUTPUT_HDR"
   '';
@@ -149,8 +170,10 @@
     ."Look.ini"
     .source;
 in
-  harness.bats "steam-game-defaults" [./game-defaults.bats ./focused-output.bats ./game-output.bats ./reshade.bats ./compat-tool.bats] {
+  harness.bats "steam-game-defaults" [./game-defaults.bats ./focused-output.bats ./game-output.bats ./reshade.bats ./compat-tool.bats ./require-controller.bats] {
     gameDefaults = lib.getExe gameDefaults;
     compatTool = compatTool.tool;
     inherit game focusedOutput gameOutput reportHdr reportMode reportChain presetOut presetWant;
+    requireControllerBluetooth = requireControllerWith "/devices/virtual/misc/uhid/0005:045E:0B20.0006/input/input31";
+    requireControllerUsb = requireControllerWith "/devices/pci0000:00/0000:00:14.0/usb3/3-2/3-2:1.0/input/input30";
   }
