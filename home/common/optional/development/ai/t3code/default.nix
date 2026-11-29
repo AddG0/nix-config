@@ -10,7 +10,7 @@
   # Threads spawn the CLI at the repo with no shell between, so chpwd never fires.
   inDirectoryEnv = exe: lib.getExe (config.programs.directoryEnv.wrap exe);
   codexForT3 = pkgs.writeShellScriptBin "codex" ''
-    export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
+    export CODEX_HOME=${lib.escapeShellArg (config.home.sessionVariables.CODEX_HOME or "${config.home.homeDirectory}/.codex")}
     exec ${inDirectoryEnv (lib.getExe' config.programs.codex.package "codex")} "$@"
   '';
   runtimeDir = ".t3/runtime/versions/${config.programs.t3code.package.version}";
