@@ -111,14 +111,6 @@ rebuild hostname="" boot="switch" test="false" show-trace="false" fast="false" v
   target="{{target}}"
   if [ -n "$target" ]; then
     case "$target" in *@*) ;; *) target="{{DEFAULT_USER}}@$target" ;; esac
-    config="{{hostname}}"
-    config="${config:-$(hostname)}"
-    source scripts/helpers.sh
-    remote=$(ssh -n "$target" hostname) || { log_error "Could not read the hostname of $target"; exit 1; }
-    if [ "$remote" != "$config" ]; then
-      no_or_yes "$target is $remote, not $config. Activate $config on it anyway?" || exit 1
-    fi
-    just trust-remote "${target%%@*}" "${target#*@}"
     set -- -r "$target"
   fi
   USE_NH={{use-nh}} NOM={{nom}} scripts/rebuild.sh {{ if show-trace == "true" { "-t" } else { "" } }} {{ if verbose == "true" { "-v" } else { "" } }} -m {{ if test == "test" { "test" } else { boot } }} "$@" "{{hostname}}" {{ if fast == "true" { "--fast" } else { "" } }} {{nix_args}}

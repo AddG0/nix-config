@@ -11,7 +11,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 #  -v             Enable verbose/debug output.
 #  -m mode        Rebuild mode: switch (default), boot, test, or build.
 #  -r target      Activate on this ssh host (user@host) instead of locally; still builds here.
-#  host           Host name; if not provided, defaults to the output of hostname.
+#                 Asks first when host names a config other than the target's hostname.
+#  host           Host name; defaults to the target's hostname with -r, else this machine's.
 #  nix args...    Any positional args after the host are forwarded verbatim to
 #                 nixos-rebuild/nh (e.g. --option substitute false, --fast).
 #  NOM=true       Show nh's nom build tree; off by default, its log parsing throttles chatty builds.
@@ -51,9 +52,23 @@ if [[ $MODE != "switch" && $MODE != "boot" && $MODE != "test" && $MODE != "build
 fi
 
 # Args after the host forward verbatim to the underlying nix command.
-HOST="${1:-$(hostname)}"
+HOST="${1:-}"
 shift || true
 EXTRA_NIX_ARGS=("$@")
+
+if [ -n "${TARGET}" ]; then
+  remote_host=$(ssh -n "${TARGET}" hostname) || {
+    log_error "Could not read the hostname of ${TARGET}"
+    exit 1
+  }
+  if [ -z "${HOST}" ]; then
+    HOST="${remote_host}"
+  elif [ "${HOST}" != "${remote_host}" ]; then
+    no_or_yes "${TARGET} is ${remote_host}, not ${HOST}. Activate ${HOST} on it anyway?" || exit 1
+  fi
+  just trust-remote "${TARGET%%@*}" "${TARGET#*@}"
+fi
+HOST="${HOST:-$(hostname)}"
 
 # Build switch arguments for nix commands
 # --fallback so a flaky binary cache doesn't kill the rebuild
