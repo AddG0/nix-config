@@ -13,6 +13,8 @@ setup() {
   stub just 'echo "$*" >>"$OUT/just.log"'
   stub nix 'echo "$*" >>"$OUT/nix.log"; echo /nix/store/fake-system'
   stub hostname 'echo demon'
+  stub uname 'echo Linux'
+  unset NOM USE_NH
   export PATH="$OUT/bin:$PATH"
   cd "$OUT"
 }
@@ -31,6 +33,7 @@ built_config() {
   assert_success
   refute_output --partial "anyway?"
   assert_equal "$(built_config)" thor
+  assert_equal "$(cat "$OUT/just.log")" "trust-remote addg thor"
 }
 
 @test "a target whose hostname matches the host builds without asking" {
@@ -38,6 +41,7 @@ built_config() {
   assert_success
   refute_output --partial "anyway?"
   assert_equal "$(built_config)" thor
+  assert_equal "$(cat "$OUT/just.log")" "trust-remote addg thor"
 }
 
 @test "a target whose hostname differs from the host stops on the default answer, before touching the target" {
