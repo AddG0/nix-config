@@ -1,0 +1,157 @@
+diff --git a/src/shell/notification/notification_toast.cpp b/src/shell/notification/notification_toast.cpp
+index a8ca758..c936a53 100644
+--- a/src/shell/notification/notification_toast.cpp
++++ b/src/shell/notification/notification_toast.cpp
+@@ -19,6 +19,7 @@
+ #include "shell/app_icon_colorization_settings.h"
+ #include "shell/surface/edge_inset.h"
+ #include "shell/wayland/layer_surface.h"
++#include "time/time_format.h"
+ #include "ui/builders.h"
+ #include "ui/controls/image.h"
+ #include "ui/palette.h"
+@@ -326,6 +327,50 @@ namespace {
+     return true;
+   }
+
++  std::string receivedClockText(const ConfigService* config, const Notification& n) {
++    if (config == nullptr || !n.receivedWallClock.has_value()) {
++      return {};
++    }
++    const auto unixSeconds =
++        std::chrono::duration_cast<std::chrono::seconds>(n.receivedWallClock->time_since_epoch()).count();
++    return formatLocalUnixTime(unixSeconds, config->config().shell.timeFormat);
++  }
++
++  std::unique_ptr<Flex> notificationHeaderRow(
++      Renderer& renderer, std::string_view appName, std::string_view receivedClock, float scale, float maxWidth
++  ) {
++    const float gap = Style::spaceXs * scale;
++    const std::string clockText = receivedClock.empty() ? std::string{} : "· " + std::string(receivedClock);
++    // Flex never shrinks children, so the app name gives up the clock's width itself.
++    const float clockWidth =
++        clockText.empty() ? 0.0F : std::ceil(renderer.measureText(clockText, metaFontSize(scale)).width) + gap;
++    auto header = ui::row(
++        {
++            .align = FlexAlign::Center,
++            .gap = gap,
++            .paddingV = Style::spaceXs * scale,
++            .width = maxWidth,
++        },
++        ui::label({
++            .text = std::string(appName),
++            .fontSize = metaFontSize(scale),
++            .fontWeight = FontWeight::SemiBold,
++            .color = colorSpecFromRole(ColorRole::OnSurface),
++            .maxWidth = std::max(0.0F, maxWidth - clockWidth),
++            .maxLines = 1,
++        })
++    );
++    if (!clockText.empty()) {
++      header->addChild(ui::label({
++          .text = clockText,
++          .fontSize = metaFontSize(scale),
++          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
++          .maxLines = 1,
++      }));
++    }
++    return header;
++  }
++
+   bool shouldShowNotificationActions(const ConfigService* config) {
+     return config == nullptr || config->config().notification.showActions;
+   }
+@@ -477,24 +522,7 @@ namespace {
+     }
+
+     if (showAppName) {
+-      textColumn->addChild(
+-          ui::row(
+-              {
+-                  .align = FlexAlign::Center,
+-                  .justify = FlexJustify::End,
+-                  .padding = Style::spaceXs * scale,
+-                  .width = textMaxWidth,
+-              },
+-              ui::label({
+-                  .text = std::string(appName),
+-                  .fontSize = metaFontSize(scale),
+-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+-                  .maxWidth = textMaxWidth,
+-                  .maxLines = 1,
+-                  .textAlign = TextAlign::End,
+-              })
+-          )
+-      );
++      textColumn->insertChildAt(0, notificationHeaderRow(renderer, appName, {}, scale, topTextMaxWidth));
+     }
+
+     content->addChild(std::move(textColumn));
+@@ -708,8 +736,11 @@ void NotificationToast::onNotificationEvent(const Notification& n, NotificationE
+     }
+     for (std::size_t i = 0; i < m_entries.size(); ++i) {
+       if (m_entries[i].notificationId == n.id && !m_entries[i].exiting) {
+-        const bool contentChanged =
+-            m_entries[i].appName != n.appName || m_entries[i].summary != n.summary || m_entries[i].body != n.body;
++        const std::string receivedClock = receivedClockText(m_config, n);
++        const bool contentChanged = m_entries[i].appName != n.appName
++            || m_entries[i].receivedClock != receivedClock
++            || m_entries[i].summary != n.summary
++            || m_entries[i].body != n.body;
+         const bool actionSetChanged = (m_entries[i].actions != n.actions) || (m_entries[i].icon != n.icon);
+         const bool imageDataChanged = (m_entries[i].imageData != n.imageData);
+         const float previousHeight = m_entries[i].height;
+@@ -718,6 +749,7 @@ void NotificationToast::onNotificationEvent(const Notification& n, NotificationE
+         const bool prevShowAccent =
+             showToastProgressAccent(m_config, m_entries[i].urgency, m_entries[i].displayDurationMs);
+         m_entries[i].appName = notificationDisplayAppName(n);
++        m_entries[i].receivedClock = receivedClock;
+         m_entries[i].summary = n.summary;
+         m_entries[i].body = n.body;
+         m_entries[i].actions = n.actions;
+@@ -948,6 +980,7 @@ void NotificationToast::addPopup(const Notification& n) {
+   entry.notificationId = n.id;
+   entry.targetOutput = m_followFocusedOutput ? m_focusedOutput : nullptr;
+   entry.appName = notificationDisplayAppName(n);
++  entry.receivedClock = receivedClockText(m_config, n);
+   entry.summary = n.summary;
+   entry.body = n.body;
+   entry.actions = n.actions;
+@@ -2969,23 +3002,9 @@ InputArea* NotificationToast::buildCard(
+   }
+
+   if (showAppName) {
+-    auto footerRow = ui::row(
+-        {
+-            .align = FlexAlign::Center,
+-            .justify = FlexJustify::End,
+-            .padding = Style::spaceXs * scale,
+-            .width = textMaxWidth,
+-        },
+-        ui::label({
+-            .text = entry.appName,
+-            .fontSize = metaFontSize(scale),
+-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+-            .maxWidth = textMaxWidth,
+-            .maxLines = 1,
+-            .textAlign = TextAlign::End,
+-        })
++    textColumn->insertChildAt(
++        0, notificationHeaderRow(renderer, entry.appName, entry.receivedClock, scale, topTextMaxWidth)
+     );
+-    textColumn->addChild(std::move(footerRow));
+   }
+
+   contentRow->addChild(std::move(textColumn));
+diff --git a/src/shell/notification/notification_toast.h b/src/shell/notification/notification_toast.h
+index a6cbf00..acbba2e 100644
+--- a/src/shell/notification/notification_toast.h
++++ b/src/shell/notification/notification_toast.h
+@@ -61,6 +61,7 @@ private:
+   struct PopupEntry {
+     uint32_t notificationId = 0;
+     std::string appName;
++    std::string receivedClock; // arrival time in shell.time_format, shown beside appName
+     std::string summary;
+     std::string body;
+     std::vector<std::string> actions;

@@ -1,0 +1,252 @@
+diff --git a/src/shell/notification/notification_toast.cpp b/src/shell/notification/notification_toast.cpp
+index c936a53..fb3a275 100644
+--- a/src/shell/notification/notification_toast.cpp
++++ b/src/shell/notification/notification_toast.cpp
+@@ -24,6 +24,7 @@
+ #include "ui/controls/image.h"
+ #include "ui/palette.h"
+ #include "ui/style.h"
++#include "ui/surface_shadow.h"
+ #include "util/string_utils.h"
+ #include "wayland/surface.h"
+ #include "wayland/wayland_connection.h"
+@@ -46,7 +47,7 @@ namespace {
+
+   constexpr float kGap = Style::spaceSm;
+   constexpr float kPaddingX = Style::spaceMd;
+-  constexpr float kPaddingTop = 0.0F;
++  constexpr float kPaddingTop = static_cast<float>(surface_shadow::kBlurRadius); // room for the card shadow
+   constexpr float kPaddingBottom = Style::spaceMd;
+   constexpr int kFallbackVisibleCards = 5;
+   constexpr float kQueuedY = -1.0F;
+@@ -252,8 +253,17 @@ namespace {
+     return NotificationToast::RevealDirection::FromTop;
+   }
+
++  // The shadow sits beside the card, not in it: the card clips its children to the reveal frame.
++  void syncCardShadow(Box* cardShadow, const Node* cardNode) {
++    if (cardShadow == nullptr || cardNode == nullptr) {
++      return;
++    }
++    cardShadow->setPosition(cardNode->x(), cardNode->y());
++    cardShadow->setFrameSize(cardNode->width(), cardNode->height());
++  }
++
+   void applyCardRevealNodes(
+-      Node* cardNode, Node* cardContent, Node* cardForeground, float reveal, float y,
++      Node* cardNode, Box* cardShadow, Node* cardContent, Node* cardForeground, float reveal, float y,
+       NotificationToast::RevealDirection direction, float cardHeight, float scale, float width, float edgePadX
+   ) {
+     if (cardNode == nullptr || cardContent == nullptr || cardForeground == nullptr) {
+@@ -303,6 +313,7 @@ namespace {
+       break;
+     }
+     }
++    syncCardShadow(cardShadow, cardNode);
+   }
+
+   std::int32_t outputLogicalHeight(const WaylandOutput& output) { return output.effectiveLogicalHeight(); }
+@@ -822,6 +833,7 @@ void NotificationToast::onNotificationEvent(const Notification& n, NotificationE
+             resetPopupHover(n.id, m_entries[i].displayDurationMs, false);
+             if (inst->sceneRoot != nullptr) {
+               inst->sceneRoot->removeChild(cs.cardNode);
++              inst->sceneRoot->removeChild(cs.cardShadow);
+             }
+
+             cs = {};
+@@ -830,6 +842,7 @@ void NotificationToast::onNotificationEvent(const Notification& n, NotificationE
+                 &cs.inlineReplyRowNode, &cs.inlineReplyInput
+             );
+             cs.cardNode = rebuilt;
++            cs.cardShadow = buildCardShadow();
+             cs.clipHeight = rebuilt->height();
+             const float revealY = hasPlacement(m_entries[i]) ? cardSurfaceY(*inst, i) : 0.0F;
+             applyCardReveal(cs, preservedReveal, revealY, cs.clipHeight);
+@@ -840,6 +853,7 @@ void NotificationToast::onNotificationEvent(const Notification& n, NotificationE
+               );
+             }
+             if (inst->sceneRoot != nullptr) {
++              inst->sceneRoot->addChild(std::unique_ptr<Node>(cs.cardShadow));
+               inst->sceneRoot->addChild(std::unique_ptr<Node>(rebuilt));
+             }
+             // Resume an interrupted reveal so the card finishes opening instead of
+@@ -849,12 +863,13 @@ void NotificationToast::onNotificationEvent(const Notification& n, NotificationE
+               Instance* instPtr = inst.get();
+               cs.entryAnimId = inst->animations.animate(
+                   preservedReveal, 1.0F, Style::animNormal, Easing::EaseOutCubic,
+-                  [this, viewport = cs.cardNode, content = cs.cardContent, foreground = cs.cardForeground, targetY,
+-                   cardHeight = cs.clipHeight, scale = notificationUiScale(m_config),
+-                   width = notificationWidth(m_config),
++                  [this, viewport = cs.cardNode, shadow = cs.cardShadow, content = cs.cardContent,
++                   foreground = cs.cardForeground, targetY, cardHeight = cs.clipHeight,
++                   scale = notificationUiScale(m_config), width = notificationWidth(m_config),
+                    edgePad = horizontalInnerPad(notificationUiScale(m_config))](float v) {
+                     applyCardRevealNodes(
+-                        viewport, content, foreground, v, targetY, revealDirection(), cardHeight, scale, width, edgePad
++                        viewport, shadow, content, foreground, v, targetY, revealDirection(), cardHeight, scale, width,
++                        edgePad
+                     );
+                   },
+                   [this, instPtr, id = n.id] {
+@@ -1143,6 +1158,7 @@ void NotificationToast::addCardToInstance(Instance& inst, std::size_t entryIndex
+       &cs.inlineReplyInput
+   );
+   cs.cardNode = card;
++  cs.cardShadow = buildCardShadow();
+   cs.clipHeight = card->height();
+
+   const float targetY = cardSurfaceY(inst, entryIndex);
+@@ -1150,17 +1166,18 @@ void NotificationToast::addCardToInstance(Instance& inst, std::size_t entryIndex
+   const bool playEntryAnimation = !fromSceneRebuild || !entry.entryRevealed;
+   applyCardReveal(cs, playEntryAnimation ? 0.0F : 1.0F, targetY, cs.clipHeight);
+
++  inst.sceneRoot->addChild(std::unique_ptr<Node>(cs.cardShadow));
+   inst.sceneRoot->addChild(std::unique_ptr<Node>(card));
+
+   if (playEntryAnimation) {
+     const uint32_t notificationId = entry.notificationId;
+     cs.entryAnimId = inst.animations.animate(
+         0.0F, 1.0F, Style::animNormal, Easing::EaseOutCubic,
+-        [this, viewport = cs.cardNode, content = cs.cardContent, foreground = cs.cardForeground, targetY,
+-         cardHeight = cs.clipHeight, scale = notificationUiScale(m_config), width = notificationWidth(m_config),
+-         edgePad = horizontalInnerPad(notificationUiScale(m_config))](float v) {
++        [this, viewport = cs.cardNode, shadow = cs.cardShadow, content = cs.cardContent,
++         foreground = cs.cardForeground, targetY, cardHeight = cs.clipHeight, scale = notificationUiScale(m_config),
++         width = notificationWidth(m_config), edgePad = horizontalInnerPad(notificationUiScale(m_config))](float v) {
+           applyCardRevealNodes(
+-              viewport, content, foreground, v, targetY, revealDirection(), cardHeight, scale, width, edgePad
++              viewport, shadow, content, foreground, v, targetY, revealDirection(), cardHeight, scale, width, edgePad
+           );
+         },
+         [this, &inst, notificationId] {
+@@ -1274,6 +1291,7 @@ void NotificationToast::removeCardFromInstance(Instance& inst, std::size_t entry
+
+   if (inst.sceneRoot != nullptr) {
+     inst.sceneRoot->removeChild(cs.cardNode);
++    inst.sceneRoot->removeChild(cs.cardShadow);
+   }
+   cs = {};
+
+@@ -1363,6 +1381,7 @@ void NotificationToast::dismissCardFromInstance(Instance& inst, std::size_t entr
+   }
+
+   Node* card = cs.cardNode;
++  Box* shadow = cs.cardShadow;
+   Node* content = cs.cardContent;
+   Node* foreground = cs.cardForeground;
+   const float cardHeight = cs.clipHeight > 0.0F ? cs.clipHeight : card->height();
+@@ -1372,10 +1391,10 @@ void NotificationToast::dismissCardFromInstance(Instance& inst, std::size_t entr
+
+   cs.exitAnimId = inst.animations.animate(
+       startReveal, 0.0F, Style::animNormal, Easing::EaseInOutQuad,
+-      [this, card, content, foreground, targetY, cardHeight, scale = notificationUiScale(m_config),
++      [this, card, shadow, content, foreground, targetY, cardHeight, scale = notificationUiScale(m_config),
+        width = notificationWidth(m_config), edgePad = horizontalInnerPad(notificationUiScale(m_config))](float v) {
+         applyCardRevealNodes(
+-            card, content, foreground, v, targetY, revealDirection(), cardHeight, scale, width, edgePad
++            card, shadow, content, foreground, v, targetY, revealDirection(), cardHeight, scale, width, edgePad
+         );
+       },
+       [this, &inst, removingId] {
+@@ -2141,14 +2160,16 @@ void NotificationToast::collapseStack() {
+           cs.entryAnimId = 0;
+           const float cardHeight = cs.clipHeight;
+           Node* viewport = cs.cardNode;
++          Box* shadow = cs.cardShadow;
+           Node* content = cs.cardContent;
+           Node* foreground = cs.cardForeground;
+           cs.entryAnimId = inst->animations.animate(
+               currentReveal, 1.0F, Style::animNormal, Easing::EaseOutCubic,
+-              [this, viewport, content, foreground, newSurfY, cardHeight, scale, width = notificationWidth(m_config),
+-               edgePad = horizontalInnerPad(scale)](float v) {
++              [this, viewport, shadow, content, foreground, newSurfY, cardHeight, scale,
++               width = notificationWidth(m_config), edgePad = horizontalInnerPad(scale)](float v) {
+                 applyCardRevealNodes(
+-                    viewport, content, foreground, v, newSurfY, revealDirection(), cardHeight, scale, width, edgePad
++                    viewport, shadow, content, foreground, v, newSurfY, revealDirection(), cardHeight, scale, width,
++                    edgePad
+                 );
+               },
+               [this, instPtr, entryId] {
+@@ -2167,10 +2188,14 @@ void NotificationToast::collapseStack() {
+         const float px = horizontalInnerPad(scale);
+         const float oldSurfY = cs.cardNode->y();
+         Node* cardNode = cs.cardNode;
++        Box* shadow = cs.cardShadow;
+
+         cs.slideAnimId = inst->animations.animate(
+             oldSurfY, newSurfY, Style::animNormal, Easing::EaseInOutQuad,
+-            [cardNode, px](float v) { cardNode->setPosition(px, v); },
++            [cardNode, shadow, px](float v) {
++              cardNode->setPosition(px, v);
++              syncCardShadow(shadow, cardNode);
++            },
+             [this, instPtr, entryId] {
+               if (auto* state = findCardState(*instPtr, entryId); state != nullptr) {
+                 state->slideAnimId = 0;
+@@ -2590,11 +2615,26 @@ void NotificationToast::applyCardReveal(Instance::CardState& cs, float reveal, f
+   const float scale = notificationUiScale(m_config);
+   const float width = notificationWidth(m_config);
+   applyCardRevealNodes(
+-      cs.cardNode, cs.cardContent, cs.cardForeground, reveal, y, revealDirection(), cardHeight, scale, width,
+-      horizontalInnerPad(scale)
++      cs.cardNode, cs.cardShadow, cs.cardContent, cs.cardForeground, reveal, y, revealDirection(), cardHeight, scale,
++      width, horizontalInnerPad(scale)
+   );
+ }
+
++Box* NotificationToast::buildCardShadow() const {
++  const float scale = notificationUiScale(m_config);
++  const ShadowStyle shadowConfig = m_config != nullptr ? m_config->config().shell.shadow : ShadowStyle{};
++  const float bgAlpha = m_config != nullptr ? m_config->config().notification.backgroundOpacity : 0.97F;
++  const auto offset = shadowDirectionOffset(shadowConfig.direction);
++
++  auto shadow = std::make_unique<Box>();
++  shadow->setStyle(surface_shadow::style(shadowConfig, bgAlpha, {}));
++  shadow->setStyleRadius(Style::radiusXl, scale);
++  shadow->setTranslate(static_cast<float>(offset.x), static_cast<float>(offset.y));
++  shadow->setZIndex(-1);
++  shadow->setHitTestVisible(false);
++  return shadow.release();
++}
++
+ InputArea* NotificationToast::buildCard(
+     Instance& outputInstance, const PopupEntry& entry, Node** outCardContent, Node** outCardForeground,
+     ProgressBar** outProgress, Node** outActionsRow, Node** outInlineReplyRow, Input** outInlineReplyInput
+@@ -3022,7 +3062,7 @@ InputArea* NotificationToast::buildCard(
+           .height = cardHeight,
+           .configure = [scale, bgAlpha, borderWidth, borderColor](Box& box) {
+             box.setCardStyle(scale);
+-            box.setFill(colorSpecFromRole(ColorRole::Surface, bgAlpha));
++            box.setFill(colorSpecFromRole(ColorRole::SurfaceContainerHighest, bgAlpha));
+             box.setBorder(borderColor, borderWidth);
+           },
+       })
+diff --git a/src/shell/notification/notification_toast.h b/src/shell/notification/notification_toast.h
+index acbba2e..b81ffc9 100644
+--- a/src/shell/notification/notification_toast.h
++++ b/src/shell/notification/notification_toast.h
+@@ -13,6 +13,7 @@
+ #include <unordered_set>
+ #include <vector>
+
++class Box;
+ class ConfigService;
+ class CompositorPlatform;
+ class HttpClient;
+@@ -105,6 +106,7 @@ private:
+     // Per-entry visual nodes for this instance
+     struct CardState {
+       Node* cardNode = nullptr;
++      Box* cardShadow = nullptr; // sibling of cardNode in sceneRoot; follows its frame
+       Node* cardContent = nullptr;
+       Node* cardForeground = nullptr;
+       ProgressBar* progressBar = nullptr;
+@@ -148,6 +150,7 @@ private:
+   void destroySurfaces();
+   void prepareFrame(Instance& inst, bool needsUpdate, bool needsLayout);
+   void buildScene(Instance& inst, uint32_t width, uint32_t height);
++  Box* buildCardShadow() const;
+   InputArea* buildCard(
+       Instance& outputInstance, const PopupEntry& entry, Node** outCardContent, Node** outCardForeground,
+       ProgressBar** outProgress, Node** outActionsRow, Node** outInlineReplyRow, Input** outInlineReplyInput

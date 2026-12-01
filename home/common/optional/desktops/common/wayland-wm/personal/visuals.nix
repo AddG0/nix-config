@@ -253,6 +253,12 @@ in {
       padding = 8;
       shadow = true;
     };
+
+    notification = {
+      border_color = "primary"; # Critical toasts switch to the error color on their own.
+      border_width = 2;
+      colorize_icons = true;
+    };
   };
 
   # Hyprlock styling lives in ./hyprlock.nix.
