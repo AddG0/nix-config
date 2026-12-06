@@ -53,8 +53,10 @@ in {
               default = null;
               description = ''
                 Custom shell command, overriding the preset. For one-shot actions
-                it runs on each match; for action = "mute" it is the *mute* command
-                (pair it with `unmuteCommand`). The matched metadata is available as
+                it runs once per matching track (again on resume if it failed);
+                for action = "mute" it is the *mute* command (pair it with
+                `unmuteCommand`), re-run whenever a matching track resumes, so it
+                must be safe to repeat. The matched metadata is available as
                 `$line` and the player name as `$PLAYER`. Use absolute paths (e.g.
                 interpolate `''${pkgs.pulseaudio}/bin/pactl`) — the service runs with
                 a minimal PATH.

@@ -23,6 +23,9 @@
   # artist/title (e.g. Spotify's "DJ X - Up next" segments) would collapse into
   # one event. The trackid keeps them distinct; it is stripped before matching.
   followFmt = "${pcfg.format}\t{{mpris:trackid}}";
+  progressFmt = "{{mpris:trackid}}\t{{position}}\t{{mpris:length}}";
+  # Status makes a resume an event: pausing changes no metadata, and Spotify drops its stream while paused.
+  eventFmt = "{{status}}\t${followFmt}";
 
   # A stderr line (visible in the service journal), compiled out unless debug.
   dbg = msg: lib.optionalString debug ''echo "playerctl-rule-dbg[$PLAYER]: ${msg}" >&2'';
@@ -56,24 +59,27 @@
     else "set_stream_mute 0";
 
   muteHelpers = ''
-    # pactl's "Invalid non-ASCII" stderr is about other apps' stream titles.
+    # $1 = the mute state wanted; prints the player's streams not already in it.
     stream_ids() {
-      pactl -f json list sink-inputs 2>/dev/null | jq -r --arg p "$PLAYER" \
-        '.[] | select((.properties["application.name"] // "" | ascii_downcase) == $p) | .index'
+      # 2>/dev/null: pactl's "Invalid non-ASCII" stderr is about other apps' stream titles.
+      pactl -f json list sink-inputs 2>/dev/null | jq -r --arg p "$PLAYER" --argjson m "$1" \
+        '.[] | select((.properties["application.name"] // "" | ascii_downcase) == $p and (.mute // false) != $m) | .index'
     }
     set_stream_mute() {
-      local i
-      for i in $(stream_ids); do
+      local i want=false
+      if [ "$1" = 1 ]; then want=true; fi
+      for i in $(stream_ids "$want"); do
         pactl set-sink-input-mute "$i" "$1" || log "could not set mute=$1 on audio stream $i"
       done
     }
     muted=false
+    # Re-applied on every call: a stream recreated after a pause starts unmuted.
     hold_mute() {
       if [ "$muted" = false ]; then
         log "muting while \"$1\" plays"
-        ${muteCmd}
         muted=true
       fi
+      ${muteCmd}
     }
     release_mute() {
       if [ "$muted" = true ]; then
@@ -89,14 +95,15 @@
   skipHelpers =
     ''
       declare -A skipped=()
-      # Sets $now to the track after a skip, polling ~0.4s for MPRIS to catch up.
+      # Sets $now to the track after a skip off trackid $1, waiting up to 8s: Spotify took 3.5-4.9s at a natural DJ break.
       settle() {
         local i r
         now=""
-        for ((i = 1; i <= 4; i++)); do
+        for ((i = 1; i <= 80; i++)); do
           sleep 0.1
           r=$(${pc} metadata --format ${lib.escapeShellArg followFmt} 2>/dev/null || true)
           if [ -n "$r" ]; then now=$r; fi
+          if [[ "$now" == *$'\t'?* && "''${now#*$'\t'}" != "$1" ]]; then return; fi
         done
       }
       # $1 is a track's "<title>\t<trackid>".
@@ -113,14 +120,48 @@
         if [[ "$1" != *"$from"* || "''${1##*/}" =~ ^0+$ ]]; then return 0; fi
         echo "''${1/"$from"/"$to"}"
       }
+      song_ends="" last_song="" paused_at=""
+      # $1 = a non-matching "<metadata>\t<trackid>" now playing; sets $last_song, and $song_ends (µs) from its position.
+      note_song() {
+        local r pos len
+        song_ends=""
+        if [[ -z "$1" ]]; then return; fi
+        last_song=''${1#*$'\t'}
+        r=$(${pc} metadata --format ${lib.escapeShellArg progressFmt} 2>/dev/null || true)
+        # A buffered event: the player has moved on, and that track's own event will set it.
+        if [[ "''${r%%$'\t'*}" != "''${1#*$'\t'}" ]]; then return; fi
+        r=''${r#*$'\t'}
+        pos=''${r%%$'\t'*} len=''${r#*$'\t'}
+        if [[ "$pos" =~ ^[0-9]+$ && "$len" =~ ^[0-9]+$ ]]; then
+          song_ends=$((''${EPOCHREALTIME//[!0-9]/} + len - pos))
+        fi
+      }
+      # Time spent paused doesn't count towards the song ending.
+      pause_song() {
+        if [[ -n "$song_ends" && -z "$paused_at" ]]; then paused_at=''${EPOCHREALTIME//[!0-9]/}; fi
+      }
+      resume_song() {
+        if [[ -n "$paused_at" ]]; then
+          if [[ -n "$song_ends" ]]; then song_ends=$((song_ends + ''${EPOCHREALTIME//[!0-9]/} - paused_at)); fi
+          paused_at=""
+        fi
+      }
+      # The song before the segment stopped over 15s short of its end (crossfade margin): the user skipped onto it.
+      skipped_onto() {
+        [[ -n "$song_ends" ]] && ((''${EPOCHREALTIME//[!0-9]/} < song_ends - 15000000))
+      }
       # A skip can carry past the track segment $1 announced; Previous steps back onto it.
       return_to_announced() {
         local target
         target=$(announced_track "$1")
         if [[ -z "$target" || "''${now#*$'\t'}" == "$target" ]]; then return; fi
+        if [[ "$target" == "$last_song" ]]; then
+          log "the segment announced the song that just played ($target); not returning to it"
+          return
+        fi
         log "returning to the announced track $target"
         ${pc} previous || true
-        settle
+        settle "''${now#*$'\t'}"
         if [[ "''${now#*$'\t'}" != "$target" ]]; then
           log "previous landed on \"''${now%%$'\t'*}\", not the announced track $target"
         fi
@@ -133,27 +174,37 @@
     tid=''${raw#*$'\t'}
     if [ -n "''${skipped[$tid]:-}" ]; then
       ${dbg "already skipped [$tid]; ignoring buffered event"}
+      if [ "$muted" = true ]; then hold_mute "$line"; fi
       continue
     fi
     hold_mute "$line"
+    ${lib.optionalString announces ''
+      returning=true
+      if skipped_onto; then
+        log "skipped onto \"$line\" by hand; not returning to the track it announces"
+        returning=false
+      fi
+    ''}
     skipped[$tid]=1
     skip "$raw"
-    # The player can ignore a skip or queue segments back to back; capped so lag can't eat real songs.
-    for ((n = 1; n <= 3; n++)); do
-      settle
+    # A second Next while MPRIS still shows the segment carries past the next song, so re-press only after settle's wait.
+    for ((n = 1; n <= 4; n++)); do
+      settle "$tid"
       if [ -z "$now" ]; then break; fi
       if ! matches "''${now%%$'\t'*}"; then
-        ${dbg "landed on real audio after $n poll(s): now=[$now]"}
-        ${lib.optionalString announces ''return_to_announced "$tid"''}
+        ${dbg "landed on real audio after $n skip(s): now=[$now]"}
+        ${lib.optionalString announces ''if [ "$returning" = true ]; then return_to_announced "$tid"; fi''}
         break
       fi
-      ${dbg "still on a matching track [$now]; skipping again"}
+      if ((n == 4)); then break; fi
+      if [[ "''${now#*$'\t'}" == "$tid" ]]; then log "the player ignored the skip; skipping again"; fi
+      ${dbg "on a matching track [$now]; skipping it"}
       tid=''${now#*$'\t'}
       skipped[$tid]=1
       skip "$now"
     done
     if [ -n "$now" ] && matches "''${now%%$'\t'*}"; then
-      log "the player ignored every skip; staying muted until \"''${now%%$'\t'*}\" ends"
+      log "still on \"''${now%%$'\t'*}\" after skipping; staying muted until it ends"
     else
       release_mute
     fi
@@ -170,6 +221,7 @@
       }
       else
         release_mute
+        ${lib.optionalString announces ''if ! matches "$line"; then note_song "$raw"; fi''}
         ${lib.optionalString isSkip ''
         # Replays precede the real track, and Spotify reuses trackids (every Welcome is /media/000…).
         skipped=()
@@ -177,13 +229,19 @@
       fi
     ''
     else ''
-      if [ "$want" = true ]; then
+      if [ "$want" = true ] && [ "$acted" != "$raw" ]; then
         log "acting on \"$line\""
-        { ${
+        if { ${
         if pcfg.command != null
         then pcfg.command
         else "${pc} ${pcfg.action}"
-      }; } || true
+      }; }; then
+          acted=$raw
+        else
+          log "action ${pcfg.action} failed on \"$line\" (exit $?); retrying on its next play"
+        fi
+      elif [ "$want" = false ]; then
+        acted=""
       fi
     '';
 in
@@ -203,18 +261,24 @@ in
         return 1
       }
       ${localGate}${lib.optionalString holdsMute muteHelpers}${lib.optionalString isSkip skipHelpers}
-      ${dbg "started; patterns=[\${patterns[*]}] action=${pcfg.action} format=[${followFmt}]"}
-      ${lib.optionalString debug ''
-        ${pc} --follow --format ${lib.escapeShellArg "{{status}}\t{{artist}} - {{title}}\t{{mpris:trackid}}"} metadata \
-          | while IFS= read -r ev; do echo "playerctl-rule-dbg[$PLAYER]: player event: $ev" >&2; done &
-      ''}
-      # $line = the matched metadata (trackid stripped); $want = whether it matches here.
-      while IFS= read -r raw; do
+      ${dbg "started; patterns=[\${patterns[*]}] action=${pcfg.action} format=[${eventFmt}]"}
+      ${lib.optionalString (!holdsMute) ''acted=""''}
+      # $raw = "<metadata>\t<trackid>"; $line = the matched metadata; $want = whether it matches here.
+      while IFS= read -r ev; do
+        status=''${ev%%$'\t'*}
+        raw=''${ev#*$'\t'}
         line=''${raw%%$'\t'*}
+        ${dbg "event: status=$status raw=[$raw]"}
+        # Leave a paused track as it is (muted or not); its resume arrives as a Playing event. Empty = player gone.
+        if [ -n "$ev" ] && [ "$status" != Playing ]; then
+          ${lib.optionalString announces "pause_song"}
+          continue
+        fi
+        ${lib.optionalString announces "resume_song"}
         want=false
         if matches "$line" && playing_here "''${raw#*$'\t'}"; then want=true; fi
-        ${dbg "event: raw=[$raw] line=[$line] want=$want"}
+        ${dbg "event: line=[$line] want=$want"}
         ${react}
-      done < <(${pc} --follow --format ${lib.escapeShellArg followFmt} metadata)
+      done < <(${pc} --follow --format ${lib.escapeShellArg eventFmt} metadata)
     '';
   }

@@ -9,7 +9,7 @@ setup() {
 
   work=$BATS_TEST_TMPDIR
   export POS=$work/pos SPOS=$work/spos LAG=$work/lag DROP=$work/drop CORK=$work/cork CONSUMED=$work/consumed
-  export ACTIONS=$work/actions
+  export ACTIONS=$work/actions MUTED=$work/muted READS=$work/reads
   export LAGSTEPS=0 LOCAL=1 STATES=/dev/null
   : >"$ACTIONS"
   echo 0 >"$POS"
@@ -91,6 +91,32 @@ start_on_row() { echo "$1" >"$POS"; }
   assert_equal "$(now_playing)" "Announced Song - DJ Pick"
 }
 
+@test "an Up next segment skipped onto by hand is skipped without going back to its song" {
+  export FOLLOW_FIXTURE=$songThenUpNextFollow STATES=$upNextQueue SONG_TID=$songBeforeTid POSITION=10000000 SONG_LENGTH=200000000
+  start_on_row 1
+  run "$spotifyScript"
+  assert_success
+  assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nstream unmuted'
+  assert_equal "$(now_playing)" "Song After - Skipped Past"
+}
+
+@test "an Up next segment after a song first seen near its end still returns to the song it announces" {
+  export FOLLOW_FIXTURE=$songThenUpNextFollow STATES=$upNextQueue SONG_TID=$songBeforeTid POSITION=199000000 SONG_LENGTH=200000000
+  start_on_row 1
+  run "$spotifyScript"
+  assert_success
+  assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nprevious\nstream unmuted'
+  assert_equal "$(now_playing)" "Announced Song - DJ Pick"
+}
+
+@test "a song's progress reported for another track is ignored, so the segment still returns to its song" {
+  export FOLLOW_FIXTURE=$songThenUpNextFollow STATES=$upNextQueue SONG_TID=/com/spotify/track/other POSITION=10000000 SONG_LENGTH=200000000
+  start_on_row 1
+  run "$spotifyScript"
+  assert_success
+  assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nprevious\nstream unmuted'
+}
+
 @test "without an announced-track rule, a skip moves on and never presses Previous" {
   export FOLLOW_FIXTURE=$upNextFollow STATES=$upNextQueue
   start_on_row 1
@@ -141,16 +167,45 @@ start_on_row() { echo "$1" >"$POS"; }
   run "$spotifyScript"
   assert_success
   assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nnext\nnext\nnext\nstream unmuted'
-  assert_output --partial 'the player ignored every skip; staying muted until "DJ X - Up next" ends'
+  assert_output --partial 'still on "DJ X - Up next" after skipping; staying muted until it ends'
 }
 
-@test "metadata still showing the segment just after a skip does not cause a second skip" {
-  export FOLLOW_FIXTURE=$welcomeFollow STATES=$welcomeQueue LAGSTEPS=3
+@test "a player taking seconds to act on a skip gets no second skip" {
+  export FOLLOW_FIXTURE=$welcomeFollow STATES=$welcomeQueue LAGSTEPS=45
   start_on_row 1
   run "$spotifyScript"
   assert_success
   assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nstream unmuted'
   assert_equal "$(now_playing)" "First Song - After Welcome"
+}
+
+@test "a segment announcing the song that just played moves on without going back to it" {
+  export FOLLOW_FIXTURE=$justPlayedFollow STATES=$justPlayedQueue
+  start_on_row 1
+  run "$spotifyScript"
+  assert_success
+  assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nstream unmuted'
+  assert_equal "$(now_playing)" "Song After - Skipped Past"
+  assert_output --partial "announced the song that just played"
+}
+
+@test "an Up next segment paused on is left until playback resumes, then skipped" {
+  export FOLLOW_FIXTURE=$pausedUpNextFollow STATES=$upNextQueue
+  start_on_row 1
+  run "$spotifyScript"
+  assert_success
+  assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nprevious\nstream unmuted'
+  assert_equal "$(now_playing)" "Announced Song - DJ Pick"
+}
+
+@test "a segment held muted is muted again when its stream comes back from a pause" {
+  export FOLLOW_FIXTURE=$pausedWhileMutedFollow STATES=$upNextQueue RECREATE_AT=3
+  start_on_row 1
+  echo 4 >"$DROP"
+  run "$spotifyScript"
+  assert_success
+  # The last unmute is the watcher exiting when the stand-in's events run out.
+  assert_equal "$(cat "$ACTIONS")" $'stream muted\nnext\nnext\nnext\nnext\nstream muted\nstream unmuted'
 }
 
 @test "DJ X mirrored from another Connect device is left alone on this host" {
@@ -187,4 +242,12 @@ start_on_row() { echo "$1" >"$POS"; }
   run "$muteScript"
   assert_success
   assert_equal "$(cat "$ACTIONS")" $'stream muted\nstream unmuted'
+}
+
+@test "a one-shot action fires once per matching track, not again when it resumes" {
+  export FOLLOW_FIXTURE=$oneShotFollow STATES=$upNextQueue
+  start_on_row 1
+  run "$pauseScript"
+  assert_success
+  assert_equal "$(cat "$ACTIONS")" $'pause\npause'
 }

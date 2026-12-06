@@ -36,9 +36,11 @@
   # The same skip without Spotify's announced-track rule, as any other player gets it.
   plainSkipScript = mkScript basePcfg;
   muteScript = mkScript (basePcfg // {action = "mute";});
+  pauseScript = mkScript (basePcfg // {action = "pause";});
 
   # Stand-in for playerctl, playing the queue in $STATES (one "<title>\t<trackid>" row each):
-  #   --follow      -> print $FOLLOW_FIXTURE, the events the watcher reacts to, then exit
+  #   --follow      -> print $FOLLOW_FIXTURE, the "<status>\t<title>\t<trackid>" events the watcher reacts to, then exit
+  #   mpris:length  -> "$SONG_TID\t$POSITION\t$SONG_LENGTH", the song's progress in microseconds
   #   metadata      -> the row at $POS; for $LAGSTEPS reads after a skip, still the row before it ($SPOS)
   #   next/previous -> record the verb and move $POS by `step`; while $DROP > 0, record but ignore it
   # /media/<id> rows are DJ X segments; "Up next" announces the /track/<id> after it.
@@ -64,6 +66,15 @@
 
     if [[ "$*" == *--follow* ]]; then
       cat "$FOLLOW_FIXTURE"
+      exit 0
+    fi
+    # Like playerctl, a format's "\t" is no tab; without real tabs the fields would not split.
+    if [[ "$*" == *mpris:length* && "$*" != *$'\t'* ]]; then
+      echo "$*" | sed 's/.*--format //'
+      exit 0
+    fi
+    if [[ "$*" == *mpris:length* ]]; then
+      printf '%s\t%s\t%s\n' "''${SONG_TID:-}" "''${POSITION:-}" "''${SONG_LENGTH:-}"
       exit 0
     fi
     if [[ "$*" == *metadata* ]]; then
@@ -100,12 +111,18 @@
   # Stand-in for pactl: $LOCAL=1 reports an uncorked spotify stream on this host;
   # anything else reports it corked, as on a Connect client mirroring another device.
   # The first $CORK reads report corked anyway, as Spotify does across a track change.
-  # `set-sink-input-mute <index> 1|0` records "stream muted" / "stream unmuted".
+  # `set-sink-input-mute <index> 1|0` records "stream muted" / "stream unmuted" and keeps it in $MUTED.
+  # Read number $RECREATE_AT finds the stream recreated unmuted, as Spotify does on resuming from a pause.
   pactlStub = pkgs.writeShellScriptBin "pactl" ''
     if [ "$1" = set-sink-input-mute ]; then
       if [ "$3" = 1 ]; then echo "stream muted" >>"$ACTIONS"; else echo "stream unmuted" >>"$ACTIONS"; fi
+      if [ "$3" = 1 ]; then echo true >"$MUTED"; else echo false >"$MUTED"; fi
       exit 0
     fi
+    reads=$(($(cat "$READS" 2>/dev/null || echo 0) + 1))
+    echo "$reads" >"$READS"
+    if [ "$reads" = "''${RECREATE_AT:-0}" ]; then echo false >"$MUTED"; fi
+    mute=$(cat "$MUTED" 2>/dev/null || echo false)
     corked=true
     if [ "''${LOCAL:-1}" = 1 ]; then corked=false; fi
     cork=$(cat "$CORK" 2>/dev/null || echo 0)
@@ -113,10 +130,18 @@
       echo "$((cork - 1))" >"$CORK"
       corked=true
     fi
-    echo '[{"index":1,"corked":'"$corked"',"properties":{"application.name":"spotify"}}]'
+    echo '[{"index":1,"corked":'"$corked"',"mute":'"$mute"',"properties":{"application.name":"spotify"}}]'
   '';
 
   queue = name: rows: pkgs.writeText name (lib.concatMapStrings (r: r + "\n") rows);
+  # A follow fixture: every row playing, unless given as (paused row).
+  follow = name: rows:
+    queue name (map (r:
+      if builtins.isAttrs r
+      then r.event
+      else "Playing\t${r}")
+    rows);
+  paused = row: {event = "Paused\t${row}";};
 
   # Made-up songs: real titles and trackids would publish listening history.
   # A Spotify trackid's id is 22 characters; DJ X segments use /media/, songs /track/.
@@ -132,14 +157,14 @@
 
   # An Up next segment, the song it announces, then the next song.
   upNextQueue = queue "up-next-queue" [songBefore (upNext "AnnouncedSong") announcedSong songAfter];
-  upNextFollow = queue "up-next-follow" [(upNext "AnnouncedSong")];
+  upNextFollow = follow "up-next-follow" [(upNext "AnnouncedSong")];
 
   # A Welcome (every one has the all-zero id) announces no song.
   welcomeQueue = queue "welcome-queue" [songBefore welcome firstSong songAfter];
-  welcomeFollow = queue "welcome-follow" [welcome];
+  welcomeFollow = follow "welcome-follow" [welcome];
 
   # Two Welcomes hours apart, both with the all-zero id.
-  reusedIdFollow = queue "reused-id-follow" [welcome firstSong welcome];
+  reusedIdFollow = follow "reused-id-follow" [welcome firstSong welcome];
   reusedIdQueue = queue "reused-id-queue" [welcome firstSong songAfter];
 
   # Two Up next segments back to back (rare: once in two weeks).
@@ -149,17 +174,42 @@
     announcedSong
     songAfter
   ];
-  backToBackFollow = queue "back-to-back-follow" [(upNext "FirstAnnounced") (upNext "AnnouncedSong")];
+  backToBackFollow = follow "back-to-back-follow" [(upNext "FirstAnnounced") (upNext "AnnouncedSong")];
 
-  # Spotify ignores the first Next (72 of 74 re-skips in two weeks looked like this).
+  # Spotify ignores the first Next outright (rare: most apparent ignores were MPRIS lag, research 2026-12-06).
   ignoredSkipQueue = queue "ignored-skip-queue" [(upNext "AnnouncedSong") announcedSong songAfter];
-  ignoredSkipFollow = queue "ignored-skip-follow" [(upNext "AnnouncedSong")];
+  ignoredSkipFollow = follow "ignored-skip-follow" [(upNext "AnnouncedSong")];
 
   # Spotify refuses all four skips, so the segment played out into its song.
-  refusedSkipsFollow = queue "refused-skips-follow" [(upNext "AnnouncedSong") announcedSong];
+  refusedSkipsFollow = follow "refused-skips-follow" [(upNext "AnnouncedSong") announcedSong];
+
+  # The segment announces the song that just played (21 of 71 Up next segments, 2026-12-06).
+  justPlayedQueue = queue "just-played-queue" [announcedSong (upNext "AnnouncedSong") songAfter];
+  justPlayedFollow = follow "just-played-follow" [announcedSong (upNext "AnnouncedSong")];
+
+  # Paused on an Up next segment (2026-12-01): Spotify drops its stream, and the resume changes no metadata.
+  pausedUpNextFollow = follow "paused-up-next-follow" [(paused (upNext "AnnouncedSong")) (upNext "AnnouncedSong")];
+  # Paused and resumed while a refused skip holds the segment muted.
+  pausedWhileMutedFollow = follow "paused-while-muted-follow" [
+    (upNext "AnnouncedSong")
+    (paused (upNext "AnnouncedSong"))
+    (upNext "AnnouncedSong")
+  ];
+
+  # A song, then the Up next segment after it: cut short or played out, per $POSITION and $SONG_LENGTH.
+  songThenUpNextFollow = follow "song-then-up-next-follow" [songBefore (upNext "AnnouncedSong")];
+
+  # A one-shot action: paused and resumed on the segment, then the segment again after a song.
+  oneShotFollow = follow "one-shot-follow" [
+    (upNext "AnnouncedSong")
+    (paused (upNext "AnnouncedSong"))
+    (upNext "AnnouncedSong")
+    songBefore
+    (upNext "AnnouncedSong")
+  ];
 
   # The Welcome retitles itself "Up next" under the same id, then a song.
-  muteFollow = queue "mute-follow" [
+  muteFollow = follow "mute-follow" [
     songBefore
     welcome
     "DJ X - Up next\t/com/spotify/media/${id ""}"
@@ -170,7 +220,10 @@ in
     spotifyScript = lib.getExe spotifyScript;
     plainSkipScript = lib.getExe plainSkipScript;
     muteScript = lib.getExe muteScript;
+    pauseScript = lib.getExe pauseScript;
     playerctl = "${stub}/bin/playerctl";
     inherit upNextQueue upNextFollow welcomeQueue welcomeFollow reusedIdQueue reusedIdFollow;
     inherit backToBackQueue backToBackFollow ignoredSkipQueue ignoredSkipFollow refusedSkipsFollow muteFollow;
+    inherit pausedUpNextFollow pausedWhileMutedFollow oneShotFollow songThenUpNextFollow justPlayedQueue justPlayedFollow;
+    songBeforeTid = "/com/spotify/track/${id "SongBefore"}";
   }
