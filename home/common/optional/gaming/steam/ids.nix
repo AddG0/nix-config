@@ -40,6 +40,7 @@
   valheim = 892970;
   automobilista-2 = 1066890;
   "007-first-light" = 3768760;
+  mini-motorways = 1127500;
 
   # VR
   bigscreen-beyond-utility = 2467050;
