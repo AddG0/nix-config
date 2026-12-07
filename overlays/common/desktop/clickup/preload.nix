@@ -1,4 +1,4 @@
-# ClickUp's update toast ends by closing every window (the updater is off), so the preload pre-fills the web app's skip key.
+# Appends our scripts to ClickUp's preload.js, which runs in the page's own JS context before the web app loads.
 _: _final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   clickup = prev.clickup.overrideAttrs (old: let
@@ -14,15 +14,15 @@ prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
 
         ${prev.asar}/bin/asar extract "$asar" "$work/app"
         if [ ! -f "$work/app/preload.js" ]; then
-          echo "clickup-hide-update-toast: app.asar has no preload.js to append to; re-derive the patch for ${version}" >&2
+          echo "clickup-preload: app.asar has no preload.js to append to; re-derive the patch for ${version}" >&2
           exit 1
         fi
-        substitute ${./clickup-hide-update-toast.js} "$work/toast.js" --subst-var-by version ${version}
+        substitute ${./hide-update-toast.js} "$work/toast.js" --subst-var-by version ${version}
         if grep -q '@version@' "$work/toast.js"; then
-          echo "clickup-hide-update-toast: @version@ left unsubstituted in toast.js" >&2
+          echo "clickup-preload: @version@ left unsubstituted in toast.js" >&2
           exit 1
         fi
-        cat "$work/toast.js" >> "$work/app/preload.js"
+        cat "$work/toast.js" ${./ignore-super.js} >> "$work/app/preload.js"
 
         unpackedBefore=$(cd "$asar.unpacked" && find . -type f | sort)
         unpackDirs=$(cd "$asar.unpacked" && find . -name package.json -printf '%h\n' | sed 's#^\./##' | sort -u | paste -sd,)
@@ -31,7 +31,7 @@ prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
 
         unpackedAfter=$(cd "$asar.unpacked" && find . -type f | sort)
         if [ "$unpackedBefore" != "$unpackedAfter" ]; then
-          echo "clickup-hide-update-toast: repacked app.asar.unpacked no longer matches upstream's file list:" >&2
+          echo "clickup-preload: repacked app.asar.unpacked no longer matches upstream's file list:" >&2
           diff <(echo "$unpackedBefore") <(echo "$unpackedAfter") >&2
           exit 1
         fi

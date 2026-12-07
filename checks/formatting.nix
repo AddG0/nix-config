@@ -30,8 +30,8 @@
             "*.bash_profile"
             "*.zshrc"
           ];
-          # Appended to ClickUp's preload.js, so its leading newline and `;` must survive.
-          prettier.excludes = ["overlays/common/desktop/clickup-hide-update-toast.js"];
+          # Appended to ClickUp's preload.js, so their leading `;` must survive.
+          prettier.excludes = ["overlays/common/desktop/clickup/*.js"];
         };
         global.excludes = [
           "*.age"
