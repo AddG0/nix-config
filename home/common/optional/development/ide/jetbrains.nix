@@ -98,6 +98,8 @@
         };
       };
       terminal.audibleBell = false;
+      # Nix pins the IDE and its plugins, so in-IDE updates never stick.
+      updateChecks = false;
       extra."editor.xml".EditorSettings = ''
         <option name="IS_HORIZONTAL_SCROLLING_ENABLED" value="true" />
       '';

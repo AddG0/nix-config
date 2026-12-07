@@ -18,7 +18,7 @@ setup() {
 # that join is exactly where the theme and the editor scheme diverged.
 merge_into() {
   local cfg
-  cfg=$(python3 -c 'import json,sys; print(json.dumps({"ides":[{"rootDir":sys.argv[1],"packageDir":sys.argv[2],"theme":"test.islands","colorScheme":"Test Italics","ignoredFilePatterns":[],"keymap":json.loads(sys.argv[3])}]}))' "$PWD/$1" "$PKG" "${2:-null}")
+  cfg=$(python3 -c 'import json,sys; print(json.dumps({"ides":[{"rootDir":sys.argv[1],"packageDir":sys.argv[2],"theme":"test.islands","colorScheme":"Test Italics","ignoredFilePatterns":[],"keymap":json.loads(sys.argv[3]),"updateChecks":json.loads(sys.argv[4])}]}))' "$PWD/$1" "$PKG" "${2:-null}" "${3:-true}")
   python3 "$merge" "$cfg"
 }
 
@@ -147,4 +147,25 @@ keymap='{"name":"Test Custom","parent":"Test Base","actions":{"EditorEscape":[],
   run cat "h/keymaps/Test Custom.xml"
   assert_output --partial 'name="Test Custom"'
   assert_equal "$(cat store-keymap.xml)" old
+}
+
+@test "turning update checks off keeps the update state the IDE wrote" {
+  mkdir -p i/options
+  printf '%s\n' '<application><component name="UpdatesConfigurable"><option name="LAST_TIME_CHECKED" value="1794836332561" /><option name="CHECK_NEEDED" value="true" /></component></application>' >i/options/updates.xml
+  merge_into i null false
+  run cat i/options/updates.xml
+  assert_output --partial '<option name="LAST_TIME_CHECKED" value="1794836332561" />'
+  assert_output --partial '<option name="CHECK_NEEDED" value="false" />'
+  assert_output --partial '<option name="PLUGINS_CHECK_NEEDED" value="false" />'
+  assert_output --partial '<option name="SHOW_WHATS_NEW_EDITOR" value="false" />'
+  assert_equal "$(grep -o 'name="CHECK_NEEDED"' i/options/updates.xml | wc -l)" 1
+}
+
+@test "turning update checks back on re-enables them" {
+  mkdir j
+  merge_into j null false
+  merge_into j null true
+  run cat j/options/updates.xml
+  assert_output --partial '<option name="CHECK_NEEDED" value="true" />'
+  refute_output --partial 'value="false"'
 }

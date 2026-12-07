@@ -349,6 +349,30 @@ def merge_keymap(base_root, keymap):
     return ET.tostring(root, encoding="unicode") + "\n"
 
 
+# CHECK_NEEDED alone leaves the plugin-update and What's New nags on.
+UPDATE_CHECK_OPTIONS = ("CHECK_NEEDED", "PLUGINS_CHECK_NEEDED", "SHOW_WHATS_NEW_EDITOR")
+
+
+def merge_update_checks(ide_dir, enabled):
+    target = os.path.join(ide_dir, "updates.xml")
+
+    if not os.path.exists(target):
+        root = ET.Element("application")
+    else:
+        root = ET.parse(target).getroot()
+
+    component = find_or_create_component(root, "UpdatesConfigurable")
+    value = "true" if enabled else "false"
+    for name in UPDATE_CHECK_OPTIONS:
+        options = component.findall(f"option[@name='{name}']")
+        for extra in options[1:]:
+            component.remove(extra)
+        option = options[0] if options else ET.SubElement(component, "option", name=name)
+        option.set("value", value)
+
+    write_xml_file(root, target)
+
+
 def write_keymap(ide_dir, keymap_name, keymap_xml):
     target = os.path.join(ide_dir, "keymaps", f"{keymap_name}.xml")
     write_text_file(target, keymap_xml)
@@ -363,6 +387,8 @@ def main():
         if ide.get("theme"):
             merge_theme(os.path.join(ide["rootDir"], "options"), ide["theme"])
             merge_theme_preferences(os.path.join(ide["rootDir"], "options"), ide["packageDir"], ide["theme"])
+        if "updateChecks" in ide:
+            merge_update_checks(os.path.join(ide["rootDir"], "options"), ide["updateChecks"])
         if ide.get("colorScheme"):
             write_color_scheme(ide["rootDir"], ide["packageDir"], ide["colorScheme"])
         if ide.get("keymap"):

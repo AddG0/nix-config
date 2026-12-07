@@ -63,6 +63,11 @@
         default = true;
         description = "Whether to play a sound on terminal bell.";
       };
+      updateChecks = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether the IDE checks for IDE and plugin updates and shows What's New.";
+      };
       ignoredFilePatterns = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [];
@@ -145,6 +150,7 @@
       inherit (ide.settings) ignoredFilePatterns;
       inherit (ide.settings) theme;
       inherit (ide.settings) colorScheme;
+      inherit (ide.settings) updateChecks;
       keymap =
         if ide.settings.keymap == null
         then null
@@ -180,6 +186,7 @@
     != []
     || ide.settings.theme != null
     || ide.settings.colorScheme != null
+    || !ide.settings.updateChecks
     || ide.settings.keymap != null) (lib.attrValues cfg.ides);
 
   wrapIde = ide:
