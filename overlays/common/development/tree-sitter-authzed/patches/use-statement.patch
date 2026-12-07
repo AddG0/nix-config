@@ -1,0 +1,21 @@
+--- a/grammar.js
++++ b/grammar.js
+@@ -71,7 +71,7 @@
+     source_file: ($) => seq(repeat(seq($._top_level_declaration, terminator))),
+
+     _top_level_declaration: ($) =>
+-      choice($.caveat, $.definition, $.import_statement),
++      choice($.caveat, $.definition, $.import_statement, $.use_statement),
+
+     // Support for import statements in composable schemas
+     import_statement: ($) =>
+@@ -81,6 +81,9 @@
+         optional(seq('as', field('alias', $.identifier))),
+       ),
+
++    // Opts the schema into a feature flag, e.g. `use expiration`
++    use_statement: ($) => seq('use', field('feature', $.identifier)),
++
+     relation: ($) =>
+       seq(
+         field('relation', $.relation_literal),
