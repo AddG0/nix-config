@@ -5,5 +5,6 @@
   ];
   userSettings = {
     "spicedb.binaryPath" = "${pkgs.spicedb}/bin/spicedb";
+    "material-icon-theme.files.associations"."*.zed" = "database";
   };
 }
