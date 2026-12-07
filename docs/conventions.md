@@ -125,6 +125,28 @@ and under `optional/` the import path stays the same, since `foo.nix` and
 `foo/default.nix` are the same module. Don't give a new module's tests to a
 namespace's `tests/`: a tests dir is one check, so it would mix suites.
 
+## Overlay folders
+
+Overlays sit in their domain folder (`overlays/common/desktop/`) as
+`<package>-<change>.nix`, beside a `<package>-<change>.patch` if they need one.
+Once a package's overlay files are more than one overlay and one patch, they
+become a folder named for the package:
+
+```
+overlays/common/desktop/noctalia/
+├── notification-header.nix   # each overlay named for its change, no prefix
+├── notification-focus-app.nix
+└── patches/
+    ├── notification-header.patch
+    └── notification-focus-app.patch
+```
+
+Patches go in `patches/`, other support files (`clickup/ignore-super.js`) beside
+the overlay, and tests in the folder's `tests/`. The loader picks up every
+`.nix` under `overlays/`, so moving a file needs no wiring.
+`flake-update-workarounds/` stays flat for `just check-workarounds`. Why: ADR
+0029.
+
 ## Tests
 
 A test checks something we built, not a value we picked. The tmux agent link,

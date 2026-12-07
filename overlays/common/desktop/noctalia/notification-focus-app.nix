@@ -6,6 +6,6 @@
 _: _final: prev:
 prev.lib.optionalAttrs (prev ? noctalia) {
   noctalia = prev.noctalia.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [./noctalia-notification-focus-app.patch];
+    patches = (old.patches or []) ++ [./patches/notification-focus-app.patch];
   });
 }

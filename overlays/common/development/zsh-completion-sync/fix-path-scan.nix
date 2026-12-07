@@ -6,9 +6,9 @@ _: _final: prev: {
     patches =
       (old.patches or [])
       ++ [
-        ./zsh-completion-sync-add-scanned-dir-on-first-run.patch
-        ./zsh-completion-sync-keep-path-order-and-rescan.patch
-        ./zsh-completion-sync-dedupe-against-resolved-fpath.patch
+        ./patches/add-scanned-dir-on-first-run.patch
+        ./patches/keep-path-order-and-rescan.patch
+        ./patches/dedupe-against-resolved-fpath.patch
       ];
   });
 }
