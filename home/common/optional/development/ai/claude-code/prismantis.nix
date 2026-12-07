@@ -6,6 +6,12 @@
 }: let
   c = config.lib.stylix.colors.withHashtag;
 in {
+  # Says once, always on, what diagramHints would add to every prompt; shared so T3 Code's Codex and opencode get it too.
+  programs.code-assistant-profiles = {
+    addons.prismantis.rules."rendered-markdown".content.source = ./rules/rendered-markdown.md;
+    profiles.default.include = [config.programs.code-assistant-profiles.addons.prismantis];
+  };
+
   programs.claude-code-profiles.baseConfig = {
     pluginDirs = [
       (pkgs.fetchFromGitHub {
