@@ -66,3 +66,89 @@ Refresh rate is not the variable: frames never present at 75 Hz either, on 620.7
 
 - Monado with `XRT_COMPOSITOR_PRESENT_MODE=immediate` fails the same way (`VK_ERROR_UNKNOWN` plus the vblank `VK_TIMEOUT`). The display surface doesn't support `mailbox`.
 - Untested: display-head exhaustion. The only Linux success, `modetest` from a bare TTY, had every other monitor off, and every failure ran with three 4K monitors at 120, 144 and 240 Hz. `drm_info` shows 4 CRTCs with 3 in use and 1 free for the headset, so nothing is visibly short at the DRM level. Windows drives the headset with all monitors on, so this is unlikely. To test it, disable DP-2 and DP-3 and run Monado at 75 Hz.
+
+## Addendum, 2026-12-06: NVIDIA forum thread 294108, read in full
+
+All 69 posts (through #70, 2026-07-17), read through the forum's JSON API. No post reports a 50-series card, and no post describes our failure (direct mode enabled, then no frame ever presented).
+
+| Post | Who, setup | Result |
+| --- | --- | --- |
+| #46, #55 | `aritger` (NVIDIA) | DSC pass-through EDID bit mishandled; fixed in 580 (bug 4834531). |
+| #56 | `aritger` | "We haven't looked at the DRM lease issue, yet": the lease **latency** issue from #48, not a black headset. |
+| #60, #63 | `paul337`, RTX 3080, 580.82.09, KDE Wayland | Works with SteamVR; tearing fixed by `nvidia-modeset.conceal_vrr_caps=1`. |
+| #66, #67 | RTX 3090, 590.48.01, BSB2e | Works, apart from DSC "rainbow static". |
+| #68, #69 | `babblebones`, `aritger` | triple-groove DSC patch for the static; NVIDIA "will investigate". |
+| #62, #64 | RTX 3080 Ti laptop via USB-C→DP dongle | Right eye white, nothing else; unresolved. |
+| #70 | Jetson Orin NX, L4T 540 | Panel flashes, headset resets; Tegra BSP lacks the 580 fix. |
+
+Everything actionable in the thread is already tested on demon: drivers 580 and up, `conceal_vrr_caps=1`, the triple-groove patch, and VRR off on the other monitors. Every Linux success there is on Ampere (RTX 30-series).
+
+- [Thread 294108](https://forums.developer.nvidia.com/t/bigscreen-beyond-hmd-unable-to-be-initialized-on-nvidia-possibly-due-to-dsc-bpp-issue/294108)
+
+## Addendum, 2026-12-06: reports from Blackwell cards, and a monitor-count lead
+
+None of these reports is a Beyond on a Blackwell card under Linux. The one that matches our failure is on Ampere, with a fix that points at the number of monitors.
+
+| Source | Setup | Relevance |
+| --- | --- | --- |
+| rift-s-linux #33 | RTX 3060 Ti, **620.73.04**, KDE; card driving 4K 240 Hz + 4K 60 Hz + Rift S | **Same failure**: `Direct mode: enabled`, `vkWaitForPresent` timeout, watchdog at ~5.6 s, and nvidia-drm `Flip event timeout on head 0/1`. **Fixed by disabling the 4K 60 Hz monitor.** The reporter suspects display-head exhaustion (4K240 with DSC can take two heads); the maintainer added "Flip event timeout … can mean the card has no free display head" to its README. |
+| Linus Tech Tips thread 1602178 (from the search summary; the page returned 403) | RTX 5090, Windows, Bigscreen Beyond | Display problems after an upgrade from a 3080 Ti; Bigscreen support said to wait for an NVIDIA patch, and the workaround was unplugging every monitor except the headset. |
+| SteamVR-for-Linux #866 | Beyond 2e, RTX 4070 SUPER | Tearing fixed by disabling every monitor but one. |
+| NVIDIA forum 341244 | RTX 5070 Ti, Valve Index, 580 | The only Blackwell VR report found. A different error: `vkAcquireXlibDisplayEXT: VK_ERROR_UNKNOWN`, so acquire fails. No NVIDIA reply. |
+
+demon's kernel log (boot of 2026-11-27): `Flip event timeout` on heads 0/1/2 at desktop start (12:10, plus a `WARNING` in `__nv_drm_handle_flip_event`), and on heads 0/2 roughly every evening, but **none at the VR runs** (11-27 12:14, 11-29 15:52 and 15:54). SteamVR and Monado present through Vulkan direct mode, which bypasses nvidia-drm's atomic path, so the log can neither confirm nor rule out head exhaustion during VR. demon drives 4K 240 + 4K 144 + 4K 120, a heavier load than the rift-s-linux machine.
+
+- https://github.com/lbgos/rift-s-linux/issues/33
+- https://linustechtips.com/topic/1602178-pcvr-user-has-display-difficulties-with-rtx-5090/
+- https://github.com/ValveSoftware/SteamVR-for-Linux/issues/866
+- https://forums.developer.nvidia.com/t/nvidia-proprietary-non-open-modules-completely-unable-to-acquire-a-drm-lease-on-any-display-server-all-known-nvidia-drivers-any-hardware/341244
+
+## Addendum, 2026-12-08: it works with fewer monitors — head exhaustion confirmed
+
+With DP-2 (4K 144) and HDMI-A-1 (4K 120) disabled and DP-3 (4K 240) left on, `drm_info` showed one active CRTC. Then:
+
+- Monado `55a136fc`, mode 0 (5088x2544@75), Hyprland lease: no `VK_ERROR_UNKNOWN` and no vblank `VK_TIMEOUT`; xrgears reached FOCUSED.
+- SteamVR (3840x1920@90): `Startup Complete`, no `WaitForPendingPresent` errors, no watchdog abort in 40 s.
+- The image was visible in the headset.
+
+This supersedes every earlier conclusion that blamed driver versions, DSC or the lease path. Those tests all ran with three 4K high-refresh monitors on, which leaves the 5090 short of display heads for the headset (rift-s-linux #33 is the same failure with the same fix). Windows evidently allocates heads differently.
+
+### Which monitor setups work (SteamVR, 2026-12-08)
+
+| DP-3 (middle) | DP-2 (left) | HDMI-A-1 (right) | Headset |
+| --- | --- | --- | --- |
+| 240 | 144 | 120 | fails (control) |
+| 240 | 120 | 120 | fails |
+| 240 | 60 | 120 | fails |
+| 240 | off | 120 | works |
+| 240 | 144 | off | works |
+| 240 | off | off | works |
+| **144** | 144 | 120 | **works** |
+
+DP-3's 4K 240 Hz mode is the one that takes two display heads. The refresh rates of DP-2 and HDMI-A-1 don't matter; only switching one of them off, or dropping DP-3 to 144 Hz, frees a head for the headset.
+
+## Addendum, 2026-12-08: the Steam client crashes when it streams the desktop into VR
+
+The Steam client segfaults in `steamui.so` (`+0x23b6fbd`, the same offset every time) about 1 s after logging `>>> Starting desktop stream`, which happens when the SteamVR dashboard shows a desktop view. It is not a capture failure:
+
+| Steam setup | Capture result | Crash |
+| --- | --- | --- |
+| default | `Desktop capture unavailable, try running Steam with -pipewire` | yes |
+| `-pipewire` | `Couldn't create GBM device` (pressure-vessel imports no GBM backends) | yes |
+| `-pipewire` + `GBM_BACKENDS_PATH=/run/opengl-driver/lib/gbm` | portal session failed (no source picked) | yes |
+| same, DP-3 picked in the share picker | **works**: `Start signal received`, stream connecting → paused | **yes** |
+
+This is a known, unfixed Valve bug, reported for Steam Frame streaming with the same "1 s after Starting desktop stream" signature. The workaround is to avoid the dashboard's Desktop tab and use WayVR for desktop access in VR.
+
+- https://github.com/ValveSoftware/steam-for-linux/issues/13699
+- https://github.com/ValveSoftware/SteamVR-for-Linux/issues/963
+- https://github.com/ValveSoftware/SteamVR-for-Linux/issues/915
+- https://github.com/ValveSoftware/steam-runtime/issues/797 (the GBM import)
+
+## Addendum, 2026-12-08: WayVR, parked
+
+- WayVR (nixpkgs `wayvr` 26.8.0) has to run as `steam-run wayvr --openvr`. Run directly, OpenVR init fails (`Context init failed`), because SteamVR's `vrclient.so` needs the Steam runtime's libraries.
+- It connects and shows its dashboard, then SteamVR 2.19.6's `vrcompositor` segfaults in `RenderThread` at `+0x4317e5`. This is SteamVR-for-Linux #1078, a use-after-free in `CVulkanVRRenderer::DestroyTexture` present in SteamVR 2.19.3 and later.
+- Workarounds from the issue: SteamVR's `previous` branch (2.18.4), or a 1-byte patch to `vrcompositor` 2.19.6 (`0x4428be`: `0x81` → `0x76`), which updates overwrite.
+
+- https://github.com/ValveSoftware/SteamVR-for-Linux/issues/1078
