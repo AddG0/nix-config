@@ -15,7 +15,7 @@
     else "alt";
 in {
   imports = [
-    ./tridactyl.nix
+    # ./tridactyl.nix
   ];
 
   stylix.targets.zen-browser.profileNames = ["default"];
