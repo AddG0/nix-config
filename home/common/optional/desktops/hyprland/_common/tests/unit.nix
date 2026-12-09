@@ -1,4 +1,4 @@
-# display.monitors entries rendered as Hyprland monitorv2 blocks and as the sRGB monitor line the SDR game switch applies.
+# display.monitors entries rendered as Hyprland monitorv2 blocks, and as the monitor lines the SDR game switch and SteamVR refresh rates apply.
 {
   harness,
   lib,
@@ -27,6 +27,7 @@
 
   render = monitor: hyprLib.monitorv2 (declared monitor);
   sdrLine = monitor: hyprLib.sdrMonitorRule (declared monitor);
+  lineAt = refreshRate: monitor: hyprLib.monitorRuleAt refreshRate (declared monitor);
 in {
   "test a plain monitor renders only mode, position, scale, transform and vrr" = {
     expr = render base;
@@ -131,5 +132,19 @@ in {
         mirror = "DP-2";
       });
     expected = "DP-3,3840x2160@240.0,3840x0,1.000000,transform,3,vrr,3,mirror,DP-2,cm,srgb";
+  };
+
+  "test a line at another refresh rate keeps an HDR monitor in HDR at its bit depth and position" = {
+    expr = lineAt 144 (base
+      // {
+        bitdepth = 10;
+        hdr = true;
+      });
+    expected = "DP-3,3840x2160@144.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,hdr";
+  };
+
+  "test a line at another refresh rate leaves an SDR monitor's colour mode to Hyprland" = {
+    expr = lineAt 60 base;
+    expected = "DP-3,3840x2160@60.0,3840x0,1.000000,transform,0,vrr,0,cm,auto";
   };
 }

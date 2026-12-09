@@ -15,6 +15,8 @@ setup() {
   unset REJECT
   pids=()
   sdr_rule="DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb"
+  vr_sdr_rule="DP-3,3840x2160@144.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb"
+  vr_hdr_rule="DP-3,3840x2160@144.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,hdr"
 }
 
 teardown() {
@@ -150,4 +152,21 @@ expect_commands() {
   expect_commands "keyword monitor $sdr_rule"
   assert_output --partial "was rejected: invalid resolution"
   refute_output --partial "switched it to sRGB"
+}
+
+@test "switches again when a config reload puts the monitor back in HDR under the game" {
+  scenario reloaded
+  expect_commands "keyword monitor $sdr_rule" "keyword monitor $sdr_rule"
+}
+
+@test "switches at the monitor's VR rate while SteamVR holds the VR rates" {
+  touch "$XDG_RUNTIME_DIR/steamvr-refresh-rates.held"
+  scenario switches
+  expect_commands "keyword monitor $vr_sdr_rule"
+}
+
+@test "restores HDR at the VR rate instead of reloading while SteamVR holds the VR rates" {
+  touch "$XDG_RUNTIME_DIR/steamvr-refresh-rates.held"
+  scenario closed
+  expect_commands "keyword monitor $vr_sdr_rule" "keyword monitor $vr_hdr_rule"
 }

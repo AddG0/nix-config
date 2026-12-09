@@ -41,6 +41,12 @@
               type = lib.types.int;
               default = 60;
             };
+            vrRefreshRate = lib.mkOption {
+              type = lib.types.nullOr lib.types.int;
+              default = null;
+              example = 144;
+              description = "Refresh rate this monitor drops to while SteamVR runs, for a mode that otherwise takes the display head the headset needs; null keeps refreshRate.";
+            };
             x = lib.mkOption {
               type = lib.types.int;
               default = 0;

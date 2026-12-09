@@ -12,6 +12,7 @@
     width = 3840;
     height = 2160;
     refreshRate = 240;
+    vrRefreshRate = 144;
     y = 0;
     scale = 1.0;
     transform = "normal";
@@ -158,6 +159,10 @@
       clients = [(game {})];
     };
     rejected.clients = [(game {})];
+    reloaded = {
+      clients = [(game {})];
+      after.event = "configreloaded>>";
+    };
   };
 in
   harness.bats "sdr-game-mode-test" [./sdr-game-mode.bats] {

@@ -202,6 +202,8 @@
         width = 3840;
         height = 2160;
         refreshRate = 240;
+        # 4K@240 takes two of the 5090's display heads, leaving none for the Beyond 2.
+        vrRefreshRate = 144;
         x = 3840;
         y = 0;
         primary = true;

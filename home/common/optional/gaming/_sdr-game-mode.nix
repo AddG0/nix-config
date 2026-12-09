@@ -9,6 +9,9 @@
 
   # Session-wide opt-out, like Windows' Win+Alt+B; the per-game one is the keep-hdr window tag.
   pauseFlag = "$XDG_RUNTIME_DIR/sdr-game-mode.paused";
+  vrRatesHeld = import ./steam/steamvr-refresh-rates/vr-rates-held.nix;
+  vrRate = m: lib.defaultTo m.refreshRate m.vrRefreshRate;
+  ruleMap = rule: lib.concatMapStringsSep "\n  " (m: "[${m.output}]=\"${rule m}\"") hdrMonitors;
 in {
   # SDR buffers only scan out on an SDR output; XWayland windows can't carry HDR, so an XWayland game is SDR,
   # as is a gamescope started without --hdr-enabled.
@@ -18,8 +21,34 @@ in {
     text = ''
       hypr="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"
       declare -A sdr_rule=(
-        ${lib.concatMapStringsSep "\n  " (m: "[${m.output}]=\"${hyprLib.sdrMonitorRule m}\"") hdrMonitors}
+        ${ruleMap hyprLib.sdrMonitorRule}
       )
+      # While SteamVR holds the VR rates, a reload would undo them, so monitors switch at those rates instead.
+      declare -A vr_sdr_rule=(
+        ${ruleMap (m: hyprLib.sdrMonitorRule (m // {refreshRate = vrRate m;}))}
+      )
+      declare -A vr_hdr_rule=(
+        ${ruleMap (m: hyprLib.monitorRuleAt (vrRate m) m)}
+      )
+      vr_rates_held() { [ -e "${vrRatesHeld}" ]; }
+
+      # Back to HDR for the monitors named: a reload restores everything declared, the VR line only the mode.
+      restore_hdr() {
+        local mon
+        if ! vr_rates_held; then
+          if hyprctl_accepted reload; then
+            switched=()
+            echo "sdr-game-mode: no SDR game left on $* — reloaded to restore HDR"
+          fi
+          return
+        fi
+        for mon; do
+          if hyprctl_accepted keyword monitor "''${vr_hdr_rule[$mon]}"; then
+            unset "switched[$mon]"
+            echo "sdr-game-mode: no SDR game left on $mon — restored HDR at its VR rate"
+          fi
+        done
+      }
 
       # hyprctl exits 0 when Hyprland rejects a command, so the reply is the only signal.
       hyprctl_accepted() {
@@ -37,7 +66,8 @@ in {
       declare -A switched=()
 
       reconcile() {
-        local monitors clients workspaces sdr_gamescope pid cmdline paused state mon wants_sdr cm holding specials special other restore=0
+        local monitors clients workspaces sdr_gamescope pid cmdline paused state mon wants_sdr cm holding specials special other rule
+        local -a to_restore=()
         if ! monitors=$(hyprctl -j monitors) || ! clients=$(hyprctl -j clients) || ! workspaces=$(hyprctl -j workspaces); then
           echo "sdr-game-mode: could not query Hyprland at $hypr — leaving monitors as they are" >&2
           return 0
@@ -83,35 +113,36 @@ in {
             else
               echo "sdr-game-mode: could not list special workspaces on $mon — direct scanout may stay blocked" >&2
             fi
-            if hyprctl_accepted keyword monitor "''${sdr_rule[$mon]}"; then
+            rule=''${sdr_rule[$mon]}
+            if vr_rates_held; then rule=''${vr_sdr_rule[$mon]}; fi
+            if hyprctl_accepted keyword monitor "$rule"; then
               switched[$mon]=1
               echo "sdr-game-mode: SDR game on $mon — switched it to sRGB"
             fi
           elif [ "$wants_sdr" = false ] && [ "$cm" = srgb ] && [ -n "''${switched[$mon]:-}" ]; then
-            restore=1
+            to_restore+=("$mon")
           fi
         done <<<"$state"
 
-        if [ "$restore" = 1 ] && hyprctl_accepted reload; then
-          switched=()
-          echo "sdr-game-mode: no SDR game left — reloaded to restore HDR"
+        if [ "''${#to_restore[@]}" -gt 0 ]; then
+          restore_hdr "''${to_restore[@]}"
         fi
       }
 
       restore_on_exit() {
-        local forced
+        local forced mon
+        local -a left=()
         if ! forced=$(hyprctl -j monitors | jq -r '.[] | select(.colorManagementPreset == "srgb") | .name'); then
           echo "sdr-game-mode: could not query Hyprland on exit — a monitor may be left in sRGB; run hyprctl reload" >&2
           return 0
         fi
         for mon in $forced; do
-          if [ -n "''${switched[$mon]:-}" ]; then
-            if hyprctl_accepted reload; then
-              echo "sdr-game-mode: stopped with $mon forced to sRGB — reloaded to restore HDR"
-            fi
-            return 0
-          fi
+          if [ -n "''${switched[$mon]:-}" ]; then left+=("$mon"); fi
         done
+        if [ "''${#left[@]}" -gt 0 ]; then
+          echo "sdr-game-mode: stopping with ''${left[*]} forced to sRGB"
+          restore_hdr "''${left[@]}"
+        fi
       }
       trap restore_on_exit EXIT
       trap 'exit 0' INT TERM
@@ -120,7 +151,7 @@ in {
       # Not a pipe: the loop must run in this shell so restore_on_exit sees what reconcile switched.
       while IFS= read -r event; do
         case $event in
-          fullscreen'>>'* | workspacev2'>>'* | closewindow'>>'* | movewindowv2'>>'* | monitoradded'>>'* | custom'>>'sdr-game-mode)
+          fullscreen'>>'* | workspacev2'>>'* | closewindow'>>'* | movewindowv2'>>'* | monitoradded'>>'* | configreloaded'>>'* | custom'>>'sdr-game-mode)
             # Drain the burst one action produces, then reconcile once on the settled state.
             while IFS= read -r -t 0.2 _; do :; done
             reconcile
