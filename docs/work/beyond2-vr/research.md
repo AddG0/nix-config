@@ -152,3 +152,9 @@ This is a known, unfixed Valve bug, reported for Steam Frame streaming with the 
 - Workarounds from the issue: SteamVR's `previous` branch (2.18.4), or a 1-byte patch to `vrcompositor` 2.19.6 (`0x4428be`: `0x81` → `0x76`), which updates overwrite.
 
 - https://github.com/ValveSoftware/SteamVR-for-Linux/issues/1078
+
+## Addendum, 2026-12-10: 90 Hz from Linux, and block artifacts
+
+- The headset is back in its 90 Hz mode, switched from Linux with the sequence in `refresh-rate-switch-re.md`. The display only came back after pulling the link box's power; replugging the headset cable left DP-1 disconnected.
+- In use, blocks of the image occasionally drop out. That matches the DSC rate-control artifacts in open-gpu-kernel-modules #1039. The open module now carries scaronni's two patches (Beyond DP WAR entry plus VESA DSC 1.1 RC parameters, negativo17 branch) through `overlays/flake-update-workarounds/nvidia-open-beyond-dsc.nix`; they apply cleanly to 620.73.04. Untested on demon at the time of writing.
+- The earlier "don't re-attempt the DSC patch" verdict was about the black headset, which was head exhaustion; it says nothing about artifacts.
