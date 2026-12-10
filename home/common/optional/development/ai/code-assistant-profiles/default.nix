@@ -20,6 +20,7 @@
 in {
   imports = lib.flatten [
     (lib.custom.scanPaths ./addons)
+    inputs.nix-secrets.homeModules.code-assistant
     (lib.optional withJira "${inputs.ai-toolkit}/home/claude-code/addons/jira")
   ];
 
