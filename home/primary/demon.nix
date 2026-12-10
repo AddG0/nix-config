@@ -41,6 +41,7 @@
       queued-build-cache-pause
       r2modman
       rocket-league
+      steamvr-compositor-patch
     ])
     (with lib.custom.optional.home.media; [
       davinci-resolve
