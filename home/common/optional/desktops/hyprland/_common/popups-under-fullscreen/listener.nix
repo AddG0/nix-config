@@ -4,9 +4,10 @@
   hyprland,
   jq,
   socat,
+  systemd,
 }:
 writeShellApplication {
   name = "hyprland-popups-under-fullscreen";
-  runtimeInputs = [hyprland jq socat];
+  runtimeInputs = [hyprland jq socat systemd];
   text = builtins.readFile ./listener.sh;
 }

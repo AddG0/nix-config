@@ -1,4 +1,4 @@
-# Keeps new popups, such as a 1Password prompt, behind a fullscreen window instead of over it.
+# Keeps new popups, such as a 1Password prompt, behind a playing fullscreen video instead of over it.
 {
   config,
   lib,
@@ -11,7 +11,7 @@ in {
     config.lib.hyprland.startWithHyprland
     {
       Unit = {
-        Description = "Keep new floating windows behind a fullscreen window";
+        Description = "Keep new floating windows behind a playing fullscreen video";
         # HYPRLAND_INSTANCE_SIGNATURE reaches the user manager only once the session is up.
         After = ["graphical-session.target"];
       };

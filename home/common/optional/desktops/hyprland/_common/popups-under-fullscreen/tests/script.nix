@@ -1,4 +1,4 @@
-# Runs the REAL listener from ../listener.nix against stand-ins for socat and hyprctl. The cases are in ./popups-under-fullscreen.bats.
+# Runs the REAL listener from ../listener.nix against stand-ins for socat, hyprctl and busctl. The cases are in ./popups-under-fullscreen.bats.
 {
   pkgs,
   lib,
@@ -30,8 +30,34 @@
     esac
   '';
 
+  # Answers from $PLAYERS, one `NAME PID STATUS` line per MPRIS player, or fails while $BUS_FAIL is set.
+  busctl = pkgs.writeShellScriptBin "busctl" ''
+    if [ -n "''${BUS_FAIL:-}" ]; then
+      echo "Failed to connect to user scope bus" >&2
+      exit 1
+    fi
+    case "$*" in
+      "--user list --json=short")
+        ${lib.getExe pkgs.jq} -R -s 'split("\n") | map(select(. != "") | split(" ") | {name: .[0], pid: (.[1] | tonumber)})' "$PLAYERS"
+        ;;
+      "--user --json=short get-property "*)
+        status=$(${lib.getExe pkgs.gawk} -v name="$4" '$1 == name { print $3 }' "$PLAYERS")
+        if [ -z "$status" ]; then
+          echo "Failed to get property PlaybackStatus on $4: The name is not activatable" >&2
+          exit 1
+        fi
+        printf '{"type":"s","data":"%s"}\n' "$status"
+        ;;
+      *)
+        echo "unexpected busctl call: $*" >&2
+        exit 2
+        ;;
+    esac
+  '';
+
   listener = pkgs.callPackage ../listener.nix {
     hyprland = hyprctl;
+    systemd = busctl;
     inherit socat;
   };
 in

@@ -1,6 +1,7 @@
 # The REAL listener against stand-in socat and hyprctl (see ./script.nix).
 #   $EVENTS      Hyprland events the listener reads, one per line
 #   $CLIENTS     what `hyprctl -j clients` answers
+#   $PLAYERS     MPRIS players on the session bus, one `NAME PID STATUS` per line
 #   $DISPATCHED  every dispatch the listener sent, one per line
 
 setup() {
@@ -10,22 +11,30 @@ setup() {
 
   export XDG_RUNTIME_DIR=$BATS_TEST_TMPDIR HYPRLAND_INSTANCE_SIGNATURE=test
   export EVENTS=$BATS_TEST_TMPDIR/events CLIENTS=$BATS_TEST_TMPDIR/clients DISPATCHED=$BATS_TEST_TMPDIR/dispatched
+  export PLAYERS=$BATS_TEST_TMPDIR/players
   : >"$DISPATCHED"
+  : >"$PLAYERS"
 }
 
-# client ADDRESS WORKSPACE FLOATING FULLSCREEN [PINNED]
+# client ADDRESS WORKSPACE FLOATING FULLSCREEN [PINNED] [FULLSCREEN_CLIENT] [PID]
 client() {
-  printf '{"address":"%s","workspace":{"id":%s},"floating":%s,"fullscreen":%s,"pinned":%s}\n' \
-    "$1" "$2" "$3" "$4" "${5:-false}"
+  printf '{"address":"%s","workspace":{"id":%s},"floating":%s,"fullscreen":%s,"pinned":%s,"fullscreenClient":%s,"pid":%s}\n' \
+    "$1" "$2" "$3" "$4" "${5:-false}" "${6:-0}" "${7:-1}"
 }
+
+# player NAME PID [STATUS]; no STATUS makes reading it fail
+player() { echo "org.mpris.MediaPlayer2.$1 $2${3:+ $3}" >>"$PLAYERS"; }
 
 clients() { jq -s . >"$CLIENTS"; }
 
 opens() { printf 'openwindow>>%s,%s,%s,%s\n' "${1#0x}" "$2" "$3" "$4" >>"$EVENTS"; }
 
-video_fullscreen_on_6() { client 0xvideo 6 false 2; }
+video_fullscreen_on_6() {
+  player firefox.instance_1_1 4242 Playing
+  client 0xvideo 6 false 2 false 2 4242
+}
 
-@test "lowers a floating window that opens on a workspace showing a fullscreen window" {
+@test "lowers a floating window that opens over a playing fullscreen video" {
   {
     video_fullscreen_on_6
     client 0xprompt 6 true 0
@@ -40,6 +49,70 @@ video_fullscreen_on_6() { client 0xvideo 6 false 2; }
 @test "leaves a floating window above when its workspace has no fullscreen window" {
   {
     client 0xvideo 6 false 0
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xprompt 6 com.onepassword.OnePassword 1Password
+
+  run "$listener"
+
+  assert_equal "$(cat "$DISPATCHED")" ""
+}
+
+@test "leaves a floating window above a playing video maximized from a keybind" {
+  {
+    player firefox.instance_1_1 4242 Playing
+    client 0xvideo 6 false 1 false 0 4242
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xprompt 6 com.onepassword.OnePassword 1Password
+
+  run "$listener"
+
+  assert_equal "$(cat "$DISPATCHED")" ""
+}
+
+@test "leaves a floating window above a playing video fullscreened from a keybind" {
+  {
+    player firefox.instance_1_1 4242 Playing
+    client 0xvideo 6 false 2 false 0 4242
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xprompt 6 com.onepassword.OnePassword 1Password
+
+  run "$listener"
+
+  assert_equal "$(cat "$DISPATCHED")" ""
+}
+
+@test "leaves a floating window above a paused fullscreen video" {
+  {
+    player firefox.instance_1_1 4242 Paused
+    client 0xvideo 6 false 2 false 2 4242
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xprompt 6 com.onepassword.OnePassword 1Password
+
+  run "$listener"
+
+  assert_equal "$(cat "$DISPATCHED")" ""
+}
+
+@test "leaves a floating window above a fullscreen page while another app plays music" {
+  {
+    player spotify 777 Playing
+    client 0xpage 6 false 2 false 2 4242
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xprompt 6 com.onepassword.OnePassword 1Password
+
+  run "$listener"
+
+  assert_equal "$(cat "$DISPATCHED")" ""
+}
+
+@test "leaves a floating window above a fullscreen game" {
+  {
+    client 0xgame 6 false 2 false 2 5150
     client 0xprompt 6 true 0
   } | clients
   opens 0xprompt 6 com.onepassword.OnePassword 1Password
@@ -97,6 +170,20 @@ video_fullscreen_on_6() { client 0xvideo 6 false 2; }
   assert_equal "$(cat "$DISPATCHED")" ""
 }
 
+@test "keeps listening after leaving a window above" {
+  {
+    video_fullscreen_on_6
+    client 0xterm 6 false 0
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xterm 6 com.mitchellh.ghostty Ghostty
+  opens 0xprompt 6 com.onepassword.OnePassword 1Password
+
+  run "$listener"
+
+  assert_equal "$(cat "$DISPATCHED")" "alterzorder bottom,address:0xprompt"
+}
+
 @test "reports a refused lowering and keeps handling later windows" {
   {
     video_fullscreen_on_6
@@ -111,6 +198,34 @@ video_fullscreen_on_6() { client 0xvideo 6 false 2; }
 
   assert_stderr --partial "lowering window 0xfirst under fullscreen failed (hyprctl exit 0): window not found"
   assert_equal "$(cat "$DISPATCHED")" $'alterzorder bottom,address:0xfirst\nalterzorder bottom,address:0xsecond'
+}
+
+@test "reports an unreadable playback status and leaves the window above" {
+  {
+    player firefox.instance_1_1 4242
+    client 0xvideo 6 false 2 false 2 4242
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xprompt 6 zenity prompt
+
+  run --separate-stderr "$listener"
+
+  assert_stderr --partial "reading playback status of org.mpris.MediaPlayer2.firefox.instance_1_1 failed"
+  assert_equal "$(cat "$DISPATCHED")" ""
+}
+
+@test "reports a failed D-Bus listing and leaves the window above" {
+  {
+    video_fullscreen_on_6
+    client 0xprompt 6 true 0
+  } | clients
+  opens 0xprompt 6 zenity prompt
+  export BUS_FAIL=1
+
+  run --separate-stderr "$listener"
+
+  assert_stderr --partial "listing D-Bus names for PIDs 4242 failed"
+  assert_equal "$(cat "$DISPATCHED")" ""
 }
 
 @test "reports a failed client listing and keeps listening" {
