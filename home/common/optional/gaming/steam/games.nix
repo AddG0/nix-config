@@ -73,11 +73,12 @@
     wrappers = [gamemoderun] ++ gamescope;
   };
 
-  # Bigscreen Beyond Utility — Windows-only app for adjusting the
-  # headset's fan, brightness, refresh rate, and LED color.
-  # Intentionally minimal: PROTON_ENABLE_HIDRAW is documented but
-  # appears to make things worse on Proton 10.x / Experimental
-  # (BeyondHID logs "parent not found" with it set). The first
-  # successful detection at 14:06 happened with no override at all.
-  # https://github.com/ValveSoftware/Proton/issues/8672
+  # SteamVR's bundled Qt 5 has only the xcb platform plugin, so vrmonitor dies on the session's wayland.
+  steamvr = {
+    env.QT_QPA_PLATFORM = "xcb";
+    wrappers = [];
+  };
+
+  # Raw HID for the Utility: headset (normal, update 4004, error 1001).
+  bigscreen-beyond-utility.env.PROTON_ENABLE_HIDRAW = "0x35BD/0x0101,0x35BD/0x4004,0x35BD/0x1001";
 }

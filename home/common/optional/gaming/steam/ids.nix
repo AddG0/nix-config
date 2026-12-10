@@ -43,5 +43,6 @@
   mini-motorways = 1127500;
 
   # VR
+  steamvr = 250820;
   bigscreen-beyond-utility = 2467050;
 }

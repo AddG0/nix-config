@@ -124,6 +124,8 @@ in {
                 keyutils
                 gperftools
                 libGLU # Level Devil's native build
+                libsm # SteamVR's vrmonitor: its Qt xcb plugin links libSM and libICE
+                libice
                 ;
             });
 
