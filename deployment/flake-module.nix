@@ -42,8 +42,7 @@ in {
         imports = config._module.args.modules;
       }) (lib.filterAttrs (
           _name: value:
-            value.config.nixpkgs.hostPlatform.system
-            == "x86_64-linux"
+            value.config.nixpkgs.hostPlatform.isLinux
             && value.config.hostSpec.colmena.enable
         )
         inputs.self.nixosConfigurations);
