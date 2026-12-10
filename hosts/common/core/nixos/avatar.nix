@@ -6,22 +6,20 @@
   username = config.hostSpec.primaryUsername;
   avatarsDir = lib.custom.relativeToRoot "assets/avatars";
   defaultAvatar = "${avatarsDir}/${username}.jpg";
-  christmasAvatar = "${avatarsDir}/${username}-christmas.png";
-  halloweenAvatar = "${avatarsDir}/${username}-halloween.png";
+
+  # Keyed by `date +%m`; a month whose image is missing falls back to the default.
+  seasonalAvatars = lib.filterAttrs (_: builtins.pathExists) {
+    "10" = "${avatarsDir}/${username}-halloween.png";
+    "12" = "${avatarsDir}/${username}-christmas.png";
+  };
 in {
-  # Set user avatar for AccountsService (used by SDDM and Plasma)
-  # Avatar changes based on the time of year
+  # AccountsService icon, shown by SDDM and Plasma.
   system.activationScripts.setUserAvatar = lib.mkIf (builtins.pathExists defaultAvatar) (lib.stringAfter ["users"] ''
     mkdir -p /var/lib/AccountsService/icons
-    CURRENT_MONTH=$(date +%m)
-    if [ "$CURRENT_MONTH" = "12" ] && [ -f "${christmasAvatar}" ]; then
-      cp ${christmasAvatar} /var/lib/AccountsService/icons/${username}
-      echo "Using Christmas avatar for ${username}"
-    elif [ "$CURRENT_MONTH" = "10" ] && [ -f "${halloweenAvatar}" ]; then
-      cp ${halloweenAvatar} /var/lib/AccountsService/icons/${username}
-      echo "Using Halloween avatar for ${username}"
-    else
-      cp ${defaultAvatar} /var/lib/AccountsService/icons/${username}
-    fi
+    case "$(date +%m)" in
+      ${lib.concatMapAttrsStringSep "\n  " (month: avatar: "${month}) avatar=${avatar} ;;") seasonalAvatars}
+      *) avatar=${defaultAvatar} ;;
+    esac
+    cp "$avatar" /var/lib/AccountsService/icons/${username}
   '');
 }
