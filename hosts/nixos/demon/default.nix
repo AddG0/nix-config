@@ -44,7 +44,7 @@
       onepassword
       # plymouth # fancy boot screen
       secureboot
-      vr # monado OpenXR runtime (Bigscreen Beyond)
+      vr
     ])
     (with lib.custom.optional.hosts.nixos.desktops; [
       # plasma6 # window manager
