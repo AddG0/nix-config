@@ -1,6 +1,7 @@
 # NOTE: Close Zen Browser before rebuilding!
 # Spaces are applied via an activation script that may fail if Zen is running.
 # See: https://github.com/0xc000022070/zen-browser-flake#spaces
+# NOTE: Keep sites' camera/mic on "Always Ask"; "Allow" grabs the OBS-held OBSBOT and Meet finds no devices.
 {
   pkgs,
   lib,
