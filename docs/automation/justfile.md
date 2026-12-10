@@ -185,14 +185,17 @@ System installation and deployment commands.
 **Description**: Build a NixOS image of a host
 **Usage**: `just build-image gce google-compute`
 
-#### `just iso-install [drive]` ⚠️
-**Description**: Build the installer stick's ISO and write it to a drive
-**Usage**: `just iso-install` lists USB drives to pick from; `just iso-install /dev/sdX` skips the list
+#### `just flash [host] [drive]` ⚠️
+**Description**: Build a host's bootable image and write it to a USB drive
+**Usage**: `just flash installer` lists USB drives to pick from; `just flash heimdall /dev/sdX` skips the list
 
-The stick (`hosts/nixos/installer`): Plasma logged in as addg with your home config (gparted, KDE Partition Manager, Konsole), root ssh by key.
+- `installer` (`hosts/nixos/installer`) writes the installer stick: Plasma logged in as addg with your home config (gparted, KDE Partition Manager, Konsole), root ssh by key.
+- A Raspberry Pi host (imports `hardware.raspberry-pi-4`) writes its SD card, which is the host itself: it grows its root partition on first boot, and `just deploy <host>` updates it from then on. The recipe drops the host's old key from `~/.ssh/known_hosts`, since every fresh card boots with a new one.
+
+A card reader that shows 0 B, or fails the write with an I/O error, has not noticed the card: replug it with the card in.
 **Confirmation**: Required
 
-**⚠️ DANGEROUS**: Writes the built ISO to the specified drive. **This will overwrite all data on the target drive.**
+**⚠️ DANGEROUS**: Writes the image to the specified drive. **This will overwrite all data on the target drive.**
 
 #### `just bootstrap [host] [ip]` ⚠️
 **Description**: Install a host onto a machine booted from the installer stick
@@ -265,7 +268,7 @@ just update && just rebuild
 ### Setting up a New Machine
 ```bash
 # Build the installer stick once
-just iso-install
+just flash installer
 
 # Boot the machine from it, read its IP with `ip -br a` in Konsole, then on demon:
 just bootstrap newbox 192.168.1.50

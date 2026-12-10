@@ -336,10 +336,27 @@ build-image hostname="" variant="iso":
   nixos-rebuild build-image --image-variant {{variant}} --flake .#{{ if hostname != "" { hostname } else { "$(hostname)" } }}
 
 [group('installation')]
-[doc("Build the installer stick's ISO and write it to DRIVE, or a USB drive you pick")]
-iso-install DRIVE="":
-  nix build .#nixosConfigurations.installer.config.system.build.isoImage
-  scripts/write-iso.sh {{DRIVE}}
+[doc("Build HOST's bootable image (the installer's ISO, a Raspberry Pi host's SD image) and write it to DRIVE, or a USB drive you pick")]
+[script]
+flash HOST DRIVE="":
+  host=.#nixosConfigurations.{{HOST}}.config
+  case $(nix eval --raw "$host.system.build" --apply 'b: if b ? sdImage then "sdImage" else if b ? isoImage then "isoImage" else ""') in
+  sdImage)
+    nix build "$host.system.build.sdImage" -o result-flash
+    scripts/write-image.sh result-flash/sd-image/*.img.zst {{DRIVE}}
+    # The card boots with a new host key, so ssh and colmena would refuse the old one.
+    target=$(nix eval --raw "$host.hostSpec.colmena.targetHost")
+    ssh-keygen -R "${target:-{{HOST}}}"
+    ;;
+  isoImage)
+    nix build "$host.system.build.isoImage" -o result-flash
+    scripts/write-image.sh result-flash/iso/*.iso {{DRIVE}}
+    ;;
+  *)
+    echo "{{HOST}} has no SD image or ISO to flash; a Pi host imports hardware.raspberry-pi-4." >&2
+    exit 1
+    ;;
+  esac
 
 [group('installation')]
 [doc("Install HOST onto a machine booted from the installer stick at IP")]
