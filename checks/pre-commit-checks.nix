@@ -25,7 +25,11 @@
           };
           fix-byte-order-marker.enable = true;
           mixed-line-endings.enable = true;
-          trim-trailing-whitespace.enable = true;
+          trim-trailing-whitespace = {
+            enable = true;
+            # A diff's blank context line is a lone space; stripping it makes the hunk fail to apply.
+            excludes = ["\\.patch$"];
+          };
 
           forbid-submodules = {
             enable = false;
