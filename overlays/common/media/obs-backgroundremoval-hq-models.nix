@@ -33,10 +33,12 @@ in {
           + ''
             sed -i 's/(i == 1) ? 16 : (i == 2) ? 20 : (i == 3) ? 40 : 64/(i == 1) ? 16 : (i == 2) ? 32 : (i == 3) ? 64 : 128/g' src/models/ModelRVM.h
           '';
-        # Replace models with higher quality versions
-        installPhase =
-          (old.installPhase or "")
+        # postInstall, not installPhase: replacing the phase skips CMake's install, so the .so never lands.
+        postInstall =
+          (old.postInstall or "")
           + ''
+            test -f $out/lib/obs-plugins/obs-backgroundremoval.so \
+              || { echo "obs-backgroundremoval: plugin .so missing from $out/lib/obs-plugins" >&2; exit 1; }
             mkdir -p $out/share/obs/obs-plugins/obs-backgroundremoval/models
             # RVM: MobileNetV3 -> ResNet50 (107MB)
             rm -f $out/share/obs/obs-plugins/obs-backgroundremoval/models/rvm_mobilenetv3_fp32.onnx
