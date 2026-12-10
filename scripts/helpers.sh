@@ -98,7 +98,7 @@ function yellow() {
 
 # Ask yes or no, with yes being the default
 function yes_or_no() {
-  echo -en "${BLUE}[$(date '+%Y-%m-%d %H:%M:%S')] [INFO] $* [y/n] (default: y): ${NC}"
+  echo -en "${BLUE}[$(date '+%Y-%m-%d %H:%M:%S')] [INFO] $* [Y/n]: ${NC}"
   while true; do
     # End of input answers no, whatever the default.
     read -rp "" yn || return 1
@@ -112,7 +112,7 @@ function yes_or_no() {
 
 # Ask yes or no, with no being the default
 function no_or_yes() {
-  echo -en "${BLUE}[$(date '+%Y-%m-%d %H:%M:%S')] [INFO] $* [y/n] (default: n): ${NC}"
+  echo -en "${BLUE}[$(date '+%Y-%m-%d %H:%M:%S')] [INFO] $* [y/N]: ${NC}"
   while true; do
     # End of input answers no, whatever the default.
     read -rp "" yn || return 1
