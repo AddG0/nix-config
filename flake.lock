@@ -2617,11 +2617,11 @@
         "pre-commit-hooks": "pre-commit-hooks_3"
       },
       "locked": {
-        "lastModified": 1796915198,
-        "narHash": "sha256-0CZHOE9+96gsAkgoa9urQa5oasyi93i9L6HX2Mpp/gg=",
+        "lastModified": 1796932854,
+        "narHash": "sha256-VBgXxN4ES8cY9AQHvrN9a047f/chho7yb7B37s2WYiM=",
         "ref": "main",
-        "rev": "6d07241bd39790d69ca35b48d304b28b62a47879",
-        "revCount": 403,
+        "rev": "946f423fa6d8c108b62daab20047673188dba508",
+        "revCount": 405,
         "type": "git",
         "url": "ssh://git@github.com/addg0/nix-secrets.git"
       },
