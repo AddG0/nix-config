@@ -64,8 +64,11 @@ in {
     enable = true;
     postRecordSeconds = 10;
     postSaveScript = clipSavedScript;
-    # Keep as one -a: separate flags make separate tracks, and players play only the first.
-    audioDevices = ["app-inverse:spotify|app-inverse:${vlcAudioName}|default_input"];
+    # Each entry is a track; players default to the first, so music stays opt-in.
+    audioDevices = [
+      "app-inverse:spotify|app-inverse:Zen|app-inverse:${vlcAudioName}|default_input"
+      "app:spotify|app:Zen|app:${vlcAudioName}"
+    ];
   };
 
   wayland.windowManager.hyprland.settings.bind = ["SUPER,x,exec,save-gsr-replay"];
