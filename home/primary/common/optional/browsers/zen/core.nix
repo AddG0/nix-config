@@ -100,6 +100,21 @@
         workspace = spaces."Main".id;
         container = containers."Personal".id;
       };
+      "Self Improvement" = {
+        id = "20ae5bc4-22b3-48fb-8333-31681623d495";
+        isFolderCollapsed = true;
+        editedTitle = true;
+        position = 12000;
+        workspace = spaces."Main".id;
+        container = containers."Personal".id;
+
+        pins."Human Benchmark" = {
+          id = "93bf6eb3-bc36-4e01-b2ab-20cd29636219";
+          url = "https://humanbenchmark.com";
+          position = 12001;
+          container = containers."Personal".id;
+        };
+      };
       # Work workspace
       "Gmail (Work)" = {
         id = "6003d95b-8446-478e-8a2f-098ec81df105";
