@@ -85,6 +85,7 @@ in {
             self.homeModules.claude-code
             self.homeModules.code-assistant-profiles
             ./home/programs/codex
+            ./home/programs/steamvr
             ./home/programs/t3code-theme
             ./home/services/playerctl-rules
             ./home/services/rclone-mount.nix
