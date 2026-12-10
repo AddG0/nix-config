@@ -1,77 +1,114 @@
 # The REAL watcher with the Hyprland backend, against stand-ins (see ./script.nix and ./_common.bash).
 #   $COMMANDS       every hyprctl command the watcher sent, one per line
-#   $HELD_COMMANDS  the ones sent while the held marker existed
+#   $HELD_COMMANDS  the ones sent while the fragment held VR rates
 
 setup() {
   load "$common"
+  held=$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf
+  main=$BATS_TEST_TMPDIR/DP-3-at-vr-rate.conf
+  left=$BATS_TEST_TMPDIR/DP-2-at-vr-rate.conf
+  printf 'monitorv2 {\n  output=DP-3\n  mode=3840x2160@144.0\n  sdr_max_luminance=203\n}\n' >"$main"
+  printf 'monitorv2 {\n  output=DP-2\n  mode=3840x2160@120.0\n}\n' >"$left"
 }
 
-main=DP-3,3840x2160@144.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,hdr
-left=DP-2,3840x2160@120.0,0x0,1.000000,transform,0,vrr,0,cm,auto
-
-@test "lowers every monitor when vrserver starts, and reloads once SteamVR has exited" {
+@test "reloads with every monitor's VR-rate block when vrserver starts, and with an empty fragment once SteamVR has exited" {
   export LAUNCHED="vrserver vrcompositor"
   opens vrclient.so vrserver
 
   run -1 "$hyprland_watcher" "$main" "$left"
 
-  assert_equal "$(cat "$COMMANDS")" "$(printf 'keyword monitor %s\n' "$main" "$left")
-dispatch event sdr-game-mode
+  assert_equal "$(cat "$COMMANDS")" "reload
 reload"
-  assert_file_not_exists "$held"
+  assert_file_empty "$held"
 }
 
-@test "marks the VR rates as held while SteamVR runs" {
+@test "holds every monitor's VR-rate block in the fragment while SteamVR runs" {
   export LAUNCHED=vrserver RUNS_FOR=2
   opens vrserver
   (
     sleep 1.5
-    [ -e "$held" ] && echo held >"$BATS_TEST_TMPDIR/seen"
+    cp "$held" "$BATS_TEST_TMPDIR/seen"
   ) &
 
-  run -1 "$hyprland_watcher" "$main"
+  run -1 "$hyprland_watcher" "$main" "$left"
 
-  assert_equal "$(cat "$BATS_TEST_TMPDIR/seen")" held
+  assert_equal "$(cat "$BATS_TEST_TMPDIR/seen")" "$(cat "$main" "$left")"
 }
 
-@test "ignores vrserver opens queued while it waited for SteamVR to exit" {
+@test "ignores vrserver opens queued while it waited for SteamVR to exit, and logs them" {
   export LAUNCHED=vrserver
   opens vrserver vrserver vrserver
 
   run -1 "$hyprland_watcher" "$main"
 
-  assert_equal "$(cat "$COMMANDS")" "keyword monitor $main
-dispatch event sdr-game-mode
+  assert_equal "$(cat "$COMMANDS")" "reload
 reload"
   refute_output --partial "no vrserver process appeared"
+  assert_output --partial "<4>steamvr-refresh-rates: ignored 2 vrserver opens queued during the session"
 }
 
-@test "holds the VR rates while applying them and clears the hold before the reload SDR game mode reacts to" {
+@test "keeps the VR rates when pgrep misses a vrserver that is still starting" {
+  export LAUNCHED=vrserver RUNS_FOR=4 PGREP_MISS_ONCE=$held
+  opens vrserver
+  (
+    sleep 3
+    cp "$held" "$BATS_TEST_TMPDIR/seen"
+  ) &
+
+  run -1 "$hyprland_watcher" "$main"
+
+  assert_output --partial "SteamVR reappeared"
+  assert_equal "$(cat "$BATS_TEST_TMPDIR/seen")" "$(cat "$main")"
+  assert_file_empty "$held"
+}
+
+@test "fills the fragment before its reload and empties it before the reload SDR game mode reacts to" {
   export LAUNCHED=vrserver
   opens vrserver
 
   run -1 "$hyprland_watcher" "$main"
 
-  assert_equal "$(cat "$HELD_COMMANDS")" "keyword monitor $main
-dispatch event sdr-game-mode"
+  assert_equal "$(cat "$HELD_COMMANDS")" reload
 }
 
-@test "restores the declared modes at start when a previous run left the VR rates held" {
-  touch "$held"
+@test "logs what ended the wait for SteamVR and what pgrep saw then" {
+  export LAUNCHED=vrserver
+  opens vrserver
+
+  run -1 "$hyprland_watcher" "$main"
+
+  assert_output --partial "steamvr-refresh-rates: SteamVR looked gone after pidwait -x vrserver returning 0; pgrep -a -x vrserver: status 1; pgrep -a -x vrcompositor: status 1"
+}
+
+@test "restores the declared modes at start when a previous run left VR rates in the fragment" {
+  cp "$main" "$held"
 
   run -1 "$hyprland_watcher" "$main"
 
   assert_equal "$(cat "$COMMANDS")" reload
-  assert_file_not_exists "$held"
+  assert_file_empty "$held"
 }
 
-@test "keeps the held marker when the reload is rejected, so the next start retries" {
-  touch "$held"
+@test "leaves an empty fragment when the restoring reload is rejected, so Hyprland's next reload restores" {
+  cp "$main" "$held"
   export HYPRCTL_REPLY=busy
 
   run -1 "$hyprland_watcher" "$main"
 
-  assert_file_exists "$held"
+  assert_file_empty "$held"
+  assert_output --partial "hyprctl reload was rejected: busy"
+  assert_output --partial "could not restore every monitor's declared mode"
+}
+
+@test "leaves the monitors alone and says so when the fragment cannot be written" {
+  export LAUNCHED=vrserver
+  opens vrserver
+  mkdir "$held"
+
+  run -1 "$hyprland_watcher" "$main"
+
+  assert_equal "$(cat "$COMMANDS")" ""
+  assert_output --partial "could not write the VR rates to $held"
 }
 
 @test "fails without restoring anything when SteamVR's directory cannot be watched" {
@@ -114,15 +151,16 @@ dispatch event sdr-game-mode"
   assert_equal "$(cat "$COMMANDS")" ""
 }
 
-@test "still tries every monitor and the reload when Hyprland rejects a command" {
+@test "still restores when Hyprland rejects the reload that applies the VR rates" {
   export LAUNCHED=vrserver HYPRCTL_REPLY="invalid syntax"
   opens vrserver
 
   run -1 "$hyprland_watcher" "$main" "$left"
 
-  assert_equal "$(wc -l <"$COMMANDS")" 4
-  assert_output --partial "hyprctl keyword monitor $main was rejected: invalid syntax"
+  assert_equal "$(cat "$COMMANDS")" "reload
+reload"
   assert_output --partial "hyprctl reload was rejected: invalid syntax"
+  refute_output --partial "SteamVR started — reloaded"
 }
 
 @test "fails with the path it read when no SteamVR runtime is registered" {

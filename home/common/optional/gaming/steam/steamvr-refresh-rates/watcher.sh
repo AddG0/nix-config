@@ -16,32 +16,39 @@ vrserver_started() {
   return 1
 }
 
-hold_vr_rates() {
-  # shellcheck disable=SC2154 # held: prepended by watcher.nix
-  touch "$held"
-  apply_vr_rates
+restore_declared_modes() {
+  restore_modes || echo "steamvr-refresh-rates: could not restore every monitor's declared mode" >&2
 }
 
-# Cleared before restoring, which SDR game mode reacts to; put back if it fails, so the next start retries.
-restore_declared_modes() {
-  rm -f "$held"
-  restore_modes || touch "$held"
+# pgrep -a's answer for one name, joined onto one line for the journal.
+processes_named() {
+  local found status=0
+  found=$(pgrep -a -x "$1") || status=$?
+  echo "pgrep -a -x $1: status $status${found:+, ${found//$'\n'/; }}"
 }
 
 # A compositor restarted mid-wait is a new process, so wait again until none are left.
 restore_after_exit() {
-  local name status
-  while steamvr_running; do
-    for name in vrcompositor vrserver; do
-      pidwait -x "$name" && continue
-      status=$?
-      # 1: it exited before pidwait looked.
-      if [ "$status" -ne 1 ]; then
-        echo "steamvr-refresh-rates: pidwait -x $name failed with status $status; exiting so a restart restores the modes" >&2
-        exit 1
-      fi
+  local name status ended="nothing: SteamVR was gone before the first wait"
+  while true; do
+    while steamvr_running; do
+      for name in vrcompositor vrserver; do
+        status=0
+        pidwait -x "$name" || status=$?
+        # 1: it exited before pidwait looked.
+        if [ "$status" -gt 1 ]; then
+          echo "steamvr-refresh-rates: pidwait -x $name failed with status $status; exiting so a restart restores the modes" >&2
+          exit 1
+        fi
+        ended="pidwait -x $name returning $status"
+      done
     done
+    # pgrep has missed a vrserver in its first second, so only a second miss counts as gone.
+    sleep 2
+    steamvr_running || break
+    echo "steamvr-refresh-rates: SteamVR reappeared after $ended; waiting again"
   done
+  echo "steamvr-refresh-rates: SteamVR looked gone after $ended; $(processes_named vrserver); $(processes_named vrcompositor)"
   restore_declared_modes
 }
 
@@ -70,7 +77,7 @@ fi
 if steamvr_running; then
   echo "steamvr-refresh-rates: SteamVR was already running — restoring the declared modes once it exits"
   restore_after_exit
-elif [ -e "$held" ]; then
+elif vr_rates_held; then
   echo "steamvr-refresh-rates: a previous run left the VR rates applied"
   restore_declared_modes
 fi
@@ -82,10 +89,17 @@ while IFS= read -r file; do
     echo "steamvr-refresh-rates: vrserver was opened but no vrserver process appeared — leaving monitors as they are" >&2
     continue
   fi
-  hold_vr_rates
+  apply_vr_rates
   restore_after_exit
   # Opens queued during the session belong to it.
-  while IFS= read -r -t 0.2 _ <&"$opened"; do :; done
+  dropped=0
+  while IFS= read -r -t 0.2 file <&"$opened"; do
+    if [ "$file" = vrserver ]; then dropped=$((dropped + 1)); fi
+  done
+  if [ "$dropped" -gt 0 ]; then
+    # <4>: journald warning; a restore that came before SteamVR really exited drops its own start here.
+    echo "<4>steamvr-refresh-rates: ignored $dropped vrserver opens queued during the session" >&2
+  fi
 done <&"$opened"
 echo "steamvr-refresh-rates: stopped watching $bin for vrserver" >&2
 exit 1

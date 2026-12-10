@@ -70,12 +70,4 @@
     + ",cm,${cm}";
 
   sdrMonitorRule = monitorRule "srgb";
-
-  # The legacy monitor line for m in its own colour mode, at another refresh rate.
-  monitorRuleAt = refreshRate: m:
-    monitorRule (
-      if m.hdr
-      then "hdr"
-      else "auto"
-    ) (m // {inherit refreshRate;});
 }

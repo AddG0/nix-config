@@ -14,7 +14,6 @@ export HELD_COMMANDS=$BATS_TEST_TMPDIR/held-commands
 export RUNS_FOR=1
 export XDG_RUNTIME_DIR=$BATS_TEST_TMPDIR/run
 mkdir -p "$XDG_RUNTIME_DIR"
-held=$XDG_RUNTIME_DIR/steamvr-refresh-rates.held
 mkdir -p "$XDG_CONFIG_HOME/openvr"
 printf '{"runtime": ["%s"]}\n' "$BATS_TEST_TMPDIR/SteamVR" >"$XDG_CONFIG_HOME/openvr/openvrpaths.vrpath"
 : >"$OPENED"

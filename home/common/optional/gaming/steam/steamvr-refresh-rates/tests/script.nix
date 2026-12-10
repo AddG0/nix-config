@@ -26,9 +26,17 @@
   procps = pkgs.symlinkJoin {
     name = "procps-stand-in";
     paths = [
+      # With $PGREP_MISS_ONCE set, the first lookup after that file fills reports no match, as a vrserver mid-start once did.
       (pkgs.writeShellScriptBin "pgrep" ''
+        if [ -n "''${PGREP_MISS_ONCE:-}" ] && [ -s "$PGREP_MISS_ONCE" ] && [ ! -e "$PGREP_MISS_ONCE.missed" ]; then
+          : >"$PGREP_MISS_ONCE.missed"
+          exit 1
+        fi
+        list=false
+        if [ "$1" = -a ]; then list=true; shift; fi
         [ "$1" = -x ] || exit 2
-        grep -qx -- "$2" "$RUNNING"
+        grep -qx -- "$2" "$RUNNING" || exit 1
+        if $list; then echo "1 $2"; fi
       '')
       (pkgs.writeShellScriptBin "pidwait" ''
         [ "$1" = -x ] || exit 2
@@ -38,15 +46,19 @@
     ];
   };
 
-  # Records a command in $COMMANDS, and in $HELD_COMMANDS too while the VR rates are held.
-  record = ''
+  # Each backend's held file: the fragment Hyprland sources, non-empty while held, and niri's marker.
+  hyprlandHeld = "$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf";
+  niriHeld = "$XDG_RUNTIME_DIR/steamvr-refresh-rates.held";
+
+  # Records a command in $COMMANDS, and in $HELD_COMMANDS too while `held` (a test expression) holds.
+  record = held: ''
     echo "$*" >>"$COMMANDS"
-    if [ -e "$XDG_RUNTIME_DIR/steamvr-refresh-rates.held" ]; then echo "$*" >>"$HELD_COMMANDS"; fi
+    if ${held}; then echo "$*" >>"$HELD_COMMANDS"; fi
   '';
 
   # Replies $HYPRCTL_REPLY, or ok.
   hyprctl = pkgs.writeShellScriptBin "hyprctl" ''
-    ${record}
+    ${record ''[ -s "${hyprlandHeld}" ]''}
     echo "''${HYPRCTL_REPLY:-ok}"
   '';
 
@@ -57,16 +69,16 @@
     case $1 in
       outputs) cat "$NIRI_OUTPUTS" ;;
       output)
-        ${record}
+        ${record ''[ -e "${niriHeld}" ]''}
         echo "''${NIRI_REPLY:-\"Applied\"}"
         ;;
       *) exit 2 ;;
     esac
   '';
 
-  watcher = backend: compositor:
+  watcher = backend: compositor: held:
     lib.getExe (pkgs.callPackage ../watcher.nix {
-      inherit backend compositor procps;
+      inherit backend compositor held procps;
       inotify-tools = inotifyTools;
     });
 in
@@ -74,6 +86,6 @@ in
     nativeBuildInputs = [pkgs.coreutils pkgs.jq];
     # Each .bats file reaches the store alone, so a relative load would miss it.
     common = "${./_common.bash}";
-    hyprland_watcher = watcher ../hyprland.sh hyprctl;
-    niri_watcher = watcher ../niri.sh niri;
+    hyprland_watcher = watcher ../hyprland.sh hyprctl hyprlandHeld;
+    niri_watcher = watcher ../niri.sh niri niriHeld;
   }

@@ -19,8 +19,12 @@ exact_mode() {
     | "\(.width)x\(.height)@\(.refresh_rate / 1000)"'
 }
 
+# shellcheck disable=SC2154 # held: prepended by watcher.nix
+vr_rates_held() { [ -e "$held" ]; }
+
 apply_vr_rates() {
   local monitor output size rate mode
+  touch "$held"
   # shellcheck disable=SC2154 # monitors: set by watcher.sh
   for monitor in "${monitors[@]}"; do
     read -r output size rate <<<"$monitor"
@@ -34,8 +38,10 @@ apply_vr_rates() {
   done
 }
 
+# Cleared before restoring; put back if that fails, so the next start retries.
 restore_modes() {
   local monitor output size _ status=0
+  rm -f "$held"
   for monitor in "${monitors[@]}"; do
     read -r output size _ <<<"$monitor"
     if niri_output_applied "$output" mode "$size"; then
@@ -44,5 +50,6 @@ restore_modes() {
       status=1
     fi
   done
+  if [ "$status" -ne 0 ]; then touch "$held"; fi
   return "$status"
 }

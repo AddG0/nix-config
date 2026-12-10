@@ -5,6 +5,7 @@
 
 setup() {
   load "$common"
+  held=$XDG_RUNTIME_DIR/steamvr-refresh-rates.held
   export NIRI_OUTPUTS=$BATS_TEST_TMPDIR/outputs
   outputs_with_modes '[3840, 2160, 239990], [3840, 2160, 143997], [3840, 2160, 60000], [1920, 1080, 144000]'
 }

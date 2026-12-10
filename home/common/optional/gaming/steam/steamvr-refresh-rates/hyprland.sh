@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Hyprland backend: each monitor is a Hyprland monitor line at its VR rate; a reload restores the declared modes.
+# Hyprland backend: each monitor is a file holding its declared monitorv2 block at its VR rate; $held is the fragment hyprland.conf sources after the declared ones.
 
 # hyprctl exits 0 when Hyprland rejects a command, so the reply is the only signal.
 hyprctl_accepted() {
@@ -11,19 +11,27 @@ hyprctl_accepted() {
   fi
 }
 
+# shellcheck disable=SC2154 # held: prepended by watcher.nix
+vr_rates_held() { [ -s "$held" ]; }
+
+# Written in place, not renamed over: Hyprland's autoreload watches the file's inode for a finished write.
 apply_vr_rates() {
-  local rule
   # shellcheck disable=SC2154 # monitors: set by watcher.sh
-  for rule in "${monitors[@]}"; do
-    if hyprctl_accepted keyword monitor "$rule"; then
-      echo "steamvr-refresh-rates: SteamVR started — applied $rule"
-    fi
-  done
-  # The lines reset a monitor SDR game mode had in sRGB, so it has to look again.
-  hyprctl_accepted dispatch event sdr-game-mode || true
+  if ! cat "${monitors[@]}" >"$held"; then
+    echo "steamvr-refresh-rates: could not write the VR rates to $held — leaving monitors as they are" >&2
+    return 0
+  fi
+  if hyprctl_accepted reload; then
+    echo "steamvr-refresh-rates: SteamVR started — reloaded Hyprland with the VR rates in $held"
+  fi
 }
 
+# Emptied before the reload, which SDR game mode reacts to.
 restore_modes() {
+  if ! : >"$held"; then
+    echo "steamvr-refresh-rates: could not empty $held — monitors stay at their VR rates" >&2
+    return 1
+  fi
   hyprctl_accepted reload || return 1
   echo "steamvr-refresh-rates: reloaded Hyprland to restore the declared monitor modes"
 }

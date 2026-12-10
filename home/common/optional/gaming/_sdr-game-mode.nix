@@ -1,15 +1,15 @@
-# SDR game mode's daemon and its session toggle; `hyprland` supplies hyprctl, so tests can pass a fake.
+# SDR game mode's daemon and its session toggle; `hyprland` supplies hyprctl and `vrRatesFragment` the SteamVR refresh-rate fragment's shell path, so tests can pass fakes.
 {
   lib,
   pkgs,
   hyprland,
   hdrMonitors,
+  vrRatesFragment,
 }: let
   hyprLib = import ../desktops/hyprland/_common/lib.nix {inherit lib;};
 
   # Session-wide opt-out, like Windows' Win+Alt+B; the per-game one is the keep-hdr window tag.
   pauseFlag = "$XDG_RUNTIME_DIR/sdr-game-mode.paused";
-  vrRatesHeld = import ./steam/steamvr-refresh-rates/vr-rates-held.nix;
   vrRate = m: lib.defaultTo m.refreshRate m.vrRefreshRate;
   ruleMap = rule: lib.concatMapStringsSep "\n  " (m: "[${m.output}]=\"${rule m}\"") hdrMonitors;
 in {
@@ -23,31 +23,18 @@ in {
       declare -A sdr_rule=(
         ${ruleMap hyprLib.sdrMonitorRule}
       )
-      # While SteamVR holds the VR rates, a reload would undo them, so monitors switch at those rates instead.
+      # A monitor line replaces the monitor's whole rule, so while SteamVR holds the VR rates it carries them too.
       declare -A vr_sdr_rule=(
         ${ruleMap (m: hyprLib.sdrMonitorRule (m // {refreshRate = vrRate m;}))}
       )
-      declare -A vr_hdr_rule=(
-        ${ruleMap (m: hyprLib.monitorRuleAt (vrRate m) m)}
-      )
-      vr_rates_held() { [ -e "${vrRatesHeld}" ]; }
+      vr_rates_held() { [ -s "${vrRatesFragment}" ]; }
 
-      # Back to HDR for the monitors named: a reload restores everything declared, the VR line only the mode.
+      # Back to HDR for the monitors named; the reload keeps any VR rates, since hyprland.conf sources their fragment.
       restore_hdr() {
-        local mon
-        if ! vr_rates_held; then
-          if hyprctl_accepted reload; then
-            switched=()
-            echo "sdr-game-mode: no SDR game left on $* — reloaded to restore HDR"
-          fi
-          return
+        if hyprctl_accepted reload; then
+          switched=()
+          echo "sdr-game-mode: no SDR game left on $* — reloaded to restore HDR"
         fi
-        for mon; do
-          if hyprctl_accepted keyword monitor "''${vr_hdr_rule[$mon]}"; then
-            unset "switched[$mon]"
-            echo "sdr-game-mode: no SDR game left on $mon — restored HDR at its VR rate"
-          fi
-        done
       }
 
       # hyprctl exits 0 when Hyprland rejects a command, so the reply is the only signal.

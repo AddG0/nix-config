@@ -48,6 +48,7 @@
       inherit lib pkgs;
       hyprland = fakeHyprctl;
       hdrMonitors = [(monitor "DP-3" 3840)];
+      vrRatesFragment = "$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf";
     })
     switch
     ;
