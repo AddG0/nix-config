@@ -1,11 +1,13 @@
-# Merges declared SteamVR settings into steamvr.vrsettings, and deletes the ones a previous run declared that no longer are.
-# Usage: merge-settings.sh <steamvr.vrsettings> <declared.json> <state.json>
+# shellcheck shell=bash
+# Merges declared settings into a JSON file an app rewrites, and deletes the ones a previous run declared that no longer are.
+# Usage: merge-settings.sh <settings.json> <declared.json> <state.json> <label for messages>
 settings=$1
 declared=$2
 state=$3
+label=$4
 
 if [ ! -f "$settings" ]; then
-  echo "steamvr-settings: $settings does not exist yet (SteamVR writes it on first run); nothing merged"
+  echo "$label: $settings does not exist yet (the app writes it on first run); nothing merged"
   exit 0
 fi
 
@@ -25,11 +27,12 @@ if ! jq --slurpfile declared "$declared" --argjson previous "$previous" '
       if getpath($parent) == {} then delpaths([$parent]) else . end)
   | . * $declared[0]
 ' "$settings" >"$tmp"; then
-  echo "steamvr-settings: could not parse $settings or the declared settings; left unchanged" >&2
+  echo "$label: could not parse $settings or the declared settings; left unchanged" >&2
   exit 1
 fi
 
-if ! cmp -s "$tmp" "$settings"; then
+# Compares the JSON, not the bytes, so an app formatting its file differently from jq isn't rewritten on every run.
+if ! jq -e --slurpfile new "$tmp" '. == $new[0]' "$settings" >/dev/null; then
   cat "$tmp" >"$settings"
 fi
 mkdir -p "$(dirname "$state")"

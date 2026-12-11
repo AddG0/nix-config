@@ -1,4 +1,4 @@
-# The REAL merge, as activation runs it: settings file, declared JSON, state file.
+# The REAL merge, as activation runs it: settings file, declared JSON, state file, message label. Fixtures are SteamVR's, the first app to use it.
 bats_require_minimum_version 1.5.0
 bats_load_library bats-support
 bats_load_library bats-assert
@@ -11,14 +11,14 @@ setup() {
 }
 
 merge() {
-  run bash -euo pipefail "$merge" "$settings" "$declared" "$state"
+  run bash -euo pipefail "$merge" "$settings" "$declared" "$state" test-settings
 }
 
 setting() {
   jq -c "$1" "$settings"
 }
 
-@test "writes a declared setting into SteamVR's file and keeps SteamVR's own" {
+@test "writes a declared setting into the app's file and keeps the app's own" {
   echo '{"steamvr": {"mirrorViewGeometry": "0 0 1080 600"}, "dashboard": {"theaterScreenSize": 2}}' >"$settings"
   echo '{"dashboard": {"enableLTCReflections": false}}' >"$declared"
 
@@ -29,7 +29,7 @@ setting() {
   assert_equal "$(setting .steamvr.mirrorViewGeometry)" '"0 0 1080 600"'
 }
 
-@test "overwrites a key SteamVR changed back" {
+@test "overwrites a key the app changed back" {
   echo '{"dashboard": {"enableLTCReflections": true}}' >"$settings"
   echo '{"dashboard": {"enableLTCReflections": false}}' >"$declared"
 
@@ -51,7 +51,7 @@ setting() {
   assert_equal "$(setting .)" '{"steamvr":{"supersampleScale":1.2}}'
 }
 
-@test "keeps a section that still holds SteamVR's own keys after a removal" {
+@test "keeps a section that still holds the app's own keys after a removal" {
   echo '{"dashboard": {"enableLTCReflections": false, "theaterScreenSize": 2}}' >"$settings"
   echo '{"dashboard": {"enableLTCReflections": false}}' >"$declared"
   merge
@@ -86,7 +86,7 @@ setting() {
   assert_file_not_exists "$state"
 }
 
-@test "skips a machine where SteamVR has never run" {
+@test "skips a machine where the app has never run" {
   echo '{"dashboard": {"enableLTCReflections": false}}' >"$declared"
 
   merge

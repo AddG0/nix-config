@@ -196,6 +196,7 @@ in {
 
   inherit frontmatter;
   mkHookSchema = import ./hook-schema.nix {inherit lib;};
+  mkJsonSettingsMerge = import ./json-settings-merge {inherit lib;};
   colors = import ./colors.nix {inherit lib;};
   inherit (import ./eqFilterGraph.nix {inherit lib;}) eqShapes mkEqFilterGraph;
   ai = import ./ai {

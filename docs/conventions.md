@@ -127,6 +127,13 @@ namespace's `tests/`: a tests dir is one check, so it would mix suites.
 
 ## Overlay folders
 
+Any change to upstream's code is an overlay, including for packages we package
+ourselves in `pkgs/by-name/`: their `package.nix` builds upstream as published,
+and each patch to it is an overlay on `pkgs.addg` (see Our own packages above).
+Packaging that isn't upstream's code (a launcher, a wrapper, a `chmod`) stays in
+the package. A patch to a vendored Go dependency sets `modPostBuild` and a new
+`vendorHash` in its overlay.
+
 Overlays sit in their domain folder (`overlays/common/desktop/`) as
 `<package>-<change>.nix`, beside a `<package>-<change>.patch` if they need one.
 Once a package's overlay files are more than one overlay and one patch, they
