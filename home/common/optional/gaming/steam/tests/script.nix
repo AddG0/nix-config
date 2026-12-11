@@ -111,7 +111,7 @@
       H: Handlers=mouse3 event22 js0
 
       N: Name="Xbox Wireless Controller"
-      S: Sysfs=''${padSysfs}
+      S: Sysfs=${padSysfs}
       H: Handlers=kbd event24 js1
 
       N: Name="Microsoft X-Box 360 pad 0"
