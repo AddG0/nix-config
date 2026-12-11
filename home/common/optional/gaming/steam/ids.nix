@@ -45,4 +45,5 @@
   # VR
   steamvr = 250820;
   bigscreen-beyond-utility = 2467050;
+  beat-saber = 620980;
 }

@@ -81,4 +81,7 @@
 
   # Raw HID for the Utility: headset (normal, update 4004, error 1001).
   bigscreen-beyond-utility.env.PROTON_ENABLE_HIDRAW = "0x35BD/0x0101,0x35BD/0x4004,0x35BD/0x1001";
+
+  # FLAKE-UPDATE: drop once GE-Proton ships DXVK 3.2.1+; R620 hangs Blackwell on DXVK descriptor heaps (Xid 31, 109), doitsujin/dxvk#6067.
+  beat-saber.env.DXVK_CONFIG = "dxvk.enableDescriptorHeap = False";
 }
