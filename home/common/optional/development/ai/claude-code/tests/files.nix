@@ -11,6 +11,7 @@
       ../prismantis.nix
       {
         options.lib = lib.mkOption {type = lib.types.attrsOf lib.types.anything;};
+        options.programs.code-assistant-profiles = lib.mkOption {type = lib.types.attrsOf lib.types.anything;};
         config.lib.stylix.colors.withHashtag = lib.genAttrs (map (n: "base0${n}") ["0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "A" "B" "C" "D" "E" "F"]) (name: "#${name}");
         config.programs.claude-code-profiles = {
           enable = true;
