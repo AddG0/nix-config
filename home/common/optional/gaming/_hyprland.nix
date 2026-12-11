@@ -6,10 +6,12 @@
   ...
 }: let
   hdrMonitors = lib.filter (m: m.enabled && m.hdr) config.display.monitors;
+  vrMonitorLayout = import ./vr/_monitor-layout.nix {inherit lib;};
   sdrGameMode = import ./_sdr-game-mode.nix {
     inherit lib pkgs hdrMonitors;
     hyprland = config.wayland.windowManager.hyprland.package;
-    vrRatesFragment = import ./steam/steamvr-refresh-rates/hyprland-fragment.nix config;
+    vrLayoutFragment = vrMonitorLayout.hyprlandFragment config;
+    vrLayout = vrMonitorLayout.layout config.display.monitors;
   };
 in {
   wayland.windowManager.hyprland.settings.bind = lib.optional (hdrMonitors != []) "SUPER ALT,b,exec,${lib.getExe sdrGameMode.toggle}";

@@ -1,17 +1,17 @@
 # The REAL watcher with the Hyprland backend, against stand-ins (see ./script.nix and ./_common.bash).
 #   $COMMANDS       every hyprctl command the watcher sent, one per line
-#   $HELD_COMMANDS  the ones sent while the fragment held VR rates
+#   $HELD_COMMANDS  the ones sent while the fragment held VR layout
 
 setup() {
   load "$common"
   held=$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf
-  main=$BATS_TEST_TMPDIR/DP-3-at-vr-rate.conf
-  left=$BATS_TEST_TMPDIR/DP-2-at-vr-rate.conf
+  main=$BATS_TEST_TMPDIR/DP-3-at-vr-layout.conf
+  left=$BATS_TEST_TMPDIR/DP-2-at-vr-layout.conf
   printf 'monitorv2 {\n  output=DP-3\n  mode=3840x2160@144.0\n  sdr_max_luminance=203\n}\n' >"$main"
   printf 'monitorv2 {\n  output=DP-2\n  mode=3840x2160@120.0\n}\n' >"$left"
 }
 
-@test "reloads with every monitor's VR-rate block when vrserver starts, and with an empty fragment once SteamVR has exited" {
+@test "reloads with every monitor's VR-layout block when vrserver starts, and with an empty fragment once SteamVR has exited" {
   export LAUNCHED="vrserver vrcompositor"
   opens vrclient.so vrserver
 
@@ -22,7 +22,7 @@ reload"
   assert_file_empty "$held"
 }
 
-@test "holds every monitor's VR-rate block in the fragment while SteamVR runs" {
+@test "holds every monitor's VR-layout block in the fragment while SteamVR runs" {
   export LAUNCHED=vrserver RUNS_FOR=2
   opens vrserver
   (
@@ -47,7 +47,7 @@ reload"
   assert_output --partial "<4>steamvr-refresh-rates: ignored 2 vrserver opens queued during the session"
 }
 
-@test "keeps the VR rates when pgrep misses a vrserver that is still starting" {
+@test "keeps the VR layout when pgrep misses a vrserver that is still starting" {
   export LAUNCHED=vrserver RUNS_FOR=4 PGREP_MISS_ONCE=$held
   opens vrserver
   (
@@ -80,7 +80,7 @@ reload"
   assert_output --partial "steamvr-refresh-rates: SteamVR looked gone after pidwait -x vrserver returning 0; pgrep -a -x vrserver: status 1; pgrep -a -x vrcompositor: status 1"
 }
 
-@test "restores the declared modes at start when a previous run left VR rates in the fragment" {
+@test "restores the declared modes at start when a previous run left VR layout in the fragment" {
   cp "$main" "$held"
 
   run -1 "$hyprland_watcher" "$main"
@@ -108,7 +108,7 @@ reload"
   run -1 "$hyprland_watcher" "$main"
 
   assert_equal "$(cat "$COMMANDS")" ""
-  assert_output --partial "could not write the VR rates to $held"
+  assert_output --partial "could not write the VR layout to $held"
 }
 
 @test "fails without restoring anything when SteamVR's directory cannot be watched" {
@@ -151,7 +151,7 @@ reload"
   assert_equal "$(cat "$COMMANDS")" ""
 }
 
-@test "still restores when Hyprland rejects the reload that applies the VR rates" {
+@test "still restores when Hyprland rejects the reload that applies the VR layout" {
   export LAUNCHED=vrserver HYPRCTL_REPLY="invalid syntax"
   opens vrserver
 

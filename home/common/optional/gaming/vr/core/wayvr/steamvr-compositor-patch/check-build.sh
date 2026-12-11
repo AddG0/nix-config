@@ -9,6 +9,6 @@ case $sum in
 "$unpatched_sha256" | "$patched_sha256") ;;
 *)
   echo "SteamVR's vrcompositor is no longer the 2.19.6 build steamvr-compositor-patch targets (sha256 $sum)."
-  echo "If SteamVR-for-Linux#1078 is fixed, remove home/common/optional/gaming/steamvr-compositor-patch; otherwise update its offset and hashes for this build."
+  echo "If SteamVR-for-Linux#1078 is fixed, remove home/common/optional/gaming/vr/core/wayvr/steamvr-compositor-patch; otherwise update its offset and hashes for this build."
   ;;
 esac

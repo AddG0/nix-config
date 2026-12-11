@@ -33,7 +33,6 @@
       virtualization.nixos-shell
     ])
     (with lib.custom.optional.home.gaming; [
-      bigscreen-beyond
       crosshair
       heroic
       minecraft
@@ -41,7 +40,6 @@
       queued-build-cache-pause
       r2modman
       rocket-league
-      steamvr-compositor-patch
     ])
     (with lib.custom.optional.home.media; [
       davinci-resolve
@@ -77,9 +75,6 @@
   # Record from the never-muted direct_input node (demon audio/virtual-devices.nix),
   # so Claude Code keeps hearing me when I hit mic-mute.
   programs.claude-code-profiles.captureNode = "direct_input";
-
-  # LTC floor reflections overflow vrcompositor's transfer ring buffer and abort it (SteamVR-for-Linux#1006).
-  programs.steamvr.settings.dashboard.enableLTCReflections = false;
 
   # Bobby's fake chunks scale with render distance squared; the shared 8G OOMs.
   programs.prismlauncher.modpacks =

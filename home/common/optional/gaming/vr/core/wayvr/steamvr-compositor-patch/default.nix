@@ -5,7 +5,7 @@
   pkgs,
   ...
 }: let
-  # A path unit needs a literal path, so this is Steam's default library, as in hosts/common/optional/nixos/vr.nix.
+  # A path unit needs a literal path, so this is Steam's default library, as in hosts/common/optional/nixos/vr/core.nix.
   vrcompositor = "${config.home.homeDirectory}/.local/share/Steam/steamapps/common/SteamVR/bin/linux64/vrcompositor";
 
   # DestroyTexture's jne skips the `*ppTexture = nullptr` store; retarget it there: https://github.com/ValveSoftware/SteamVR-for-Linux/issues/1078

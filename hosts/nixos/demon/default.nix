@@ -35,6 +35,7 @@
     (lib.custom.useSuite lib.custom.suites.docker)
     (lib.custom.useSuite lib.custom.suites.awsvpnclient)
     (lib.custom.useSuite lib.custom.suites.gaming)
+    (lib.custom.useSuite lib.custom.suites.bigscreen-beyond)
     (with lib.custom.optional.hosts; [nix-cache])
     (with lib.custom.optional.hosts.nixos; [
       audio # base pipewire + AirPods A2DP handling; ./audio layers demon-specific routing on top
@@ -44,7 +45,6 @@
       onepassword
       # plymouth # fancy boot screen
       secureboot
-      vr
     ])
     (with lib.custom.optional.hosts.nixos.desktops; [
       # plasma6 # window manager
@@ -191,6 +191,8 @@
         width = 3840;
         height = 2160;
         refreshRate = 144;
+        # 4K at scale 1 is too dense to read mirrored into the headset; 4/3, the same step as HDMI-A-1's 1.2 -> 1.6.
+        vrScale = 1.333333;
         x = 0;
         y = 0;
         bitdepth = 10;
@@ -204,6 +206,7 @@
         refreshRate = 240;
         # 4K@240 takes two of the 5090's display heads, leaving none for the Beyond 2.
         vrRefreshRate = 144;
+        vrScale = 1.333333;
         x = 3840;
         y = 0;
         primary = true;
@@ -219,6 +222,7 @@
         height = 2160;
         refreshRate = 120;
         scale = 1.2; # matches DP-3's logical px/mm so the portrait spans its true physical height
+        vrScale = 1.6;
         transform = "270";
         x = 7680;
         y = -732; # 597mm panel overhangs the 392mm DP-3 by 205mm; ~56mm of that below its bottom edge

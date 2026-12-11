@@ -47,6 +47,12 @@
               example = 144;
               description = "Refresh rate this monitor drops to while SteamVR runs, for a mode that otherwise takes the display head the headset needs; null keeps refreshRate.";
             };
+            vrScale = lib.mkOption {
+              type = lib.types.nullOr lib.types.number;
+              default = null;
+              example = 2;
+              description = "Scale this monitor switches to while SteamVR runs, so its text is legible mirrored into the headset; monitors to its right move left to stay joined. null keeps scale.";
+            };
             x = lib.mkOption {
               type = lib.types.int;
               default = 0;

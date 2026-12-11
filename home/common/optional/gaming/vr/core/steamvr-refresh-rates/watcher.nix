@@ -1,4 +1,4 @@
-# The watcher behind ./default.nix for one compositor: `backend` is ./hyprland.sh or ./niri.sh, `compositor` the package with its CLI, `held` the shell path of the file recording that the VR rates are applied. Tests pass stand-ins.
+# The watcher behind ./default.nix for one compositor: `backend` is ./hyprland.sh or ./niri.sh, `compositor` the package with its CLI, `held` the shell path of the file recording that the VR layout are applied. Tests pass stand-ins.
 {
   writeShellApplication,
   backend,

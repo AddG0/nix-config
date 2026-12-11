@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Holds the monitors given as arguments at their VR rates while SteamVR runs; the compositor backend prepended by watcher.nix applies and restores them.
+# Holds the monitors given as arguments at their VR layout while SteamVR runs; the compositor backend prepended by watcher.nix applies and restores them.
 # shellcheck disable=SC2034 # monitors: read by the backend
 monitors=("$@")
 vrpaths="${XDG_CONFIG_HOME:-$HOME/.config}/openvr/openvrpaths.vrpath"
@@ -77,8 +77,8 @@ fi
 if steamvr_running; then
   echo "steamvr-refresh-rates: SteamVR was already running — restoring the declared modes once it exits"
   restore_after_exit
-elif vr_rates_held; then
-  echo "steamvr-refresh-rates: a previous run left the VR rates applied"
+elif vr_layout_held; then
+  echo "steamvr-refresh-rates: a previous run left the VR layout applied"
   restore_declared_modes
 fi
 
@@ -89,7 +89,7 @@ while IFS= read -r file; do
     echo "steamvr-refresh-rates: vrserver was opened but no vrserver process appeared — leaving monitors as they are" >&2
     continue
   fi
-  apply_vr_rates
+  apply_vr_layout
   restore_after_exit
   # Opens queued during the session belong to it.
   dropped=0

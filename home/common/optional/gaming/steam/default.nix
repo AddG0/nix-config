@@ -93,7 +93,6 @@ in {
   imports = [
     inputs.steam-config-nix.homeModules.default
     ./hyprland.nix
-    ./steamvr-refresh-rates
     {
       options.programs.steam.config.apps = lib.mkOption {
         type = lib.types.attrsOf (lib.types.submoduleWith {

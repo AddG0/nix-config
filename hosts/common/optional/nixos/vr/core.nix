@@ -1,4 +1,4 @@
-# SteamVR on NixOS; a headset also needs a free display head (home/common/optional/gaming/steam/steamvr-refresh-rates).
+# SteamVR on NixOS; a headset also needs a free display head, which the home vr.core monitor watcher frees (gaming/vr/core/steamvr-refresh-rates).
 {
   config,
   lib,
@@ -7,8 +7,6 @@
 }: let
   launcher = "/home/${config.hostSpec.primaryUsername}/.local/share/Steam/steamapps/common/SteamVR/bin/linux64/vrcompositor-launcher";
 in {
-  imports = [./bigscreen-beyond.nix];
-
   # NVIDIA direct mode tears whenever a VRR-capable monitor is connected; cost: no monitor offers VRR.
   boot.kernelParams = lib.optional (lib.elem "nvidia" config.services.xserver.videoDrivers) "nvidia-modeset.conceal_vrr_caps=1";
 

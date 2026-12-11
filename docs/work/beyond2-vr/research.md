@@ -1,6 +1,6 @@
 # Bigscreen Beyond 2 on demon: what's left to try
 
-Searched on 2026-11-29 for anything new since the last check (2026-11-08). The full history of what failed on demon is in `hosts/common/optional/nixos/vr.nix` and the assistant's memory notes. In short: every runtime, compositor and driver from 580 to 620.73.04 fails the same way. Direct mode starts, but nvkms never delivers the flip event, and the render thread's watchdog aborts after about 5.5 s.
+Searched on 2026-11-29 for anything new since the last check (2026-11-08). The full history of what failed on demon is in `hosts/common/optional/nixos/vr/core.nix` (then `vr.nix`) and the assistant's memory notes. In short: every runtime, compositor and driver from 580 to 620.73.04 fails the same way. Direct mode starts, but nvkms never delivers the flip event, and the render thread's watchdog aborts after about 5.5 s.
 
 ## Facts gathered
 
@@ -158,3 +158,31 @@ This is a known, unfixed Valve bug, reported for Steam Frame streaming with the 
 - The headset is back in its 90 Hz mode, switched from Linux with the sequence in `refresh-rate-switch-re.md`. The display only came back after pulling the link box's power; replugging the headset cable left DP-1 disconnected.
 - In use, blocks of the image occasionally drop out. That matches the DSC rate-control artifacts in open-gpu-kernel-modules #1039. The open module now carries scaronni's two patches (Beyond DP WAR entry plus VESA DSC 1.1 RC parameters, negativo17 branch) through `overlays/flake-update-workarounds/nvidia-open-beyond-dsc.nix`; they apply cleanly to 620.73.04. Untested on demon at the time of writing.
 - The earlier "don't re-attempt the DSC patch" verdict was about the black headset, which was head exhaustion; it says nothing about artifacts.
+
+## Addendum, 2026-12-10: eye-tracking cameras at 90 fps from Linux
+
+- The Bigeye cameras (`35bd:0202`, firmware `bcdDevice 0054`) still fail through V4L2: `ffmpeg` stops at `VIDIOC_REQBUFS: Invalid argument`, the v54 bug. The fixed 0.5.5 firmware flashes only from Windows.
+- go-bsb-cams reads them over libusb and serves both eyes side by side (800x400 MJPEG, 400x400 each, infrared) at `localhost:8080/stream`. Pupils and glints are clearly visible.
+- Upstream go-bsb-cams (`d0df45d`) delivered about 9 fps. Two causes, both patched in `scratch/go-bsb-cams` (commits `feafe22`, `c7ef548`):
+  - Its MJPEG library sleeps `FrameInterval` (50 ms) per client frame and drops frames that arrive meanwhile. Setting it to 0 lifted the stream to about 72 fps.
+  - go-uvc fails the whole read on any isochronous packet whose status is not `COMPLETED` (`libusb_iso_transfer failed: 1`, about one a second), and go-bsb-cams then reopens the camera. Skipping the packet instead, as the kernel and libuvc do, gives a steady 90.0 fps read with 2-3 undecodable frames a second, and 87.8 fps at the client.
+- It still needs root: the Bigeye's USB node is `root:root 0664` with no uaccess ACL.
+
+- https://github.com/LilliaElaine/go-bsb-cams
+- https://github.com/kevmo314/go-uvc
+- https://github.com/Project-Babble/Baballonia/issues/214
+
+## Addendum, 2026-12-11: desktop text in WayVR, and scaling the desktop only while SteamVR runs
+
+- WayVR's monitor text is limited by angular size, not render resolution. Measured: DP-2 is a 1.5 m wide overlay 1.6 m away (about 50°) showing 3840 px at Hyprland scale 1, about 77 desktop px per degree, against the Beyond 2e's roughly 25–32. SteamVR's supersampling (raised to 200%) doesn't apply to overlays; vrcompositor logs `Clamping render target scale to 1.5x total area` for its own target.
+- Scaling the desktop to 2 while SteamVR runs would fit the existing `steamvr-refresh-rates` watcher, which already reloads Hyprland with a VR monitor fragment. A Hyprland reload applies a scale change without a relog. Not built; open on how running apps cope:
+  - Native Wayland clients re-render for a new output scale; already running XWayland and GDK-scaled apps keep their old scale ([omarchy fix guide]). On demon the X11 clients were Steam and AWS VPN Client; with `force_zero_scaling` off they'd be stretched (blurry), not stuck.
+  - Electron (ClickUp, Discord, Slack, Spotify, T3 Code here, all on Wayland) has open scale-change bugs: windows not resized after a scale-factor change when several frameless windows are open ([electron#36791], Windows and Ubuntu), and scale not following the monitor a window is on ([electron#35325]). Hyprland has had Chromium windows go blurry after any reload on a non-scaled monitor ([hyprland#8654], 0.45 era).
+  - Integer scales avoid the fractional-scale bugs (layout not reflowing at 1.25: [hyprland#16164]).
+  - Tested on demon 2026-12-11 with `hyprctl keyword monitor` (DP-2 and DP-3 to 2, DP-3 and HDMI-A-1 moved left), then `hyprctl reload`: the open Wayland and Electron apps looked right at 2 and after going back. Built as `vrScale` on the monitor options, applied by the same watcher.
+
+- [omarchy fix guide] https://omarchylinux.org/fix/fractional-scaling-blurry-or-huge-apps/
+- [electron#36791] https://github.com/electron/electron/issues/36791
+- [electron#35325] https://github.com/electron/electron/issues/35325
+- [hyprland#8654] https://github.com/hyprwm/Hyprland/issues/8654
+- [hyprland#16164] https://github.com/hyprwm/Hyprland/issues/16164

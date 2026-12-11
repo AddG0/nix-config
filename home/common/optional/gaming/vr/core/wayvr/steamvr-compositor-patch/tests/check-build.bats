@@ -24,7 +24,7 @@ check() {
   assert_success
   assert_output --partial "no longer the 2.19.6 build"
   assert_output --partial "SteamVR-for-Linux#1078"
-  assert_output --partial "remove home/common/optional/gaming/steamvr-compositor-patch"
+  assert_output --partial "remove home/common/optional/gaming/vr/core/wayvr/steamvr-compositor-patch"
   assert_output --partial "update its offset and hashes"
 }
 

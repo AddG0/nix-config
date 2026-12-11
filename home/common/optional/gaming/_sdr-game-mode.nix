@@ -1,16 +1,17 @@
-# SDR game mode's daemon and its session toggle; `hyprland` supplies hyprctl and `vrRatesFragment` the SteamVR refresh-rate fragment's shell path, so tests can pass fakes.
+# SDR game mode's daemon and its session toggle; `hyprland` supplies hyprctl, `vrLayoutFragment` the SteamVR fragment's shell path and `vrLayout` every monitor as SteamVR holds it, so tests can pass fakes.
 {
   lib,
   pkgs,
   hyprland,
   hdrMonitors,
-  vrRatesFragment,
+  vrLayoutFragment,
+  vrLayout,
 }: let
   hyprLib = import ../desktops/hyprland/_common/lib.nix {inherit lib;};
 
   # Session-wide opt-out, like Windows' Win+Alt+B; the per-game one is the keep-hdr window tag.
   pauseFlag = "$XDG_RUNTIME_DIR/sdr-game-mode.paused";
-  vrRate = m: lib.defaultTo m.refreshRate m.vrRefreshRate;
+  atVrLayout = m: lib.findFirst (vr: vr.output == m.output) m vrLayout;
   ruleMap = rule: lib.concatMapStringsSep "\n  " (m: "[${m.output}]=\"${rule m}\"") hdrMonitors;
 in {
   # SDR buffers only scan out on an SDR output; XWayland windows can't carry HDR, so an XWayland game is SDR,
@@ -23,13 +24,13 @@ in {
       declare -A sdr_rule=(
         ${ruleMap hyprLib.sdrMonitorRule}
       )
-      # A monitor line replaces the monitor's whole rule, so while SteamVR holds the VR rates it carries them too.
+      # A monitor line replaces the monitor's whole rule, so while SteamVR holds the VR layout it carries that too.
       declare -A vr_sdr_rule=(
-        ${ruleMap (m: hyprLib.sdrMonitorRule (m // {refreshRate = vrRate m;}))}
+        ${ruleMap (m: hyprLib.sdrMonitorRule (atVrLayout m))}
       )
-      vr_rates_held() { [ -s "${vrRatesFragment}" ]; }
+      vr_layout_held() { [ -s "${vrLayoutFragment}" ]; }
 
-      # Back to HDR for the monitors named; the reload keeps any VR rates, since hyprland.conf sources their fragment.
+      # Back to HDR for the monitors named; the reload keeps any VR layout, since hyprland.conf sources their fragment.
       restore_hdr() {
         if hyprctl_accepted reload; then
           switched=()
@@ -101,7 +102,7 @@ in {
               echo "sdr-game-mode: could not list special workspaces on $mon — direct scanout may stay blocked" >&2
             fi
             rule=''${sdr_rule[$mon]}
-            if vr_rates_held; then rule=''${vr_sdr_rule[$mon]}; fi
+            if vr_layout_held; then rule=''${vr_sdr_rule[$mon]}; fi
             if hyprctl_accepted keyword monitor "$rule"; then
               switched[$mon]=1
               echo "sdr-game-mode: SDR game on $mon — switched it to sRGB"

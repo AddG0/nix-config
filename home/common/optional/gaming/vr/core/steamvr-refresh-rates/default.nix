@@ -1,4 +1,4 @@
-# Drops each monitor with a vrRefreshRate to that rate while SteamVR runs, and back to its declared mode after, under Hyprland or niri.
+# Holds monitors at their VR layout (vrRefreshRate, vrScale, and the moves those force) while SteamVR runs, and back to their declared modes after, under Hyprland or niri.
 {
   config,
   lib,
@@ -6,15 +6,24 @@
   pkgs,
   ...
 }: let
-  hyprLib = import ../../../desktops/hyprland/_common/lib.nix {inherit lib;};
-  vrMonitors = lib.filter (m: m.enabled && m.vrRefreshRate != null) config.display.monitors;
-  hyprlandFragment = import ./hyprland-fragment.nix config;
+  hyprLib = import ../../../../desktops/hyprland/_common/lib.nix {inherit lib;};
+  monitorLayout = import ../../_monitor-layout.nix {inherit lib;};
+  declared = config.display.monitors;
+  # Each enabled monitor the VR layout changes, as {declared, vr}.
+  changed = lib.filter ({
+    declared,
+    vr,
+  }:
+    declared.enabled && (vr.refreshRate != declared.refreshRate || vr.scale != declared.scale || vr.x != declared.x))
+  (lib.zipListsWith (declared: vr: {inherit declared vr;}) declared (monitorLayout.layout declared));
+  vrMonitors = map (c: c.vr) changed;
+  hyprlandFragment = monitorLayout.hyprlandFragment config;
   watchHyprland = config.wayland.windowManager.hyprland.enable && vrMonitors != [];
 
-  # The monitor's declared monitorv2 block with only the refresh rate changed; hyprlang needs `output` first.
-  hyprlandAtVrRate = m:
-    pkgs.writeText "${m.output}-at-vr-rate.conf" (lib.hm.generators.toHyprconf {
-      attrs.monitorv2 = [(hyprLib.monitorv2 (m // {refreshRate = m.vrRefreshRate;}))];
+  # The monitor's declared monitorv2 block at its VR layout; hyprlang needs `output` first.
+  hyprlandAtVrLayout = vr:
+    pkgs.writeText "${vr.output}-at-vr-layout.conf" (lib.hm.generators.toHyprconf {
+      attrs.monitorv2 = [(hyprLib.monitorv2 vr)];
       inherit (config.wayland.windowManager.hyprland) importantPrefixes;
     });
 
@@ -26,7 +35,7 @@
     monitors,
   }: {
     Unit = {
-      Description = "Lower monitor refresh rates while SteamVR runs, freeing a display head for the headset";
+      Description = "Hold monitors at their VR layout while SteamVR runs: lower rates free a display head, larger scales stay legible in the headset";
       # The compositor's socket reaches the user manager only once the session is up.
       After = ["graphical-session.target"];
       PartOf = [sessionUnit];
@@ -58,7 +67,7 @@ in {
       backend = ./hyprland.sh;
       compositor = config.wayland.windowManager.hyprland.package;
       held = hyprlandFragment;
-      monitors = map hyprlandAtVrRate vrMonitors;
+      monitors = map hyprlandAtVrLayout vrMonitors;
     });
     # niri's options exist on every NixOS host, so ask the system whether it runs niri.
     steamvr-refresh-rates-niri = lib.mkIf (osConfig.programs.niri.enable or false) (watcherService {
@@ -66,7 +75,13 @@ in {
       backend = ./niri.sh;
       compositor = config.programs.niri.package;
       held = "$XDG_RUNTIME_DIR/steamvr-refresh-rates.held";
-      monitors = map (m: "${m.output} ${toString m.width}x${toString m.height} ${toString m.vrRefreshRate}") vrMonitors;
+      # OUTPUT SIZE VR_RATE VR_SCALE VR_X Y RATE SCALE X: the VR layout, then what restoring puts back.
+      monitors = map ({
+        declared,
+        vr,
+      }:
+        lib.concatMapStringsSep " " toString [vr.output "${toString vr.width}x${toString vr.height}" vr.refreshRate vr.scale vr.x vr.y declared.refreshRate declared.scale declared.x])
+      changed;
     });
   };
 }

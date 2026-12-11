@@ -15,7 +15,7 @@ setup() {
   unset REJECT
   pids=()
   sdr_rule="DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb"
-  vr_sdr_rule="DP-3,3840x2160@144.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb"
+  vr_sdr_rule="DP-3,3840x2160@144.0,1920x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb"
 }
 
 teardown() {
@@ -158,7 +158,7 @@ expect_commands() {
   expect_commands "keyword monitor $sdr_rule" "keyword monitor $sdr_rule"
 }
 
-@test "switches at the monitor's VR rate while SteamVR holds the VR rates" {
+@test "switches at the monitor's VR rate and position while SteamVR holds the VR layout" {
   echo "monitorv2 {" >"$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf"
   scenario switches
   expect_commands "keyword monitor $vr_sdr_rule"
@@ -170,7 +170,7 @@ expect_commands() {
   expect_commands "keyword monitor $sdr_rule"
 }
 
-@test "restores HDR with a reload while SteamVR holds the VR rates, since the sourced fragment keeps them" {
+@test "restores HDR with a reload while SteamVR holds the VR layout, since the sourced fragment keeps them" {
   echo "monitorv2 {" >"$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf"
   scenario closed
   expect_commands "keyword monitor $vr_sdr_rule" reload
