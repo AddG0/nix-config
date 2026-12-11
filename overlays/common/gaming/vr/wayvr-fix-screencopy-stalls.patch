@@ -1,0 +1,70 @@
+--- a/wlx-capture/src/wlr_screencopy.rs
++++ b/wlx-capture/src/wlr_screencopy.rs
+@@ -86,6 +86,8 @@
+     wl: Option<Box<WlxClient>>,
+     handle: Option<JoinHandle<(Box<WlxClient>, Box<U>)>>,
+     data: Option<CaptureData<U, R>>,
++    // A request made while the previous frame's thread was still exiting; retried from receive().
++    deferred_request: bool,
+ }
+ 
+ impl<U, R> WlrScreencopyCapture<U, R>
+@@ -99,6 +101,7 @@
+             wl: Some(Box::new(wl)),
+             handle: None,
+             data: None,
++            deferred_request: false,
+         }
+     }
+ }
+@@ -131,11 +134,12 @@
+         true // screencopy v3+
+     }
+     fn receive(&mut self) -> Option<R> {
+-        if let Some(data) = self.data.as_ref() {
+-            data.receiver.try_iter().last()
+-        } else {
+-            None
++        let frame = self.data.as_ref()?.receiver.try_iter().last();
++        // The renderer only asks again after a new frame, so a dropped request would freeze this output.
++        if self.deferred_request && self.handle.as_ref().is_some_and(JoinHandle::is_finished) {
++            self.request_new_frame();
+         }
++        frame
+     }
+     fn pause(&mut self) {}
+     fn resume(&mut self) {
+@@ -155,6 +159,7 @@
+                 self.data.as_mut().unwrap().user_data = Some(u);
+             } else {
+                 self.handle = Some(handle);
++                self.deferred_request = true;
+                 return;
+             }
+         }
+@@ -162,6 +167,7 @@
+         let Some(wl) = self.wl.take() else {
+             return;
+         };
++        self.deferred_request = false;
+ 
+         let data = self
+             .data
+@@ -227,7 +233,16 @@
+     let mut maybe_dmabuf = None;
+ 
+     'receiver: loop {
+-        for event in rx.iter() {
++        // Hyprland can split a frame's events across reads; an empty channel means read the socket again.
++        let event = match rx.try_recv() {
++            Ok(event) => event,
++            Err(mpsc::TryRecvError::Empty) => {
++                client.dispatch();
++                continue;
++            }
++            Err(mpsc::TryRecvError::Disconnected) => break 'receiver,
++        };
++        {
+             match event {
+                 ScreenCopyEvent::Buffer { .. } => {
+                     log::trace!("{name}: ScreenCopy Buffer event received");

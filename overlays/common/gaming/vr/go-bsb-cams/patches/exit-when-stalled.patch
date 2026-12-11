@@ -1,0 +1,49 @@
+--- a/main.go
++++ b/main.go
+@@ -11,7 +11,9 @@
+ 	"os/user"
+ 	"strconv"
+ 	"strings"
++	"sync/atomic"
+ 	"syscall"
++	"time"
+ 
+ 	"github.com/google/gousb"
+ 	"github.com/hybridgroup/mjpeg"
+@@ -96,6 +98,20 @@
+ }
+ 
+ var gitVersion string
++
++// Unix nanoseconds of the last frame handed to the stream, read by exitWhenStalled.
++var lastFrame atomic.Int64
++
++// Exits once frames stop, since a stalled camera read never returns; the service manager restarts it.
++func exitWhenStalled(limit time.Duration) {
++	lastFrame.Store(time.Now().UnixNano())
++	for range time.Tick(time.Second) {
++		if stalled := time.Since(time.Unix(0, lastFrame.Load())); stalled > limit {
++			log.Fatalf("no camera frame for %s; exiting so the service restarts the cameras", stalled.Round(time.Second))
++		}
++	}
++}
++
+ var verbosePtr = flag.Bool("verbose", false, "Whether or not to show libusb errors")
+ var port = flag.Int("port", 8080, "What Port To Output Frames To")
+ var version = flag.Bool("version", false, "Flag To Show Current Version")
+@@ -111,6 +127,7 @@
+ 	device := getdevice()
+ 	// Pass your jpegBuffer frames using stream.UpdateJPEG(<your-buffer>)
+ 	go imagestreamer(stream, device)
++	go exitWhenStalled(3 * time.Second)
+ 	mux := http.NewServeMux()
+ 	mux.Handle("/stream", stream)
+ 	log.Print("Server Is Running And Can Be Accessed At: http://localhost:" + strconv.Itoa(*port) + "/stream")
+@@ -173,6 +190,7 @@
+ 				// boundry := ("--frame-boundary\r\nContent-Type: image/jpeg\r\nContent-Length: " + strconv.Itoa(len(jpegbuf.Bytes())) + "\r\n\r\n")
+ 				// stream.UpdateJPEG(append([]byte(boundry), jpegbuf.Bytes()...))
+ 				stream.UpdateJPEG(jpegbuf.Bytes())
++				lastFrame.Store(time.Now().UnixNano())
+ 			}
+ 		}
+ 	}

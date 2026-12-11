@@ -1,0 +1,13 @@
+--- a/vendor/github.com/kevmo314/go-uvc/pkg/transfers/isochronous_reader.go
++++ b/vendor/github.com/kevmo314/go-uvc/pkg/transfers/isochronous_reader.go
+@@ -112,7 +112,9 @@
+ 		}
+ 		pkt := descs[r.index]
+ 		if pkt.status != C.LIBUSB_TRANSFER_COMPLETED {
+-			return 0, fmt.Errorf("libusb_iso_transfer failed: %d", pkt.status)
++			// A lost isochronous packet only spoils its own frame, which then fails to decode; the stream itself is fine.
++			r.index++
++			continue
+ 		}
+ 		if pkt.actual_length == 0 {
+ 			r.index++

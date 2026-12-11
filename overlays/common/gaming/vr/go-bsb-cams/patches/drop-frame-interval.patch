@@ -1,0 +1,11 @@
+--- a/main.go
++++ b/main.go
+@@ -108,6 +108,8 @@
+ 		os.Exit(0)
+ 	}
+ 	stream := mjpeg.NewLiveStream()
++	// The library sleeps FrameInterval (50 ms) per client frame and drops whatever arrives meanwhile.
++	stream.FrameInterval = 0
+ 	device := getdevice()
+ 	// Pass your jpegBuffer frames using stream.UpdateJPEG(<your-buffer>)
+ 	go imagestreamer(stream, device)
