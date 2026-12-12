@@ -41,7 +41,7 @@
       virtualization.lens
       virtualization.nixos-shell
     ])
-    (with lib.custom.optional.home.gaming; [crosshair heroic minecraft nitrox r2modman rocket-league])
+    (with lib.custom.optional.home.gaming; [crosshair epic-games-launcher minecraft nitrox r2modman rocket-league])
     (with lib.custom.optional.home.media; [
       davinci-resolve
       losslesscut

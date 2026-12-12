@@ -18,14 +18,13 @@
     ".mozilla"
     ".local/share/decky"
     ".local/share/PrismLauncher"
-    ".config/heroic"
+    ".config/Epic"
+    ".local/share/com.epicgames.eglv2"
     ".config/r2modman"
     ".config/r2modmanPlus-local"
     ".local/share/Steam"
     # Each user's Proton prefixes for the shared library: saves and settings of those games.
     ".local/share/steam-library-compatdata"
-    # umu's Steam Runtime for Heroic's Proton games; 175 MB re-downloaded otherwise.
-    ".local/share/umu"
     ".local/state/wireplumber"
     ".steam"
   ];

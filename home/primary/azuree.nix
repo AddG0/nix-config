@@ -16,7 +16,7 @@
       postman
       # virtualization.lens
     ])
-    (with lib.custom.optional.home.gaming; [heroic minecraft])
+    (with lib.custom.optional.home.gaming; [epic-games-launcher minecraft])
     (with lib.custom.optional.home.media; [losslesscut spicetify tidal])
     (with lib.custom.optional.home.remote-desktop; [
       # mouseshare.lan-mouse

@@ -34,7 +34,7 @@
     ])
     (with lib.custom.optional.home.gaming; [
       crosshair
-      heroic
+      epic-games-launcher
       minecraft
       nitrox
       queued-build-cache-pause
