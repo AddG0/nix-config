@@ -77,6 +77,7 @@
       lact # GPU overclocking/monitoring
       ollama
       openssh # allow remote SSH access
+      printing
       tailscale # mesh VPN for secure remote access
     ])
   ];

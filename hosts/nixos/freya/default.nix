@@ -59,6 +59,7 @@
       ollama
       openssh # allow remote SSH access
       openvpn
+      printing
       tailscale # mesh VPN for secure remote access
     ])
   ];
