@@ -210,3 +210,15 @@ including the measurements that chose this shape.
   services to the other CCD and shrink the default group's L3 share until the
   next `release`. Adding threads to the cache group goes through the kernel,
   which only lets a user move their own threads.
+
+## Addendum: SteamVR keeps every core (2026-12-11)
+
+A VR game waits on SteamVR every frame, so while a game runs the watcher also
+moves SteamVR's Steam app scope (`app-steam-app250820-*`, holding `vrserver`,
+`vrdashboard` and `vrwebhelper`) into `session-graphical.slice` beside the
+Steam client. Before this, playing Bigscreen fenced them to the busy CCD with
+nix builds: the dashboard's main process waited for a CPU 13% of the time and
+ran 2%, and the headset UI lagged. `vrcompositor` and Steam-launched overlays
+(WayVR) already lived in the Steam client's scope. Eye tracking (Baballonia,
+the camera reader) stays fenced: it costs about two cores and doesn't pace
+frames.

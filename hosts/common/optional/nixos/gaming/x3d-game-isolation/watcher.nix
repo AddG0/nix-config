@@ -1,4 +1,4 @@
-# x3d-game-isolation-watcher watch | reconcile | release: while gamemode has a game, gives it as many V-Cache cores as it uses and most of that cache; everything but the compositor and Steam client runs on the rest.
+# x3d-game-isolation-watcher watch | reconcile | release: while gamemode has a game, gives it as many V-Cache cores as it uses and most of that cache; everything but the compositor, Steam client and SteamVR runs on the rest.
 {
   writeShellApplication,
   coreutils,
@@ -13,6 +13,8 @@
   cacheCcd,
   isolate,
   sudo,
+  # Steam apps a game runs inside, kept beside the compositor while it plays: SteamVR's server and dashboard drive the headset.
+  runtimeApps ? [250820],
   procRoot ? "/proc",
   cgroupRoot ? "/sys/fs/cgroup",
   cpuRoot ? "/sys/devices/system/cpu",
@@ -262,6 +264,23 @@ writeShellApplication {
       esac
     }
 
+    cgroup_procs() {
+      cat "$cgroups$1/cgroup.procs"
+    }
+
+    # A game played in VR waits on SteamVR every frame, so its runtime must not wait behind the session's work either.
+    runtimes_beside_compositor() {
+      local apps=(${toString runtimeApps}) app scope cg failed=0
+      for app in "''${apps[@]}"; do
+        for scope in "$cgroups$session/app.slice/app-steam-app$app-"*.scope; do
+          [ -s "$scope/cgroup.procs" ] || continue
+          cg=''${scope#"$cgroups"}
+          adopt session-graphical.slice "x3d-steam-app$app-$(head -n1 "$scope/cgroup.procs").scope" cgroup_procs "$cg" || failed=1
+        done
+      done
+      return "$failed"
+    }
+
     # set_fence <cgroup> <unit> <cpus>: sets the unit's AllowedCPUs unless already there, then checks the kernel applied it.
     set_fence() {
       local applied
@@ -358,6 +377,7 @@ writeShellApplication {
       if [ "$adopted" = 1 ] || [ "$before" != "$game" ]; then pin_game "$game"; fi
       join_cache_group || failed=1
       steam_beside_compositor || failed=1
+      runtimes_beside_compositor || failed=1
       fence_session "$rest" || failed=1
       return "$failed"
     }

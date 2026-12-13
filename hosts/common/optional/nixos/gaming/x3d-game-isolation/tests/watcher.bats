@@ -161,6 +161,29 @@ $(fences 1-3,5-7)"
 $(fences 1-3,5-7)"
 }
 
+@test "moves SteamVR beside the compositor while a game plays in VR, before fencing the session" {
+  isolated_game 100 0,4 1-3,5-7
+  process 300 "$session/app.slice/app-steam-app250820-7.scope"
+  process 301 "$session/app.slice/app-steam-app250820-7.scope"
+
+  run "$watcher" reconcile
+
+  assert_success
+  assert_calls "busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager StartTransientUnit ssa(sv)a(sa(sv)) x3d-steam-app250820-300.scope fail 2 Slice s session-graphical.slice PIDs au 2 300 301 0
+$(fences 1-3,5-7)"
+}
+
+@test "leaves SteamVR's emptied scope alone" {
+  isolated_game 100 0,4 1-3,5-7
+  mkdir -p "$CGROUP_ROOT$session/app.slice/app-steam-app250820-7.scope"
+  : >"$CGROUP_ROOT$session/app.slice/app-steam-app250820-7.scope/cgroup.procs"
+
+  run "$watcher" reconcile
+
+  assert_success
+  assert_calls "$(fences 1-3,5-7)"
+}
+
 @test "reports a Steam client that did not move, and still fences the session" {
   isolated_game 100 0,4 1-3,5-7
   process 200 "$steam_scope"

@@ -1,4 +1,4 @@
-# While gamemode has a game on a dual-CCD X3D CPU, it owns as many V-Cache cores as it uses and most of that cache; the compositor and Steam client keep every core, everything else gets the rest. Why: ADR 0027.
+# While gamemode has a game on a dual-CCD X3D CPU, it owns as many V-Cache cores as it uses and most of that cache; the compositor, Steam client and SteamVR keep every core, everything else gets the rest. Why: ADR 0027.
 {
   config,
   lib,
