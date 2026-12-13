@@ -73,6 +73,8 @@ in {
             ]))
             (fullPathIfExists "home/common/core")
           ])
+          # Writes a .zshrc so zsh skips zsh-newuser-install without the full home config.
+          (lib.optional hostSpec.isMinimal {programs.zsh.enable = true;})
           {
             programs.home-manager.enable = true;
             home = {
