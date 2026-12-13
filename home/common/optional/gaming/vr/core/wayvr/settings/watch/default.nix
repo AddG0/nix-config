@@ -1,4 +1,4 @@
-# WayVR's wrist watch with only local time, a smaller clock, and the keyboard and edit buttons; SteamVR's dashboard recenters and fixes the floor.
+# WayVR's wrist watch with only local time, a smaller clock, CPU use beside the batteries, and the keyboard and edit buttons; SteamVR's dashboard recenters and fixes the floor.
 # Preview it on the desktop: TESTBED=~/.config/wayvr/theme/gui/watch.xml PALETTE=Catppuccin nix shell nixpkgs#wayvr -c uidev
 {
   lib,
@@ -56,16 +56,46 @@
     </div>
   '';
 
-  watch = pkgs.runCommand "wayvr-watch.xml" {inherit timezoneRow buttonGrid buttonRow;} ''
+  deviceList = indent 6 ''
+    <div id="devices_root" interactable="0" gap="6" width="100%" max_width="400" flex_direction="row" flex_wrap="wrap">
+      <!-- Will populate tags at runtime -->
+      <!-- These are examples for uidev -->
+      <Hmd idx="0" />
+      <LeftHand idx="1" />
+      <RightHand idx="2" />
+      <Tracker idx="3" />
+    </div>
+  '';
+
+  # WayVR refills devices_root when devices change, so the CPU pill, shaped like its battery pills, sits beside it; the cpu source is overlays/common/gaming/vr/wayvr/add-cpu-label.nix.
+  deviceListWithCpu = indent 6 ''
+    <div interactable="0" gap="6" max_width="400" flex_direction="row" align_items="center">
+      <div id="devices_root" interactable="0" gap="6" flex_direction="row" flex_wrap="wrap">
+        <!-- Will populate tags at runtime -->
+        <!-- These are examples for uidev -->
+        <Hmd idx="0" />
+        <LeftHand idx="1" />
+        <RightHand idx="2" />
+      </div>
+      <rectangle macro="decorative_rect" padding_top="4" padding_bottom="4" align_items="center" gap="8">
+        <sprite width="32" height="32" src="watch/cpu.svg" color="on_background" />
+        <label text="--%" _source="cpu" size="24" weight="bold" color="primary" />
+      </rectangle>
+    </div>
+  '';
+
+  watch = pkgs.runCommand "wayvr-watch.xml" {inherit timezoneRow buttonGrid buttonRow deviceList deviceListWithCpu;} ''
     substitute ${pkgs.wayvr.src}/wayvr/src/assets/gui/watch.xml $out \
       --replace-fail "$timezoneRow" "" \
       --replace-fail "$buttonGrid" "$buttonRow" \
+      --replace-fail "$deviceList" "$deviceListWithCpu" \
       --replace-fail '<var key="clock0_size" value="46" />' '<var key="clock0_size" value="34" />'
   '';
 in {
   xdg.configFile = {
     # WayVR loads gui/*.xml from its theme folder before its built-in copies.
     "wayvr/theme/gui/watch.xml".source = watch;
+    "wayvr/theme/watch/cpu.svg".source = ./cpu.svg;
     # Sorts after the dashboard's zz-saved-config.json5, which saves every setting and would otherwise override this.
     "wayvr/conf.d/zzz-nix-watch.json".text = builtins.toJSON {clock_12h = true;};
   };

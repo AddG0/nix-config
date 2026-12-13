@@ -1,0 +1,127 @@
+--- a/wayvr/src/gui/panel/label.rs
++++ b/wayvr/src/gui/panel/label.rs
+@@ -1,4 +1,6 @@
++use std::cell::Cell;
+ use std::rc::Rc;
++use std::time::{Duration, Instant};
+ 
+ use chrono::DateTime;
+ use chrono::Local;
+@@ -179,6 +181,14 @@
+                 Ok(EventResult::Pass)
+             })
+         }
++        "cpu" => {
++            let state = CpuLabelState::default();
++
++            Box::new(move |common, data, _, _| {
++                cpu_on_tick(&state, common, data);
++                Ok(EventResult::Pass)
++            })
++        }
+         "ipd" => Box::new(|common, data, app, _| {
+             ipd_on_tick(common, data, app);
+             Ok(EventResult::Pass)
+@@ -304,3 +314,102 @@
+     let label = data.obj.get_as_mut::<WidgetLabel>().unwrap();
+     label.set_text(common, Translation::from_raw_text(&text));
+ }
++
++const CPU_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
++
++#[derive(Default)]
++struct CpuLabelState {
++    sampled_at: Cell<Option<Instant>>,
++    prev: Cell<Option<CpuTimes>>,
++    read_failed: Cell<bool>,
++}
++
++#[derive(Clone, Copy)]
++struct CpuTimes {
++    idle: u64,
++    total: u64,
++}
++
++/// Aggregate jiffies from the first line of /proc/stat; idle includes iowait.
++fn read_cpu_times() -> anyhow::Result<CpuTimes> {
++    let stat = std::fs::read_to_string("/proc/stat")?;
++    let line = stat
++        .lines()
++        .next()
++        .filter(|l| l.starts_with("cpu "))
++        .ok_or_else(|| anyhow::anyhow!("/proc/stat has no aggregate cpu line"))?;
++    let fields = line
++        .split_whitespace()
++        .skip(1)
++        .map(str::parse::<u64>)
++        .collect::<Result<Vec<_>, _>>()?;
++    if fields.len() < 5 {
++        anyhow::bail!("/proc/stat cpu line has {} fields, expected at least 5", fields.len());
++    }
++    Ok(CpuTimes {
++        idle: fields[3] + fields[4],
++        total: fields.iter().take(8).sum(),
++    })
++}
++
++fn cpu_busy_percent(prev: CpuTimes, now: CpuTimes) -> Option<u64> {
++    let total = now.total.checked_sub(prev.total)?;
++    let idle = now.idle.checked_sub(prev.idle)?;
++    (total > 0).then(|| total.saturating_sub(idle) * 100 / total)
++}
++
++fn cpu_on_tick(
++    state: &CpuLabelState,
++    common: &mut event::CallbackDataCommon,
++    data: &mut event::CallbackData,
++) {
++    let now = Instant::now();
++    if state
++        .sampled_at
++        .get()
++        .is_some_and(|at| now.duration_since(at) < CPU_SAMPLE_INTERVAL)
++    {
++        return;
++    }
++    state.sampled_at.set(Some(now));
++
++    let text = match read_cpu_times() {
++        Ok(times) => {
++            state.read_failed.set(false);
++            let busy = state.prev.replace(Some(times)).and_then(|prev| cpu_busy_percent(prev, times));
++            let Some(busy) = busy else {
++                return;
++            };
++            format!("{busy}%")
++        }
++        Err(e) => {
++            if !state.read_failed.replace(true) {
++                log::warn!("cpu label: could not read CPU usage: {e:?}");
++            }
++            state.prev.set(None);
++            "?".into()
++        }
++    };
++
++    let label = data.obj.get_as_mut::<WidgetLabel>().unwrap();
++    label.set_text(common, Translation::from_raw_text(&text));
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{CpuTimes, cpu_busy_percent};
++
++    #[test]
++    fn cpu_busy_percent_is_the_non_idle_share_since_the_last_sample() {
++        let prev = CpuTimes { idle: 100, total: 200 };
++        let now = CpuTimes { idle: 125, total: 300 };
++        assert_eq!(cpu_busy_percent(prev, now), Some(75));
++    }
++
++    #[test]
++    fn cpu_busy_percent_is_unknown_when_no_time_passed_or_counters_reset() {
++        let sample = CpuTimes { idle: 100, total: 200 };
++        assert_eq!(cpu_busy_percent(sample, sample), None);
++        assert_eq!(cpu_busy_percent(sample, CpuTimes { idle: 1, total: 2 }), None);
++    }
++}

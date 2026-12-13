@@ -3,6 +3,6 @@
   imports = [
     ./bindings.nix
     ./palette.nix
-    ./watch.nix
+    ./watch
   ];
 }
