@@ -1,7 +1,7 @@
 # SteamVR on this user's side, for any headset: SteamVR as the OpenXR runtime, the VR monitor layout and WayVR.
 {
   imports = [
-    ./steamvr-refresh-rates
+    ./steamvr-monitor-layout
     ./wayvr
   ];
 

@@ -84,7 +84,7 @@ in {
             ./home/prismlauncher
             self.homeModules.claude-code
             self.homeModules.code-assistant-profiles
-            (importWithLocal ./home/programs/baballonia)
+            (importWithLocal ./home/programs/baballonia.nix)
             (importWithLocal ./home/programs/steamvr)
             ./home/programs/codex
             ./home/programs/t3code-theme

@@ -1,4 +1,4 @@
-# What the Beyond's eye-tracking pieces agree on; gaze reaches the beyond_gaze driver on 127.0.0.1:9020, a port compiled into both Baballonia and the driver.
+# What the Beyond's eye-tracking pieces agree on.
 rec {
   cameras = {
     service = "beyond-eye-cameras";
@@ -6,5 +6,9 @@ rec {
     port = 8455;
     url = "http://localhost:${toString cameras.port}/stream";
   };
-  driver = "beyond_gaze";
+  driver = {
+    name = "beyond_gaze";
+    # Where it receives gaze on 127.0.0.1, UDP; compiled into Baballonia's DFR output too.
+    port = 9020;
+  };
 }

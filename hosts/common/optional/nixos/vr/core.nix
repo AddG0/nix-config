@@ -1,4 +1,4 @@
-# SteamVR on NixOS; a headset also needs a free display head, which the home vr.core monitor watcher frees (gaming/vr/core/steamvr-refresh-rates).
+# SteamVR on NixOS; a headset also needs a free display head, which the home vr.core monitor layout frees (gaming/vr/core/steamvr-monitor-layout).
 {
   config,
   lib,

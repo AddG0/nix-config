@@ -1,4 +1,4 @@
-# The VR layout ../../../_monitor-layout.nix computes from declared monitors, which the watcher and SDR game mode both apply.
+# The VR layout ../../../_monitor-layout.nix computes from declared monitors, which steamvr-monitor-layout and SDR game mode both apply.
 {lib, ...}: let
   inherit (import ../../../_monitor-layout.nix {inherit lib;}) layout;
   monitor = output: x: extra:

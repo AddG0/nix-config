@@ -5,7 +5,7 @@
 niri_output_applied() {
   local reply
   if ! reply=$(niri msg --json output "$@" 2>&1) || [ "$reply" != '"Applied"' ]; then
-    echo "steamvr-refresh-rates: niri msg output $* was not applied: $reply" >&2
+    echo "steamvr-monitor-layout: niri msg output $* was not applied: $reply" >&2
     return 1
   fi
 }
@@ -19,27 +19,27 @@ exact_mode() {
     | "\(.width)x\(.height)@\(.refresh_rate / 1000)"'
 }
 
-# shellcheck disable=SC2154 # held: prepended by watcher.nix
+# shellcheck disable=SC2154 # held: prepended by layout.nix
 vr_layout_held() { [ -e "$held" ]; }
 
 apply_vr_layout() {
   local monitor output size vr_rate vr_scale vr_x y rate scale x mode
   touch "$held"
-  # shellcheck disable=SC2154 # monitors: set by watcher.sh
+  # shellcheck disable=SC2154 # monitors: set by layout.sh
   for monitor in "${monitors[@]}"; do
     read -r output size vr_rate vr_scale vr_x y rate scale x <<<"$monitor"
     if [ "$vr_rate" != "$rate" ]; then
       if ! mode=$(exact_mode "$output" "$size" "$vr_rate"); then
-        echo "steamvr-refresh-rates: found no $size mode for $output in niri's outputs — leaving its mode as it is" >&2
+        echo "steamvr-monitor-layout: found no $size mode for $output in niri's outputs — leaving its mode as it is" >&2
       elif niri_output_applied "$output" mode "$mode"; then
-        echo "steamvr-refresh-rates: SteamVR started — set $output to $mode"
+        echo "steamvr-monitor-layout: SteamVR started — set $output to $mode"
       fi
     fi
     if [ "$vr_scale" != "$scale" ] && niri_output_applied "$output" scale "$vr_scale"; then
-      echo "steamvr-refresh-rates: SteamVR started — set $output to scale $vr_scale"
+      echo "steamvr-monitor-layout: SteamVR started — set $output to scale $vr_scale"
     fi
     if [ "$vr_x" != "$x" ] && niri_output_applied "$output" position set "$vr_x" "$y"; then
-      echo "steamvr-refresh-rates: SteamVR started — moved $output to $vr_x,$y"
+      echo "steamvr-monitor-layout: SteamVR started — moved $output to $vr_x,$y"
     fi
   done
 }
@@ -62,7 +62,7 @@ restore_modes() {
     fi
     if [ "$vr_rate" != "$rate" ]; then
       if niri_output_applied "$output" mode "$size"; then
-        echo "steamvr-refresh-rates: set $output back to $size at its highest rate"
+        echo "steamvr-monitor-layout: set $output back to $size at its highest rate"
       else
         status=1
       fi

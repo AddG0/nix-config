@@ -1,4 +1,4 @@
-# Baballonia eye tracking from Nix: the app, run for each SteamVR session from SteamVR's own start, and its settings.
+# Baballonia eye tracking from Nix: the app, run as a user service for each SteamVR session, and its settings.
 {
   customLib,
   customPkgs,
@@ -10,15 +10,10 @@
   ...
 }: let
   cfg = config.programs.baballonia;
-
-  session = pkgs.writeShellApplication {
-    name = "baballonia-steamvr-session";
-    runtimeInputs = [customPkgs.baballonia pkgs.procps];
-    text = builtins.readFile ./steamvr-session.sh;
-  };
+  inherit (config.programs.steamvr.session) target;
 in {
   options.programs.baballonia = {
-    enable = lib.mkEnableOption "Baballonia, started by SteamVR and stopped with it";
+    enable = lib.mkEnableOption "Baballonia, started with each SteamVR session and stopped with it";
 
     settings = lib.mkOption {
       inherit ((pkgs.formats.json {})) type;
@@ -52,28 +47,23 @@ in {
     (lib.mkIf cfg.enable {
       home.packages = [customPkgs.baballonia];
 
-      # Started by the SteamVR entry below instead.
+      # Its own SteamVR start registers the read-only store copy, which cannot run; the service below starts it instead.
       programs.baballonia.settings.AppSettings_SteamVRAutoStart = false;
 
-      programs.steamvr.autolaunch."addg.baballonia-session" = {
-        name = "Baballonia eye tracking";
-        description = "Restarts the baballonia user service";
-        launcher = pkgs.writeShellApplication {
-          name = "baballonia-steamvr-start";
-          text = ''
-            # vrserver hands its children the Steam runtime's libraries, which would shadow systemctl's own.
-            unset LD_LIBRARY_PATH LD_PRELOAD
-            # A restart gives Baballonia a fresh gaze link; the session script stops it when vrserver exits.
-            ${pkgs.systemd}/bin/systemctl --user restart baballonia.service
-            # SteamVR relaunches an auto-launched overlay that exits, so this stays until SteamVR ends it.
-            exec ${pkgs.coreutils}/bin/sleep infinity
-          '';
-        };
-      };
+      programs.steamvr.session.enable = true;
 
       systemd.user.services.baballonia = {
-        Unit.Description = "Baballonia eye tracking for the current SteamVR session";
-        Service.ExecStart = lib.getExe session;
+        Unit = {
+          Description = "Baballonia eye tracking while SteamVR runs";
+          After = [target];
+          PartOf = [target];
+        };
+        Service = {
+          ExecStart = lib.getExe customPkgs.baballonia;
+          Restart = "on-failure";
+          RestartSec = 5;
+        };
+        Install.WantedBy = [target];
       };
     })
   ];
