@@ -41,6 +41,7 @@
       r2modman
       rocket-league
     ])
+    (with lib.custom.optional.home.gaming.vr; [beat-saber-mod-manager])
     (with lib.custom.optional.home.media; [
       davinci-resolve
       losslesscut

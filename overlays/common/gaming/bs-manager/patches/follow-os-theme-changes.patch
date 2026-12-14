@@ -1,0 +1,24 @@
+diff --git a/src/renderer/index.tsx b/src/renderer/index.tsx
+index dcad3f0..0a6f9d6 100644
+--- a/src/renderer/index.tsx
++++ b/src/renderer/index.tsx
+@@ -19,12 +19,16 @@ window.onerror = (...data) => {
+ };
+ 
+ document.addEventListener("DOMContentLoaded", () => {
+-    themeService.theme$.subscribe(() => {
+-        if (themeService.isDark || (themeService.isOS && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
++    const osPrefersDark = window.matchMedia("(prefers-color-scheme: dark)");
++    const applyTheme = () => {
++        if (themeService.isDark || (themeService.isOS && osPrefersDark.matches)) {
+             return document.documentElement.classList.add("dark");
+         }
+         document.documentElement.classList.remove("dark");
+-    });
++    };
++    themeService.theme$.subscribe(applyTheme);
++    // On Linux the OS colour scheme arrives from the desktop portal after startup.
++    osPrefersDark.addEventListener("change", applyTheme);
+ });
+ 
+ if (launcherContainer) {

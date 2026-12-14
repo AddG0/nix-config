@@ -1,0 +1,60 @@
+diff --git a/src/main/services/bs-launcher/steam-launcher.service.ts b/src/main/services/bs-launcher/steam-launcher.service.ts
+index 8651afd..4b1bf48 100644
+--- a/src/main/services/bs-launcher/steam-launcher.service.ts
++++ b/src/main/services/bs-launcher/steam-launcher.service.ts
+@@ -17,7 +17,8 @@ import { CustomError } from "../../../shared/models/exceptions/custom-error.clas
+ import { UtilsService } from "../utils.service";
+ import { spawn, ChildProcess, SpawnOptions } from "node:child_process";
+ import { LaunchMods } from "shared/models/bs-launch/launch-option.interface";
+-import { app, Event } from "electron";
++import { app, Event, shell } from "electron";
++import { isProcessRunning } from "main/helpers/os.helpers";
+ import { parseLaunchOptions } from "main/helpers/launchOptions.helper";
+ import { randomUUID } from "node:crypto";
+ import { buildWindowsPowerShellArgs, getWindowsPowerShellPath } from "main/helpers/windows-powershell.helper";
+@@ -27,6 +28,9 @@ const STEAM_VR_WATCHER_READY_POLL_INTERVAL_MS = 50;
+ const STEAM_VR_RESTORE_HANDOFF_TIMEOUT_MS = 7_500;
+ const ELEVATED_HELPER_PID_TIMEOUT_MS = 60_000;
+ const ELEVATED_HELPER_PID_PREFIX = "BSM_ADMIN_HELPER_PID:";
++const STEAM_VR_SERVER_PROCESS = "bin/linux64/vrserver";
++const STEAM_VR_START_TIMEOUT_MS = 60_000;
++const STEAM_VR_START_POLL_INTERVAL_MS = 2_000;
+ 
+ type SteamLaunchCompletion = {
+     exitCode: number;
+@@ -906,6 +910,24 @@ ${STEAM_VR_RESTORE_WATCHER_SCRIPT}`;
+         }
+     }
+ 
++    private async startSteamVR(): Promise<void> {
++        if(await isProcessRunning(STEAM_VR_SERVER_PROCESS)){
++            return;
++        }
++
++        log.info("Starting SteamVR before launching Beat Saber");
++        await shell.openExternal(`steam://run/${STEAMVR_APP_ID}`);
++
++        const deadline = Date.now() + STEAM_VR_START_TIMEOUT_MS;
++        while(Date.now() < deadline){
++            await new Promise(resolve => setTimeout(resolve, STEAM_VR_START_POLL_INTERVAL_MS));
++            if(await isProcessRunning(STEAM_VR_SERVER_PROCESS)){
++                return;
++            }
++        }
++        throw new Error(`vrserver (${STEAM_VR_SERVER_PROCESS}) not running ${STEAM_VR_START_TIMEOUT_MS / 1000}s after opening steam://run/${STEAMVR_APP_ID}`);
++    }
++
+     private async launchBeatSaberNormally(options: LaunchBeatSaberOptions): Promise<SteamLaunchCompletion> {
+         const ownershipSnapshot = await this.createProcessOwnershipSnapshot();
+         return this.launchTrackedBeatSaber(options, ownershipSnapshot);
+@@ -947,6 +969,10 @@ ${STEAM_VR_RESTORE_WATCHER_SCRIPT}`;
+                 }
+             } else if(!isFpfc) {
+                 await this.restoreSteamVR().catch(log.error);
++                // Proton only wires up OpenXR when vrserver is already running, which Steam ensures and a direct launch does not.
++                if(process.platform === "linux" && !isOculus && !skipSteam){
++                    await this.startSteamVR().catch(error => log.error("SteamVR did not start before launching Beat Saber", error));
++                }
+             }
+ 
+             const steamPath = await this.steam.getSteamPath();

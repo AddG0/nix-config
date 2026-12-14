@@ -1,0 +1,11 @@
+--- a/src/main/services/steam.service.ts
++++ b/src/main/services/steam.service.ts
+@@ -13,7 +13,7 @@
+ const { list } = (execOnOs({ win32: () => require("regedit-rs") }, true) ?? {}) as typeof import("regedit-rs");
+ 
+ export class SteamService {
+-    private static readonly PROCESS_NAME: string = process.platform === "linux" ? "steam-runtime-launcher-service" : "steam.exe";
++    private static readonly PROCESS_NAME: string = process.platform === "linux" ? "launcher-service --alongside-steam" : "steam.exe";
+ 
+     private static instance: SteamService;
+ 
