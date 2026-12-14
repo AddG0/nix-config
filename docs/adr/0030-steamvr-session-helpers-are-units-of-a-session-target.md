@@ -45,6 +45,11 @@ Chosen: option 1 (`programs.steamvr.session`).
 - Baballonia waits for the gaze driver's UDP port, since its link breaks for good
   on a send nothing receives.
 - WayVR stays an auto-launched overlay: it is one, and exits with SteamVR.
+- SteamVR is the OpenXR runtime only during a session (added 2026-12-13):
+  GE-Proton's OpenXR probe starts SteamVR for any game that finds a runtime
+  (proton-ge-custom#942, still open as #1104), so Lethal Company opened it.
+  Valve's Proton never starts SteamVR from OpenXR either, so a VR game launched
+  with SteamVR closed loses nothing.
 - Option 2 rejected: it works, but keeps a placeholder process whose only job is
   to satisfy SteamVR's relaunch, and ties Steam's idea of SteamVR running to it.
 - Option 3 rejected: Baballonia registers its own manifest at its store path,
