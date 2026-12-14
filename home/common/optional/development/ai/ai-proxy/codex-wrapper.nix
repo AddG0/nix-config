@@ -4,7 +4,7 @@
   pkgs,
 }: let
   launcher = pkgs.writeShellScript "codex" ''
-    if ${aiProxy}/bin/ai-proxy ready general; then
+    if ${aiProxy}/bin/ai-proxy use general; then
       exec ${codex}/bin/codex --config 'model_provider="ai-proxy"' "$@"
     fi
     exec ${codex}/bin/codex "$@"

@@ -31,6 +31,9 @@ Usage: ai-proxy [command]
   ready    exit successfully when the named proxy is ready (general or claude); for claude, print
            the settings that send the session to the host of this repo's or folder's pool, and
            exit 2 rather than 1 when the config that picks that pool is broken
+  use      whether a codex or claude session goes through the named proxy: in a terminal, ready;
+           anywhere else yes, unprobed (for claude, printing the same settings), so a program
+           driving the CLI never falls back to a login
   attributes claude
            print the OpenTelemetry resource attributes naming a Claude Code session's pool
 EOF
@@ -284,9 +287,21 @@ proxy_accepts() {
   [[ $code == 200 ]]
 }
 
-# The claude wrapper merges what this prints over its settings, so it prints nothing but that JSON.
+# The host of this directory's Claude pool.
+claude_host() {
+  local route pool
+  route=$(claude_route) || return
+  IFS=$'\t' read -r pool _ <<<"$route"
+  claude_url "$pool"
+}
+
+# The claude wrapper merges this over its settings, so ready and use print nothing else.
+claude_settings() {
+  jq -cMn --arg url "$1" '{env: {ANTHROPIC_BASE_URL: $url}}'
+}
+
 ready() {
-  local access route pool host
+  local access host
 
   case "${1:-}" in
   general | claude) ;;
@@ -299,11 +314,27 @@ ready() {
     return
   fi
 
-  route=$(claude_route) || return
-  IFS=$'\t' read -r pool _ <<<"$route"
-  host=$(claude_url "$pool")
+  host=$(claude_host) || return
   proxy_accepts "$host" claude-cli/ai-proxy-ready "$access" || return 1
-  jq -cn --arg url "$host" '{env: {ANTHROPIC_BASE_URL: $url}}'
+  claude_settings "$host"
+}
+
+# Only a person at a terminal may fall back to a login; a program would keep it for the session's life.
+use() {
+  local host
+
+  case "${1:-}" in
+  general | claude) ;;
+  *) fail "use expects general or claude" ;;
+  esac
+
+  if [[ -t 0 ]]; then
+    ready "$1"
+    return
+  fi
+  [[ $1 == claude ]] || return 0
+  host=$(claude_host) || return
+  claude_settings "$host"
 }
 
 # Tags a Claude Code session: the pool it reached, or direct when the wrapper applied no proxy settings, and its directory's pool.
@@ -388,6 +419,7 @@ login) login ;;
 logout) logout ;;
 token) token ;;
 ready) ready "${2:-}" ;;
+use) use "${2:-}" ;;
 attributes) attributes "${2:-}" ;;
 help | -h | --help) usage ;;
 *)

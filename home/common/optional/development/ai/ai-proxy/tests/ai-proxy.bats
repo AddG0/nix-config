@@ -1,5 +1,5 @@
-# The Codex launcher over a stub ai-proxy that is or is not ready, and the REAL
-# ai-proxy.sh `ready` over a stub curl: it logs its arguments to $CURL_LOG and
+# The Codex launcher over a stub ai-proxy whose `use` succeeds or fails, and the REAL
+# ai-proxy.sh `ready` and `use` over a stub curl: it logs its arguments to $CURL_LOG and
 # prints $CURL_RESULT (default 200) as the HTTP status, or fails when it is "fail"
 # or its arguments contain $CURL_FAIL_URL. A global git config shaped like the
 # real one marks a repo in the work folder, or with a work remote, as work.
@@ -45,18 +45,23 @@ clone() {
   cd "$1"
 }
 
+# Runs ai-proxy with a terminal on stdin, as a person at a shell would.
+in_terminal() {
+  script -qec "bash $(printf '%q ' "$aiProxy" "$@")" /dev/null
+}
+
 logged_in() {
   mkdir -p "$(dirname "$token")"
   printf '%s' '{"access_token":"test","expires_at":4102444800}' >"$token"
 }
 
-@test "codex is pointed at the proxy provider when the proxy is ready" {
+@test "codex is pointed at the proxy provider when ai-proxy says to use it" {
   run "$readyCodex" exec prompt
   assert_success
   assert_output "$(printf '%s\n' --config 'model_provider="ai-proxy"' exec prompt)"
 }
 
-@test "codex keeps its own provider when the proxy is not ready" {
+@test "codex keeps its own provider when ai-proxy says not to use it" {
   run "$unreadyCodex" exec prompt
   assert_success
   assert_output "$(printf '%s\n' exec prompt)"
@@ -404,4 +409,54 @@ logged_in() {
   assert_equal "$status" 1
   assert_output ""
   assert_not_exists "$CURL_LOG"
+}
+
+@test "outside a terminal, a claude session is sent to its pool's host unprobed, even logged out" {
+  cd "$BATS_TEST_TMPDIR/work/folder"
+  run --separate-stderr bash "$aiProxy" use claude </dev/null
+  assert_success
+  assert_output '{"env":{"ANTHROPIC_BASE_URL":"https://claude-work.example"}}'
+  assert_not_exists "$CURL_LOG"
+}
+
+@test "outside a terminal, the general proxy is used unprobed, even logged out" {
+  run --separate-stderr bash "$aiProxy" use general </dev/null
+  assert_success
+  assert_output ""
+  assert_not_exists "$CURL_LOG"
+}
+
+@test "outside a terminal, a broken route config still exits 2 rather than sending the session anywhere" {
+  cd "$BATS_TEST_TMPDIR/personal/folder"
+  printf '%s' '{not json' >"$AI_PROXY_CLAUDE_ROUTES_FILE"
+  run --separate-stderr bash "$aiProxy" use claude </dev/null
+  assert_equal "$status" 2
+  assert_output ""
+}
+
+@test "in a terminal, an unreachable proxy is not used, so the session can fall back to its login" {
+  logged_in
+  CURL_RESULT=fail run in_terminal use general
+  assert_equal "$status" 1
+  run cat "$CURL_LOG"
+  assert_line --regexp 'https://proxy\.example/v1/models$'
+}
+
+@test "in a terminal, a claude session is sent to its pool's host once the host accepts the token" {
+  logged_in
+  cd "$BATS_TEST_TMPDIR/work/folder"
+  run in_terminal use claude
+  assert_success
+  assert_output --partial '{"env":{"ANTHROPIC_BASE_URL":"https://claude-work.example"}}'
+  run cat "$CURL_LOG"
+  assert_line --regexp 'https://claude-work\.example/v1/models$'
+}
+
+@test "in a terminal, a broken route config exits 2 rather than falling back to the login" {
+  logged_in
+  cd "$BATS_TEST_TMPDIR/personal/folder"
+  printf '%s' '{not json' >"$AI_PROXY_CLAUDE_ROUTES_FILE"
+  run in_terminal use claude
+  assert_equal "$status" 2
+  assert_output --partial "is not a JSON object of directory to pool"
 }

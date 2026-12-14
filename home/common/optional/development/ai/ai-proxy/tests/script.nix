@@ -28,7 +28,8 @@
     };
 in
   harness.bats "codex-ai-proxy-fallback-test" [./ai-proxy.bats] {
-    nativeBuildInputs = [pkgs.git pkgs.jq];
+    # util-linux for script, which gives ai-proxy a terminal on stdin.
+    nativeBuildInputs = [pkgs.git pkgs.jq pkgs.util-linux];
     readyCodex = "${wrapper true}/bin/codex";
     unreadyCodex = "${wrapper false}/bin/codex";
     aiProxy = ../ai-proxy.sh;

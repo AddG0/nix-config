@@ -72,7 +72,7 @@ in {
     programs.claude-code-profiles.unsetEnv = ["ANTHROPIC_API_KEY"];
 
     programs.claude-code-profiles.conditionalSettings = {
-      command = "${lib.getExe ai-proxy} ready claude";
+      command = "${lib.getExe ai-proxy} use claude";
       file = claudeProxySettings;
     };
     programs.claude-code-profiles.sessionAttributes = "${lib.getExe ai-proxy} attributes claude";
