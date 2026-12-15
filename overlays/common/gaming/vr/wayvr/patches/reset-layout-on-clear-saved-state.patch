@@ -1,0 +1,27 @@
+--- a/wayvr/src/config.rs
++++ b/wayvr/src/config.rs
+@@ -299,6 +299,12 @@
+ }
+ 
+ pub fn save_state(config: &GeneralConfig) -> anyhow::Result<()> {
++    // The dashboard's "Clear saved state" deletes the file and restarts; saving on the way out would restore it.
++    if crate::RESTART.load(std::sync::atomic::Ordering::Relaxed) && !get_state_path().exists() {
++        log::info!("Saved state was cleared; restarting without it.");
++        return Ok(());
++    }
++
+     let conf = AutoState {
+         sets: config.sets.clone(),
+         last_set: config.last_set,
+--- a/dash-frontend/src/tab/settings/mod.rs
++++ b/dash-frontend/src/tab/settings/mod.rs
+@@ -196,6 +196,9 @@
+ 				Task::ClearSavedState => {
+ 					let _ = std::fs::remove_file(ConfigRoot::Generic.get_conf_d_path().join("zz-saved-state.json5"))
+ 						.log_err("Could not remove zz-saved-state.json5");
++					// The layout lives on in memory until a restart, which then starts without it.
++					frontend.interface.restart(data);
++					return Ok(());
+ 				}
+ 				Task::DeleteAllConfigs => {
+ 					let path = ConfigRoot::Generic.get_conf_d_path();
