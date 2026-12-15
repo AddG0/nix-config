@@ -99,6 +99,7 @@
       mkdir -p "$outdir"
       outfile="$outdir/$(date +%Y-%m-%d_%H-%M-%S).png"
 
+      # zlib level 1: the default levels take ~2 s to encode a 4K PNG.
       if [ "$mode" = region ]; then
         layout=$(hyprctl monitors -j | jq -c 'map({x, y})')
         # Native for the monitor under the cursor; selections elsewhere get resampled.
@@ -122,9 +123,9 @@
           | (map(.x) | min) as $ox | (map(.y) | min) as $oy
           | "\($r.w * $s | round)x\($r.h * $s | round)+\(($r.x - $ox) * $s | round)+\(($r.y - $oy) * $s | round)"
         ' <<<"$layout")
-        magick "$frame" -crop "$crop" +repage "$outfile"
+        magick "$frame" -crop "$crop" +repage -define png:compression-level=1 "$outfile"
       else
-        grim "''${grim_target[@]}" "$outfile"
+        grim -l 1 "''${grim_target[@]}" "$outfile"
       fi
       wl-copy --type image/png < "$outfile"
       notify-send "Screenshot saved" "$outfile" -i "$outfile" -t 5000 -a screenshot
