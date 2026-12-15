@@ -83,8 +83,7 @@
     ".pre-commit-config.yaml"
   ];
 in {
-  # LazyVim-style UI layer. No colorscheme — stylix's nixvim target themes
-  # everything from the catppuccin-mocha base16 palette automatically.
+  # LazyVim-style UI layer. No colorscheme: stylix's nixvim target themes it.
 
   # stylix maps Comment to base03, too dim to read against base00 or CursorLine.
   # highlightOverride re-applies on ColorScheme so it survives stylix's theme.

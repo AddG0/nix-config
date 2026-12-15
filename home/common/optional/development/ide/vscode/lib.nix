@@ -77,7 +77,6 @@
       formatting
 
       # UI / Theme
-      catppuccin
       betterComments
       indentRainbow
       colorHighlight

@@ -25,8 +25,6 @@
     '';
   };
 in {
-  stylix.targets.opencode.enable = lib.mkDefault false;
-
   # Auto-populate the Ollama model picker from the live `ollama list`.
   xdg.configFile."opencode/plugins/ollama-autodiscover.js".source = pkgs.replaceVars ./plugins/ollama-autodiscover.js {
     contextLength = toString contextLength;
@@ -41,7 +39,6 @@ in {
   programs.opencode = {
     enable = true;
     package = opencodeWrapped;
-    tui.theme = lib.mkDefault "catppuccin";
     settings.autoupdate = false;
     settings.provider.ollama = {
       # Models are discovered at runtime by the ollama-autodiscover plugin.

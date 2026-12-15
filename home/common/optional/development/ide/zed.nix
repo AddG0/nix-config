@@ -1,6 +1,5 @@
 # Zed config mirrors the nixvim / vscode / jetbrains setups:
-#   - Catppuccin Mocha + JetBrains Mono everywhere (see vscode catppuccin.nix,
-#     jetbrains theme, nixvim ui.nix)
+#   - colors and fonts from stylix where it has a target
 #   - vim mode (nixvim is the daily driver; vscode runs vscodevim)
 #   - format-on-save + autosave, relative line numbers (editor-settings.nix)
 #   - the same LSP/formatter toolchain nixvim installs per language, supplied on
@@ -27,7 +26,6 @@ in {
     # Language extensions. Zed bundles Rust/Go/Python/TS/JS/JSON/YAML/Markdown/
     # Bash/CSS; these add the rest of the stack the other editors cover.
     extensions = [
-      "catppuccin"
       "catppuccin-icons"
       "nix"
       "toml"
@@ -80,8 +78,6 @@ in {
     ];
 
     userSettings = {
-      # Theme + fonts are owned by the stylix zed target (catppuccin-mocha
-      # base16 scheme, stylix monospace font). These extras don't conflict.
       icon_theme = "Catppuccin Mocha";
       buffer_font_features.calt = true; # ligatures
       buffer_line_height.custom = 1.5;

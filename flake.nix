@@ -281,11 +281,6 @@
       flake = false;
     };
 
-    catppuccin-obsidian = {
-      url = "github:catppuccin/obsidian";
-      flake = false;
-    };
-
     #################### AI / Claude Code Sources ####################
 
     claude-plugins-official = {

@@ -1,9 +1,4 @@
-{
-  pkgs,
-  customPkgs,
-  lib,
-  ...
-}: {
+{pkgs, ...}: {
   # terminal file manager
   programs.yazi = {
     enable = true;
@@ -20,6 +15,4 @@
       };
     };
   };
-
-  xdg.configFile."yazi/theme.toml".source = lib.mkDefault "${customPkgs.themes.catppuccin.yazi}/mocha.toml";
 }

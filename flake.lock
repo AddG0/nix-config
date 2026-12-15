@@ -432,22 +432,6 @@
         "type": "github"
       }
     },
-    "catppuccin-obsidian": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1793833534,
-        "narHash": "sha256-ZekHtSD9Y51Rkh+ha/pZUpQpwCqctFUIGZDoaHmOy9g=",
-        "owner": "catppuccin",
-        "repo": "obsidian",
-        "rev": "5f36251340fb442b94492f4ec7d8e5093e0b50ad",
-        "type": "github"
-      },
-      "original": {
-        "owner": "catppuccin",
-        "repo": "obsidian",
-        "type": "github"
-      }
-    },
     "ci": {
       "inputs": {
         "blueprint": "blueprint",
@@ -3407,7 +3391,6 @@
         "base16": "base16",
         "base16-vim": "base16-vim",
         "base16-zathura": "base16-zathura",
-        "catppuccin-obsidian": "catppuccin-obsidian",
         "claude-code-skills-collection": "claude-code-skills-collection",
         "claude-plugins-official": "claude-plugins-official",
         "colmena": "colmena",

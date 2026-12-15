@@ -99,7 +99,7 @@ in {
     enable = true;
     enableGitIntegration = true;
     options = {
-      syntax-theme = "Catppuccin Mocha";
+      syntax-theme = lib.mkIf config.stylix.enable "base16-stylix";
       side-by-side = true;
       line-numbers = true;
       navigate = true;

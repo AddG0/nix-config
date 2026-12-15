@@ -1,13 +1,5 @@
-{
-  pkgs,
-  customPkgs,
-  ...
-}: {
+{pkgs, ...}: {
   programs.nushell.extraConfig = ''
-    # Load Catppuccin Mocha Theme from Nix store
-    # ----------------------------------------------------------------------------
-    source ${customPkgs.themes.catppuccin.nushell}/share/nu-themes/catppuccin_mocha.nu
-
     # General Settings
     # ----------------------------------------------------------------------------
     $env.config = ($env.config | upsert show_banner false)

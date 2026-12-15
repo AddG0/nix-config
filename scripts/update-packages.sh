@@ -47,8 +47,8 @@ export -f log_info log_error log_debug
 export DEBUG_MODE FLAKE_DIR LOG_DIR SYSTEM RED GREEN YELLOW BLUE NC
 
 # Resolve a package's defining .nix file in the working tree, regardless of
-# how it nests under pkgs/by-name/ (e.g. themes-catppuccin-hyprland lives at
-# pkgs/by-name/themes/catppuccin/hyprland/package.nix). nix-update edits this file, so
+# how it nests under pkgs/by-name/ (e.g. themes-plasma-sweet-kde lives at
+# pkgs/by-name/themes/plasma/sweet-kde/package.nix). nix-update edits this file, so
 # it's what we back up and restore around a failed update. Uses meta.position,
 # which under flakes points into the /nix/store source copy; we map that back
 # to FLAKE_DIR. Echoes the path, or returns non-zero if it can't be resolved.

@@ -26,7 +26,7 @@
       })
       ({config, ...}: {
         home-manager.users.${config.hostSpec.primaryUsername}.imports = [
-          ({customPkgs, ...}: {home.packages = [customPkgs.themes.catppuccin.bat];})
+          ({customPkgs, ...}: {home.packages = [customPkgs.themes.cursors.vimix-cursors];})
         ];
       })
     ];

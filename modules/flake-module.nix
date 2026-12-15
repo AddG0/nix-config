@@ -18,7 +18,6 @@
       (lib.functionArgs (withLocal null) // {pkgs = false;}));
 
   common = [
-    ./common/desktops.nix
     ./common/host-spec.nix
     ./common/monitors.nix
   ];

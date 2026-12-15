@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   customPkgs,
   ...
 }: {
@@ -37,10 +36,6 @@
         communityPlugins = with customPkgs.obsidian-plugins; [
           kanban-bases-view
           self-hosted-livesync
-        ];
-
-        themes = [
-          inputs.catppuccin-obsidian
         ];
 
         cssSnippets = [
