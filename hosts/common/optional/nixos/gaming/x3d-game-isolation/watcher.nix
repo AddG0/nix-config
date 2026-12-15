@@ -270,12 +270,14 @@ writeShellApplication {
 
     # A game played in VR waits on SteamVR every frame, so its runtime must not wait behind the session's work either.
     runtimes_beside_compositor() {
-      local apps=(${toString runtimeApps}) app scope cg failed=0
+      local apps=(${toString runtimeApps}) app scope cg first failed=0
       for app in "''${apps[@]}"; do
         for scope in "$cgroups$session/app.slice/app-steam-app$app-"*.scope; do
-          [ -s "$scope/cgroup.procs" ] || continue
+          # cgroup files report size 0, so read one to tell an emptied scope.
+          first=$(head -n1 "$scope/cgroup.procs" 2>/dev/null) || true
+          [ -n "$first" ] || continue
           cg=''${scope#"$cgroups"}
-          adopt session-graphical.slice "x3d-steam-app$app-$(head -n1 "$scope/cgroup.procs").scope" cgroup_procs "$cg" || failed=1
+          adopt session-graphical.slice "x3d-steam-app$app-$first.scope" cgroup_procs "$cg" || failed=1
         done
       done
       return "$failed"
