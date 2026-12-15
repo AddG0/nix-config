@@ -5,30 +5,31 @@
   pkgs,
   ...
 }: let
-  jq = lib.getExe pkgs.jq;
   settings = "${config.xdg.configHome}/bs-manager/config.json";
   # BSManager's setup asks for both unless <data home>/BSManager exists and proton-folder holds proton plus wine.
   installFolder = "${config.xdg.dataHome}/BSManager";
   protonFolder = "${config.home.homeDirectory}/${config.xdg.dataFile."Steam/compatibilitytools.d/GE-Proton".target}";
+
+  # Steam's launch options for Beat Saber (gamemoderun, game-output, its env) as one wrapper taking the game command.
+  steamLaunch = lib.getExe config.programs.steam.config.apps."620980".wrapper.package;
+  # BSManager runs Proton itself; a scope named like Steam's per-game one keeps the game's wine processes, which re-parent to systemd, in one cgroup that game isolation takes whole.
+  launchCommand = "${pkgs.systemd}/bin/systemd-run --user --scope --collect --unit=app-steam-app620980-bsmanager-$$ ${steamLaunch} %command%";
 in {
   home.packages = [pkgs.bs-manager];
 
   home.activation.beatSaberModManagerSetup = lib.hm.dag.entryAfter ["writeBoundary"] ''
     run mkdir -p ${lib.escapeShellArg installFolder} "$(dirname ${lib.escapeShellArg settings})"
-    current=
-    if [ -s ${lib.escapeShellArg settings} ]; then
-      current=$(${jq} -r '."proton-folder" // empty' ${lib.escapeShellArg settings})
-    fi
-    if [ "$current" != ${lib.escapeShellArg protonFolder} ]; then
-      if [ -s ${lib.escapeShellArg settings} ]; then
-        updated=$(${jq} --arg p ${lib.escapeShellArg protonFolder} '."proton-folder" = $p' ${lib.escapeShellArg settings})
-      else
-        updated=$(${jq} -n --arg p ${lib.escapeShellArg protonFolder} '{"proton-folder": $p}')
-      fi
-      tmp=$(mktemp)
-      printf '%s\n' "$updated" >"$tmp"
-      run mv "$tmp" ${lib.escapeShellArg settings}
-      rm -f "$tmp"
-    fi
+    # Its first-run setup needs proton-folder before BSManager ever writes the file.
+    [ -s ${lib.escapeShellArg settings} ] || run install -m 644 ${pkgs.writeText "bs-manager-config.json" "{}"} ${lib.escapeShellArg settings}
+    ${lib.custom.mkJsonSettingsMerge {
+      inherit pkgs;
+      name = "bs-manager-settings";
+      file = settings;
+      settings = {
+        "proton-folder" = protonFolder;
+        "launch-command" = launchCommand;
+      };
+      inherit (config.xdg) stateHome;
+    }}
   '';
 }
