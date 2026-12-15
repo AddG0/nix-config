@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }: let
@@ -93,7 +94,7 @@ in {
         {
           plugin = catppuccin;
           extraConfig = ''
-            set -g @catppuccin_flavour 'mocha'
+            ${import ./catppuccin-palette.nix {inherit config lib;}}
             # "rounded" reverses its caps onto opaque @thm_mantle, boxing them on a transparent bar.
             set -g @catppuccin_window_status_style "custom"
             set -g @catppuccin_window_left_separator "#[fg=#{E:@catppuccin_window_text_color},bg=default]"
@@ -104,8 +105,8 @@ in {
 
             # Fix to show the window name by default; ring a bell glyph while a
             # background window has a pending bell (cleared on focus by tmux).
-            set -g @catppuccin_window_default_text "#W#{?window_bell_flag, #[fg=#{@thm_red}]#[fg=#{@thm_text}],}"
-            set -g @catppuccin_window_text "#W#{?window_bell_flag, #[fg=#{@thm_red}]#[fg=#{@thm_text}],}"
+            set -g @catppuccin_window_default_text "#W#{?window_bell_flag, #[fg=#{@thm_red}]#[fg=#{@thm_fg}],}"
+            set -g @catppuccin_window_text "#W#{?window_bell_flag, #[fg=#{@thm_red}]#[fg=#{@thm_fg}],}"
             # This will show a magnifying glass icon when the window is zoomed
             set -g @catppuccin_window_current_text "#W#{?window_zoomed_flag,(),}"
 
@@ -208,8 +209,6 @@ in {
       # Advertise truecolor support to programs running inside tmux (e.g. process-compose)
       set -ag terminal-features ",*:RGB"
 
-      # Module styling (must be set before catppuccin loads)
-      set -g @catppuccin_session_icon " "
       set -g @catppuccin_session_color "#{?client_prefix,#{@thm_red},#{@thm_green}}"
 
       ${builtins.readFile ./binds.conf}
