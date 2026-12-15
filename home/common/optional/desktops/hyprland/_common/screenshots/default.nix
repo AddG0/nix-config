@@ -31,8 +31,13 @@
   c = config.lib.stylix.colors;
   screenshot = pkgs.writeShellApplication {
     name = "screenshot";
-    runtimeInputs = with pkgs; [hyprland hyprpicker slurp grim wl-clipboard libnotify jq coreutils imagemagick];
+    runtimeInputs = with pkgs; [hyprland hyprpicker slurp grim wl-clipboard libnotify jq coreutils systemd];
     text = ''
+      # Hyprland's exec drops stderr, so errexit would kill the script silently.
+      exec 2> >(systemd-cat -t screenshot -p warning)
+      set -E
+      trap 'notify-send "Screenshot failed" "line $LINENO: $BASH_COMMAND (journalctl --user -t screenshot)" -t 10000 -a screenshot' ERR
+
       mode="region"
       while [ $# -gt 0 ]; do
         case "$1" in
@@ -43,19 +48,8 @@
 
       # One hyprctl round-trip; mon is the monitor under the cursor, not the focused one.
       IFS=$'\t' read -r cx cy hwcursor_was border shadow border_idle shadow_idle anims_was mon < <(
-        hyprctl --batch -j "cursorpos ; getoption cursor:no_hardware_cursors ; getoption general:col.active_border ; getoption decoration:shadow:color ; getoption general:col.inactive_border ; getoption decoration:shadow:color_inactive ; getoption animations:enabled ; monitors" | jq -sr '
-          # getoption prints bare AARRGGBB, which keyword only parses with a 0x prefix.
-          def grad: .custom | split(" ") | map(if endswith("deg") then . else "0x" + . end) | join(" ");
-          def col: "0x" + (.custom | split(" ")[0]);
-          .[0] as $c
-          | (.[7] | map(select($c.x >= .x and $c.x < .x + .width / .scale and $c.y >= .y and $c.y < .y + .height / .scale))[0]
-              // (.[7][] | select(.focused))) as $m
-          | [$c.x, $c.y, .[1].int, (.[2] | grad), (.[3] | col), (.[4] | grad), (.[5] | col), .[6].int, ($m | tojson)] | @tsv'
+        hyprctl --batch -j "cursorpos ; getoption cursor:no_hardware_cursors ; getoption general:col.active_border ; getoption decoration:shadow:color ; getoption general:col.inactive_border ; getoption decoration:shadow:color_inactive ; getoption animations:enabled ; monitors" | jq -sr -f ${./capture-state.jq}
       )
-      if [ -z "$mon" ]; then
-        notify-send "Screenshot failed" "No monitor found under the cursor (hyprctl/jq lookup failed)" -t 5000 -a screenshot
-        exit 1
-      fi
       name=$(jq -r '.name' <<<"$mon")
 
       case "$mode" in
@@ -99,34 +93,32 @@
       mkdir -p "$outdir"
       outfile="$outdir/$(date +%Y-%m-%d_%H-%M-%S).png"
 
-      # zlib level 1: the default levels take ~2 s to encode a 4K PNG.
       if [ "$mode" = region ]; then
-        layout=$(hyprctl monitors -j | jq -c 'map({x, y})')
-        # Native for the monitor under the cursor; selections elsewhere get resampled.
-        scale=$(jq -r '.scale' <<<"$mon")
-        # Capture before slurp clears hover; never through the freeze, which darkens on HDR outputs.
-        frame=$(mktemp --suffix=.ppm)
-        trap 'rm -f "$frame"; restore' EXIT
-        grim -t ppm -s "$scale" "$frame"
+        # Freeze first so the overlay shows at once; grim later reads the frozen frame, hover states included.
+        monitors=$(hyprctl monitors -j | jq length)
         hyprpicker -r -z >/dev/null 2>&1 &
         freeze_pid=$!
         # slurp must map after the freeze, or the freeze stacks over its selection box.
+        frozen=""
         for _ in $(seq 100); do
-          hyprctl layers -j | jq -e --argjson n "$(jq length <<<"$layout")" '[.. | objects | select(.namespace? == "hyprpicker")] | length >= $n' >/dev/null && break
+          if hyprctl layers -j | jq -e --argjson n "$monitors" '[.. | objects | select(.namespace? == "hyprpicker")] | length >= $n' >/dev/null; then
+            frozen=1
+            break
+          fi
           sleep 0.01
         done
+        # Unfrozen, grim would read the live screen instead of the moment of the keypress.
+        if [ -z "$frozen" ]; then
+          notify-send "Screenshot failed" "The screen freeze (hyprpicker) never appeared on all $monitors monitors" -t 10000 -a screenshot
+          exit 1
+        fi
         # Dim everything but the selection, which stays clear so it reads as a window into the frozen frame.
         if ! geometry=$(slurp -b "#${c.base00}99" -c "#${c.base0D}ff" -s "#00000000" -w 2); then exit 0; fi
-        # grim's image starts at the layout's top-left corner.
-        crop=$(jq -r --arg g "$geometry" --argjson s "$scale" '
-          ($g | capture("(?<x>-?[0-9]+),(?<y>-?[0-9]+) (?<w>[0-9]+)x(?<h>[0-9]+)") | map_values(tonumber)) as $r
-          | (map(.x) | min) as $ox | (map(.y) | min) as $oy
-          | "\($r.w * $s | round)x\($r.h * $s | round)+\(($r.x - $ox) * $s | round)+\(($r.y - $oy) * $s | round)"
-        ' <<<"$layout")
-        magick "$frame" -crop "$crop" +repage -define png:compression-level=1 "$outfile"
-      else
-        grim -l 1 "''${grim_target[@]}" "$outfile"
+        # Native for the monitor under the cursor; selections elsewhere get resampled.
+        grim_target=(-s "$(jq -r '.scale' <<<"$mon")" -g "$geometry")
       fi
+      # zlib level 1: the default levels take ~2 s to encode a 4K PNG.
+      grim -l 1 "''${grim_target[@]}" "$outfile"
       wl-copy --type image/png < "$outfile"
       notify-send "Screenshot saved" "$outfile" -i "$outfile" -t 5000 -a screenshot
     '';
@@ -139,7 +131,7 @@ in {
       ",PRINT,exec,${screenshot}/bin/screenshot -m output"
       "SUPER,PRINT,exec,${screenshot}/bin/screenshot -m region"
     ];
-    # Freeze and slurp ("selection") must appear and vanish instantly, not slide over the screen.
+    # No fade on the freeze or slurp ("selection"): grim grabs right after slurp exits, so a fading dim would land in the shot.
     layerrule = ["no_anim on, match:namespace ^(hyprpicker|selection)$"];
   };
 }

@@ -9,7 +9,7 @@
     ../../common/wayland-wm
     ./settings.nix
     ./binds.nix
-    ./screenshots.nix
+    ./screenshots
     ./plugins
     ./hyprmoncfg.nix
     ./pip.nix
