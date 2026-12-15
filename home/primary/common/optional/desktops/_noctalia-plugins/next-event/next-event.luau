@@ -1,14 +1,4 @@
--- Bar widget: next upcoming event ("Standup · 25m"), or the bare calendar icon
--- when nothing is close. Reads Noctalia's own event cache (the in-app accounts
--- write it). @noctalia@ / @jq@ are absolute binary paths substituted at build
--- time (runAsync inherits no PATH).
---
--- The cache holds every resolved instance (~2k events, hundreds of KB). Decoding
--- that whole blob inside a script callback blows Noctalia's fixed execution
--- budget ("update timed out" → the widget gets disabled), so jq does the heavy
--- filtering in a separate process and we only decode the handful it returns.
-
-local JQ = "@jq@"
+-- Bar widget: the meeting in progress or the next within the lookahead ("Standup · 25m"), else the bare calendar icon.
 
 local function getInt(key, fallback)
   local v = noctalia.getConfig(key)
@@ -18,29 +8,6 @@ local function getInt(key, fallback)
   return fallback
 end
 
-local function cachePath()
-  local xdg = noctalia.getenv("XDG_CACHE_HOME")
-  if xdg and xdg ~= "" then
-    return xdg .. "/noctalia/calendar/events.json"
-  end
-  return (noctalia.getenv("HOME") or "") .. "/.cache/noctalia/calendar/events.json"
-end
-
--- POSIX-safe single-quote shell escaping: a'b -> 'a'\''b'.
-local function shellQuote(value)
-  return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
-end
-
--- Sliced small so what we decode stays tiny no matter how big the cache grows.
-local FILTER = [==[
-{ events: [ .events[]
-    | select((.all_day // false) | not)
-    | select(.end > $now)
-    | {start, end, title, location} ]
-  | sort_by(.start) | .[0:12] }
-]==]
-
--- Relative time until an event, mirroring the old jq formatter.
 local function relTime(d)
   if d <= 0 then
     return "now"
@@ -52,7 +19,6 @@ local function relTime(d)
   return string.format("%dd", math.floor(d / 86400))
 end
 
--- Nothing close: keep just the bare calendar icon on the bar.
 local function applyEmpty()
   barWidget.setGlyph("calendar-month")
   barWidget.setText("")
@@ -60,31 +26,39 @@ local function applyEmpty()
   barWidget.setVisible(true)
 end
 
+-- The earliest-started unfinished timed event, and the earliest one not yet started; times in seconds.
+local function ongoingAndUpcoming(events, now)
+  local ongoing, upcoming = nil, nil
+  for _, e in ipairs(events) do
+    if not e.allDay and e.endMs // 1000 > now then
+      local event = { start = e.startMs // 1000, finish = e.endMs // 1000, title = e.title, location = e.location }
+      if event.start <= now then
+        if ongoing == nil or event.start < ongoing.start then ongoing = event end
+      elseif upcoming == nil or event.start < upcoming.start then
+        upcoming = event
+      end
+    end
+  end
+  return ongoing, upcoming
+end
+
 local function render(events, now)
   local lookahead = getInt("lookahead_minutes", 30) * 60
   local maxChars = getInt("max_chars", 22)
+  local ongoing, upcoming = ongoingAndUpcoming(events, now)
 
-  -- jq guarantees these are unfinished timed events, so no guards needed here.
-  local ongoing, upcoming = nil, nil
-  for _, e in ipairs(events) do
-    if e.start <= now then
-      if ongoing == nil or e.start < ongoing.start then ongoing = e end
-    elseif upcoming == nil or e.start < upcoming.start then
-      upcoming = e
-    end
+  local function close(e)
+    return e ~= nil and (lookahead == 0 or (e.start - now) <= lookahead)
   end
 
   -- Primary line: the meeting we're in, else the next one once it's in the window.
   local primary = ongoing
-  if primary == nil and upcoming ~= nil and (lookahead == 0 or (upcoming.start - now) <= lookahead) then
+  if primary == nil and close(upcoming) then
     primary, upcoming = upcoming, nil
   end
   if primary == nil then
     return applyEmpty()
   end
-
-  -- While in a meeting, also flag the next one when it's close (back-to-back heads-up).
-  local nextClose = ongoing ~= nil and upcoming ~= nil and (lookahead == 0 or (upcoming.start - now) <= lookahead)
 
   local function trunc(t)
     t = t or ""
@@ -95,7 +69,7 @@ local function render(events, now)
   end
 
   local function tipFor(e)
-    local s = string.format("%s — %s–%s", e.title or "", os.date("%a %I:%M %p", e.start), os.date("%I:%M %p", e["end"]))
+    local s = string.format("%s — %s–%s", e.title or "", os.date("%a %I:%M %p", e.start), os.date("%I:%M %p", e.finish))
     if e.location and e.location ~= "" then
       s = s .. " @ " .. e.location
     end
@@ -104,7 +78,8 @@ local function render(events, now)
 
   local text = string.format("%s · %s", trunc(primary.title), relTime(primary.start - now))
   local tip = tipFor(primary)
-  if nextClose then
+  -- While in a meeting, also flag the next one when it's close (back-to-back heads-up).
+  if ongoing ~= nil and close(upcoming) then
     text = text .. string.format(" → %s · %s", trunc(upcoming.title), relTime(upcoming.start - now))
     tip = tip .. "\n" .. tipFor(upcoming)
   end
@@ -115,34 +90,16 @@ local function render(events, now)
   barWidget.setTooltip(tip)
 end
 
-local function refresh()
-  local now = os.time()
-  local cmd = string.format(
-    "%s -c --argjson now %d %s %s",
-    JQ, now, shellQuote(FILTER), shellQuote(cachePath())
-  )
-  noctalia.runAsync(cmd, function(result)
-    if not result or result.exitCode ~= 0 then
-      return applyEmpty()
-    end
-    local out = (result.stdout or ""):gsub("%s+$", "")
-    if out == "" then
-      return applyEmpty()
-    end
-    local data = noctalia.json.decode(out)
-    if type(data) ~= "table" or type(data.events) ~= "table" then
-      return applyEmpty()
-    end
-    render(data.events, now)
-  end)
-end
-
--- Immediate icon before the first interval tick.
 barWidget.setGlyph("calendar-month")
 
 function update()
   noctalia.setUpdateInterval(getInt("refresh_seconds", 30) * 1000)
-  refresh()
+  -- nil before the first sync or with the calendar disabled; either way nothing to show.
+  local events = noctalia.calendarEvents()
+  if events == nil then
+    return applyEmpty()
+  end
+  render(events, noctalia.nowMs() // 1000)
 end
 
 -- Reuse the panel the clock opens, so the widget doubles as a calendar button.

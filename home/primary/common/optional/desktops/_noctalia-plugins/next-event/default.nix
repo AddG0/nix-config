@@ -9,7 +9,6 @@ in {
     dir = ./.;
     templates."next-event.luau" = {
       noctalia = lib.getExe pkgs.noctalia;
-      jq = lib.getExe pkgs.jq;
     };
   };
 

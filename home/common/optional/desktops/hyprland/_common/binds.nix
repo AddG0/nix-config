@@ -167,9 +167,7 @@ in {
       "SUPER,period,focusmonitor,r"
 
       # ── Screenshots ──
-      # Screenshot binds live in ./screenshots.nix, alongside a direct
-      # slurp+grim pipeline that hides the SW cursor and active border
-      # around the capture.
+      # Screenshot binds live in ./screenshots, beside the script they run.
     ];
   };
 }

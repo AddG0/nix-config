@@ -1,4 +1,4 @@
-# The REAL capture-state.jq (see ./script.nix) over a hyprctl batch reply: cursorpos, six getoptions, then monitors.
+# The REAL capture-state.jq (see ./script.nix) over a hyprctl batch reply: cursorpos, five getoptions, then monitors.
 #   $captureState  the filter under test
 
 setup() {
@@ -21,7 +21,6 @@ reply() {
   )
   cat <<EOF
 {"x": $x, "y": $y}
-{"option": "cursor:no_hardware_cursors", "int": 2, "set": true }
 {"option": "general:col.active_border", "custom": "66cdd6f4 3389b4fa 90deg", "set": true }
 {"option": "decoration:shadow:color", "custom": "99000000 0deg", "set": true }
 {"option": "general:col.inactive_border", "custom": "dcdd6f4 0deg", "set": true }
@@ -33,12 +32,12 @@ EOF
 
 # The monitor name in the TSV row's last column.
 picked() {
-  jq -sr -f "$captureState" | cut -f9 | jq -r .name
+  jq -sr -f "$captureState" | cut -f6 | jq -r .name
 }
 
 # The border and shadow colours, active then inactive.
 colours() {
-  jq -sr -f "$captureState" | cut -f4-7
+  jq -sr -f "$captureState" | cut -f1-4
 }
 
 landscape=$(monitor DP-3 0 0 1.0 0 true)

@@ -1,12 +1,12 @@
 id           = "addg/next-event"
 name         = "Next Event"
 version      = "1.0.0"
-plugin_api   = 4              # mandatory since Noctalia v5 (API level 4); omitting it silently drops the plugin
-min_noctalia = "5.0.0"
+plugin_api   = 37             # noctalia.calendarEvents(); omitting plugin_api silently drops the plugin
+min_noctalia = "5.4.0"
 author       = "addg"
 license      = "MIT"
 icon         = "calendar-month"
-description  = "Shows the next upcoming calendar event from Noctalia's event cache."
+description  = "Shows the next upcoming event from Noctalia's synced calendar."
 tags         = ["calendar", "bar"]
 
 [[widget]]

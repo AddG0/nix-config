@@ -124,6 +124,11 @@ in {
     };
   };
 
+  # Browsers send no cursor_mode, and xdph's default is hidden; 2 embeds the cursor in screenshares.
+  xdg.configFile."hypr/xdph.conf".text = ''
+    screencopy:cursor_mode = 2
+  '';
+
   # systemd user-manager environment for cursor.
   #
   # Stylix sets XCURSOR_THEME/XCURSOR_SIZE via home.sessionVariables, but
