@@ -36,4 +36,5 @@ if ! jq -e --slurpfile new "$tmp" '. == $new[0]' "$settings" >/dev/null; then
   cat "$tmp" >"$settings"
 fi
 mkdir -p "$(dirname "$state")"
-cp "$declared" "$state"
+# Not cp: it keeps the store file's read-only mode, and the next run could not replace it.
+install -m 644 "$declared" "$state"

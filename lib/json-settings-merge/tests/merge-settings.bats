@@ -95,3 +95,34 @@ setting() {
   assert_file_not_exists "$settings"
   assert_file_not_exists "$state"
 }
+
+@test "deletes a setting dropped since a run whose declared file was read-only, as Nix store files are" {
+  echo '{"dashboard": {"enableLTCReflections": false, "theaterScreenSize": 2}}' >"$settings"
+  echo '{"dashboard": {"enableLTCReflections": false}}' >"$declared"
+  chmod 444 "$declared"
+  merge
+  assert_success
+  rm -f "$declared"
+  echo '{}' >"$declared"
+  chmod 444 "$declared"
+
+  merge
+
+  assert_success
+  assert_equal "$(setting .dashboard)" '{"theaterScreenSize":2}'
+  assert_equal "$(cat "$state")" '{}'
+}
+
+@test "replaces a read-only state file an older version of the merge left" {
+  echo '{"dashboard": {"enableLTCReflections": false, "theaterScreenSize": 2}}' >"$settings"
+  mkdir -p "$(dirname "$state")"
+  echo '{"dashboard": {"theaterScreenSize": 2}}' >"$state"
+  chmod 444 "$state"
+  echo '{"dashboard": {"enableLTCReflections": false}}' >"$declared"
+
+  merge
+
+  assert_success
+  assert_equal "$(setting .dashboard)" '{"enableLTCReflections":false}'
+  assert_equal "$(jq -c . "$state")" '{"dashboard":{"enableLTCReflections":false}}'
+}
