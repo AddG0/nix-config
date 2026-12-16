@@ -21,13 +21,13 @@
 in {
   imports = [inputs.walker.homeManagerModules.default];
 
-  systemd.user.services = {
-    walker = config.lib.waylandWm.startWithSession;
-    elephant = lib.mkMerge [
-      config.lib.waylandWm.startWithSession
-      # It caches .desktop entries, so without a restart it keeps launching the previous generation's store paths.
-      {Unit.X-Restart-Triggers = ["${config.home.path}"];}
-    ];
+  systemd.user.services = let
+    # Elephant caches .desktop entries, so without a restart it keeps launching the previous generation's store paths.
+    elephantRestartTrigger = {Unit.X-Restart-Triggers = ["${config.home.path}"];};
+  in {
+    # Requires=elephant: sd-switch stopping elephant takes walker down, and only what's triggered comes back.
+    walker = lib.mkMerge [config.lib.waylandWm.startWithSession elephantRestartTrigger];
+    elephant = lib.mkMerge [config.lib.waylandWm.startWithSession elephantRestartTrigger];
   };
 
   programs.elephant = {
@@ -36,6 +36,8 @@ in {
     package = pkgs.elephant-with-providers;
     # Clipboard history writes every copy to ~/.cache/elephant unfiltered.
     providers = lib.remove "clipboard" options.programs.elephant.providers.default;
+    # A scope leaves apps as elephant's children, so restarting it (session reload, rebuild) kills bwrap'd apps like Discord.
+    settings.launch_prefix = "${lib.getExe pkgs.app2unit} -t service --";
   };
 
   programs.walker = {
