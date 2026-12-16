@@ -13,7 +13,7 @@
   # Steam's launch options for Beat Saber (gamemoderun, game-output, its env) as one wrapper taking the game command.
   steamLaunch = lib.getExe config.programs.steam.config.apps."620980".wrapper.package;
   # BSManager runs Proton itself; a scope named like Steam's per-game one keeps the game's wine processes, which re-parent to systemd, in one cgroup that game isolation takes whole.
-  launchCommand = "${pkgs.systemd}/bin/systemd-run --user --scope --collect --unit=app-steam-app620980-bsmanager-$$ ${steamLaunch} %command%";
+  launchWrapper = "${pkgs.systemd}/bin/systemd-run --user --scope --collect --unit=app-steam-app620980-bsmanager-$$ ${steamLaunch}";
 in {
   home.packages = [pkgs.bs-manager];
 
@@ -27,7 +27,8 @@ in {
       file = settings;
       settings = {
         "proton-folder" = protonFolder;
-        "launch-command" = launchCommand;
+        # Read by overlays/common/gaming/bs-manager/run-the-game-through-a-launch-wrapper.nix.
+        "launch-wrapper" = launchWrapper;
       };
       inherit (config.xdg) stateHome;
     }}

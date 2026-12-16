@@ -1,0 +1,38 @@
+--- a/src/main/services/static-configuration.service.ts
++++ b/src/main/services/static-configuration.service.ts
+@@ -72,6 +72,8 @@
+ 
+     // Linux Specific static configs
+     "proton-folder": string;
++    // A command Beat Saber's launch runs through, in front of Proton (gamemoderun, a cgroup scope, ...)
++    "launch-wrapper": string;
+     "versions": BSVersion[];
+ };
+ 
+--- a/src/main/services/linux.service.ts
++++ b/src/main/services/linux.service.ts
+@@ -48,6 +48,13 @@
+         return path.resolve(sharedFolder, "compatdata");
+     }
+ 
++    /** The game's own launch: the configured launch-wrapper, if any, in front of the Proton prefix. */
++    public async getGameLaunchPrefix() {
++        const protonPrefix = await this.getProtonPrefix();
++        const wrapper = this.staticConfig.get("launch-wrapper");
++        return wrapper ? `${wrapper} ${protonPrefix}` : protonPrefix;
++    }
++
+     public async getProtonPrefix() {
+         const protonPath = await this.getProtonPath();
+         return await this.isNixOS()
+--- a/src/main/services/bs-launcher/steam-launcher.service.ts
++++ b/src/main/services/bs-launcher/steam-launcher.service.ts
+@@ -976,7 +976,7 @@
+             } = parseLaunchOptions(launchOptions.command, {
+                 commandReplacement: process.platform === "win32"
+                     ? `"${bsExePath}"`
+-                    : `${await this.linux.getProtonPrefix()} "${bsExePath}"`,
++                    : `${await this.linux.getGameLaunchPrefix()} "${bsExePath}"`,
+             });
+             this.updateEnvVariables(env, customEnv);
+ 
