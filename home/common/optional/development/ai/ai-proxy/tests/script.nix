@@ -8,6 +8,17 @@
     printf '%s\n' "$*" >>"$CURL_LOG"
     [[ ''${CURL_RESULT:-200} != fail ]] || exit 1
     [[ -z ''${CURL_FAIL_URL:-} || $* != *"$CURL_FAIL_URL"* ]] || exit 1
+    if [[ $* == *"/.well-known/openid-configuration"* ]]; then
+      printf '%s' '{"token_endpoint":"https://auth.example/token"}'
+      exit 0
+    fi
+    out=""
+    while (($#)); do
+      [[ $1 != -o ]] || out=$2
+      shift
+    done
+    [[ -z $out || -z ''${CURL_BODY:-} ]] || printf '%s' "$CURL_BODY" >"$out"
+    [[ -z ''${CURL_SIGNAL:-} ]] || kill -s "$CURL_SIGNAL" 0
     printf '%s' "''${CURL_RESULT:-200}"
   '';
   mockFlock = pkgs.writeShellScriptBin "flock" "exit 0";

@@ -406,10 +406,13 @@ token() {
   [[ -s "$state/refresh_token" ]] || fail "not logged in; run ai-proxy login"
 
   token_endpoint=$(endpoint token_endpoint)
+  # The issuer spends the old refresh token as it answers, so a caller's signal before the save would end the session.
+  trap '' INT TERM HUP
   code=$(post "$token_endpoint" -d grant_type=refresh_token --data-urlencode "refresh_token@$state/refresh_token")
   [[ $code == 200 ]] || fail "$token_endpoint refused the refresh (HTTP $code: $(describe)); run ai-proxy login"
 
   save_tokens
+  trap - INT TERM HUP
   jq -j .access_token "$body"
 }
 

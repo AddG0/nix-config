@@ -1,7 +1,8 @@
 # The Codex launcher over a stub ai-proxy whose `use` succeeds or fails, and the REAL
 # ai-proxy.sh `ready` and `use` over a stub curl: it logs its arguments to $CURL_LOG and
 # prints $CURL_RESULT (default 200) as the HTTP status, or fails when it is "fail"
-# or its arguments contain $CURL_FAIL_URL. A global git config shaped like the
+# or its arguments contain $CURL_FAIL_URL; it answers discovery, writes $CURL_BODY to its -o file, then sends
+# $CURL_SIGNAL to its process group. A global git config shaped like the
 # real one marks a repo in the work folder, or with a work remote, as work.
 
 bats_require_minimum_version 1.5.0
@@ -459,4 +460,18 @@ logged_in() {
   run in_terminal use claude
   assert_equal "$status" 2
   assert_output --partial "is not a JSON object of directory to pool"
+}
+
+@test "a refresh interrupted after the issuer answers still keeps the rotated refresh token" {
+  refresh=$XDG_STATE_HOME/ai-proxy/refresh_token
+  mkdir -p "$(dirname "$refresh")"
+  export CURL_BODY='{"access_token":"new-access","refresh_token":"new-refresh","expires_in":43200}'
+  for signal in INT TERM HUP; do
+    printf '%s' old-refresh >"$refresh"
+    rm -f "$token"
+    CURL_SIGNAL=$signal run setsid --wait bash "$aiProxy" token
+    assert_success
+    assert_output new-access
+    assert_equal "$(cat "$refresh")" new-refresh
+  done
 }
