@@ -15,8 +15,5 @@
           --prefix LD_LIBRARY_PATH : "/run/opengl-driver/lib:${pkgs.intel-gpu-tools}/lib:${pkgs.rocmPackages.rocm-smi}/lib"
       '';
     };
-    settings = {
-      theme_background = false; # make btop transparent
-    };
   };
 }

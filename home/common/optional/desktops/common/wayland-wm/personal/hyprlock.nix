@@ -2,8 +2,7 @@
 # left to stylix's hyprlock target, which can't reach the roles the layout
 # needs (primary while checking, error on a failed attempt).
 #
-# The wallpaper blur below is the only blur left in the desktop — Android blurs
-# the wallpaper behind the lock, so it stays. Surfaces are still opaque.
+# The wallpaper blurs behind the lock, as on Android.
 #
 # OLED gating: if any monitor on this host is OLED, the full rich lock is
 # swapped for a minimal one — just the pill input field with fade-on-empty.

@@ -104,7 +104,7 @@ in {
         }
       '';
       description = ''
-        Every colour role in t3code's palette, as `#rrggbb`. The role set is
+        Every colour role in t3code's palette, as `#rrggbb`, or `#rrggbbaa` for a translucent one. The role set is
         checked against the built client, so a role added or dropped upstream
         fails the build rather than silently falling back to t3code's default.
       '';

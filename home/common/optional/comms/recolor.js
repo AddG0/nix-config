@@ -91,16 +91,20 @@
   const probe = document.createElement("div");
   probe.hidden = true;
   const fills = new Map();
+  const toHex = (rgba) =>
+    "#" + rgba.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("");
   // Accent a rule paints solid behind its text; var() fills re-resolve each render, as the theme can load after them.
   const accentFill = (raw, live) => {
     if (!raw || /gradient|url\(/i.test(raw)) return null;
-    const cache = /var\(/i.test(raw) ? live : fills;
+    const themed = /var\(/i.test(raw);
+    const cache = themed ? live : fills;
     if (cache.has(raw)) return cache.get(raw);
     probe.style.backgroundColor = "";
     probe.style.backgroundColor = raw;
     const rgba = parse(getComputedStyle(probe).backgroundColor);
     const m = rgba && rgba[3] >= 0.9 ? map(rgba) : null;
-    const hit = m && m.startsWith("#") ? m.slice(0, 7) : null;
+    // A literal fill gets retinted to its accent, but a var() fill already paints its themed colour, such as a dark tint.
+    const hit = m && m.startsWith("#") ? (themed ? toHex(rgba) : m.slice(0, 7)) : null;
     cache.set(raw, hit);
     return hit;
   };
@@ -120,6 +124,14 @@
     "caret-color",
     "text-decoration-color",
     "column-rule-color",
+    // Copied so a var() background shorthand's !important copy can't override another rule's size, position or clip.
+    "background-size",
+    "background-position-x",
+    "background-position-y",
+    "background-repeat",
+    "background-clip",
+    "background-origin",
+    "background-attachment",
   ];
   const cache = new Map();
   const convert = (v) => {
@@ -179,11 +191,17 @@
         const raw = r.style.getPropertyValue(p).trim();
         if (!raw) continue;
         // Everything is re-declared !important so the copies keep the originals' specificity order.
+        // A reset rule's `border-color: currentcolor`, made !important, beats borders apps set through var() shorthands.
+        const keyword = /^currentcolor$/i.test(raw);
         const out =
           convert(raw) ??
-          (!p.startsWith("--") || /var\(/.test(raw) ? raw : null);
+          ((!p.startsWith("--") && !keyword) || /var\(/.test(raw) ? raw : null);
         if (out) decls.push(`${p}: ${out} !important;`);
       }
+      // A shorthand holding var() leaves its longhands empty, so it is copied whole or the app's own fill loses to other copies.
+      const shorthand = r.style.getPropertyValue("background").trim();
+      if (/var\(/.test(shorthand) && !decls.some((d) => d.startsWith("background")))
+        decls.push(`background: ${shorthand} !important;`);
       const fg = r.style.getPropertyValue("color").trim();
       const hidden = fg && !/var\(/.test(fg) && (parse(fg)?.[3] ?? 1) < 0.5;
       const fill = hidden
@@ -228,7 +246,11 @@
       mirror(rules, null);
       added = true;
     }
-    if (added) apply(render());
+    // The second pass reads var() fills after the first has applied this scan's retinted custom properties.
+    if (added) {
+      apply(render());
+      apply(render());
+    }
   };
   const start = () => {
     document.body.append(probe);

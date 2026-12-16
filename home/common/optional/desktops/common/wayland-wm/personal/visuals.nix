@@ -1,8 +1,8 @@
-# Hyprland visual config — Material Design 3.
+# Hyprland visual config — Material Design 3 with Apple's Liquid Glass.
 #
 # Design pillars:
-#   1. Depth from tonal elevation + shadow; blur is reserved for the terminal.
-#   2. Circular corners — rounding_power 2.0, edged by a 1px translucent hairline.
+#   1. Depth from a heavy shadow and a light top rim; app backgrounds are clear glass over a darkened blur.
+#   2. Concentric corners: an inner radius is its parent's minus the padding between them.
 #   3. State is carried by the primary accent, not a neutral tint.
 #   4. Enter decelerates, exit accelerates. The asymmetry is the spec.
 #
@@ -32,7 +32,9 @@
   # Stylix-driven desktop text size — same value the bar and notifications use,
   # so hy3 tab labels match the rest of the system chrome.
   desktopFontSize = config.stylix.fonts.sizes.desktop;
-  windowRounding = 20;
+  windowRounding = 14;
+  barRadius = 20;
+  barPadding = 8;
   # Deciseconds (Hyprland's unit), a step under M3's 200/300/400 scale: the
   # spec targets touch, where longer reads as considered rather than as lag.
   short = 1; # 100ms
@@ -45,8 +47,9 @@ in {
       border_size = 1;
       gaps_in = lib.mkForce 4;
       gaps_out = lib.mkForce edgeGap;
-      "col.active_border" = lib.mkForce "rgba(${primary}66)";
-      "col.inactive_border" = lib.mkForce "rgba(${onSurface}1a)";
+      # Lit from above: a light top edge fading into the accent.
+      "col.active_border" = lib.mkForce "rgba(${onSurface}66) rgba(${primary}33) 90deg";
+      "col.inactive_border" = lib.mkForce "rgba(${onSurface}0d)";
     };
 
     decoration = {
@@ -56,31 +59,32 @@ in {
       inactive_opacity = 1.0;
       fullscreen_opacity = 1.0;
 
-      # ~M3 elevation 4. render_power 2's quick falloff keeps the shadow
-      # attached to the window edge instead of spreading into a halo.
+      # render_power 2's quick falloff keeps the shadow attached to the edge.
       shadow = {
         enabled = true;
-        range = 20;
+        range = 30;
         render_power = 2;
-        offset = "0 5";
-        color = lib.mkForce "rgba(00000066)";
-        color_inactive = "rgba(00000033)";
+        offset = "0 8";
+        color = lib.mkForce "rgba(00000099)";
+        color_inactive = "rgba(00000026)";
         scale = 0.97;
       };
 
       # M3 scrim behind a modal surface is 32% black.
       dim_special = 0.32;
 
-      # Only translucent windows blur, and stylix leaves just the terminal under 1.0.
+      # brightness 0.35 keeps base05 text at 7:1 and dimmed text near 4:1 through a 30% background over a bright wallpaper; recheck if opacity.applications changes.
       blur = {
         enabled = true;
         size = 10;
         passes = 4;
         noise = 0.02;
         contrast = 0.9;
-        brightness = 0.8;
+        brightness = 0.35;
         vibrancy = 0.15;
         popups = false;
+        # Special-workspace windows are glass too; blurring the workspace behind them keeps other apps' text from showing through.
+        special = true;
       };
     };
 
@@ -235,22 +239,30 @@ in {
 
   # Noctalia shape/layout; colors and fonts come from stylix's noctalia target.
   programs.noctalia.settings = {
-    shell.shadow.direction = "down";
+    shell = {
+      shadow.direction = "down";
+      # Panels float over apps, so they follow stylix's popup opacity rather than the bar's.
+      panel.transparency_mode =
+        if config.stylix.opacity.popups < 1
+        then "glass"
+        else "solid";
+    };
 
     bar.main = {
       margin_ends = 180; # Floating island rather than edge-to-edge.
       margin_edge = 0; # Touching the top edge makes noctalia flare concave corners into it.
-      radius = windowRounding; # Same source of truth as windows + tabs.
+      radius = barRadius;
       thickness = 40;
-      capsule = true; # M3 pill-shaped widget containers.
-      capsule_fill = "surface_variant"; # Distinct from the bar so groups read as islands.
+      capsule = true;
+      capsule_fill = "surface_container"; # Distinct from the bar so groups read as islands.
       capsule_opacity = 0.6;
+      capsule_radius = barRadius - barPadding;
       border_width = 0; # Elevation does the framing, not a border.
-      # Glass to match the terminal; noctalia blurs via ext-background-effect.
-      background_opacity = 0.7;
+      # Tinted glass: noctalia blurs via ext-background-effect.
+      background_opacity = config.stylix.opacity.desktop;
       compositor_blur = true;
       widget_spacing = 6;
-      padding = 8;
+      padding = barPadding;
       shadow = true;
     };
 

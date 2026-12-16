@@ -5,9 +5,7 @@
     "files.autoSave" = "afterDelay";
     "files.autoSaveDelay" = 1000;
 
-    # Font settings (JetBrains Mono recommended)
-    "editor.fontFamily" = lib.mkForce "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace";
-    "editor.fontSize" = lib.mkForce 14;
+    # Font family and size come from stylix's VS Code target.
     "editor.fontLigatures" = lib.mkForce true;
     "editor.lineHeight" = lib.mkForce 1.5;
 

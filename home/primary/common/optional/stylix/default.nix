@@ -33,6 +33,8 @@
     StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/${capeAgentLabel}.log";
   });
 in {
+  imports = [./kvantum.nix];
+
   # FLAKE-UPDATE: drop once stylix's x11/gtk targets skip darwin; their pointerCursor sub-options make home-manager enable a nameless cursor.
   home.pointerCursor.enable = lib.mkIf isDarwin false;
 
@@ -60,7 +62,7 @@ in {
   #     `mantle`, *darker* than base00, so it is never a container tone.
   #   - The cursor stays Bibata: material-cursors is XCursor-only, so it loses
   #     hyprcursor rendering.
-  #   - Opacity is 1.0 except the terminal; M3 conveys depth with elevation, not alpha.
+  #   - Apps go glass at opacity.applications over the blur in visuals.nix; Qt via ./kvantum.nix, GTK via the CSS below.
   stylix = {
     enable = true;
     image = "${pkgs.kdePackages.plasma-workspace-wallpapers}/share/wallpapers/Nexus/contents/images_dark/5120x2880.png";
@@ -113,11 +115,14 @@ in {
         popups = 12;
       };
     };
-    opacity = {
-      applications = 1.0;
+    # Apps, terminal, bar and dock share one glass; popups float over it, so they stay solid.
+    opacity = let
+      glass = 0.3;
+    in {
+      applications = glass;
       # Ghostty applies this to default-bg cells only, hence nvim's transparentBackground below.
-      terminal = 0.9;
-      desktop = 1.0;
+      terminal = glass;
+      desktop = glass;
       popups = 1.0;
     };
     polarity = "dark";
@@ -137,28 +142,35 @@ in {
     # Stylix recolors adw-gtk3 but leaves its shapes alone. Layering the M3
     # shape scale on top keeps stylix the single colour source — a Material GTK
     # theme like orchis would pin the palette to that theme instead.
-    targets.gtk.extraCss = lib.mkIf pkgs.stdenv.hostPlatform.isLinux ''
-      window, .background { border-radius: 16px; }
-      popover, popover > contents, menu, .context-menu { border-radius: 12px; }
-      .card, frame, .frame { border-radius: 12px; }
+    targets.gtk.extraCss = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (''
+        window, .background { border-radius: 14px; }
+        popover, popover > contents, menu, .context-menu { border-radius: 12px; }
+        .card, frame, .frame { border-radius: 12px; }
 
-      button, .text-button, .toggle { border-radius: 9999px; }
-      button.circular, button.image-button { border-radius: 9999px; }
-      switch, switch slider { border-radius: 9999px; }
-      radio { border-radius: 9999px; }
-      check { border-radius: 2px; }
+        button, .text-button, .toggle { border-radius: 9999px; }
+        button.circular, button.image-button { border-radius: 9999px; }
+        switch, switch slider { border-radius: 9999px; }
+        radio { border-radius: 9999px; }
+        check { border-radius: 2px; }
 
-      /* Filled text field: rounded top, square bottom under the active line. */
-      entry, .entry, spinbutton { border-radius: 4px 4px 0 0; }
+        /* Filled text field: rounded top, square bottom under the active line. */
+        entry, .entry, spinbutton { border-radius: 4px 4px 0 0; }
 
-      scale slider, progressbar progress, progressbar trough,
-      levelbar block, scrollbar slider { border-radius: 9999px; }
+        scale slider, progressbar progress, progressbar trough,
+        levelbar block, scrollbar slider { border-radius: 9999px; }
 
-      notebook > header > tabs > tab { border-radius: 8px 8px 0 0; }
-      list > row, .list-row { border-radius: 9999px; }
-      /* A pill clamps to a 20px arc and cannot meet a 12px frame corner. */
-      frame > list > row { border-radius: 12px; }
-      tooltip, tooltip.background { border-radius: 4px; }
-    '';
+        notebook > header > tabs > tab { border-radius: 8px 8px 0 0; }
+        list > row, .list-row { border-radius: 9999px; }
+        /* A pill clamps to a 20px arc and cannot meet a 12px frame corner. */
+        frame > list > row { border-radius: 12px; }
+        tooltip, tooltip.background { border-radius: 4px; }
+
+      ''
+      + lib.optionalString (config.stylix.opacity.applications < 1) ''
+        /* Glass: the window carries the opacity; panes over it stay clear so it doesn't stack. */
+        window.background:not(.dialog):not(.messagedialog):not(.dialog-window):not(.popup) { background-color: alpha(@window_bg_color, ${toString config.stylix.opacity.applications}); }
+        headerbar, .view:not(:selected), .navigation-sidebar, listview, textview text,
+        searchbar > revealer > box, actionbar > revealer > box, tabbar .box { background-color: transparent; }
+      '');
   };
 }

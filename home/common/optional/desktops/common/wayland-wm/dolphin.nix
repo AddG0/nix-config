@@ -6,6 +6,16 @@
   ...
 }: let
   home = config.home.homeDirectory;
+  inherit (config.lib.stylix) colors;
+  c = colors.withHashtag;
+  appOpacity = config.stylix.opacity.applications;
+
+  # Kvantum can't lift KIO's transparent Places view; its forced-opaque comment field gets a lighter base02.
+  glassStylesheet = pkgs.writeText "dolphin-glass.qss" ''
+    KFilePlacesView { background-color: rgba(${colors.base01-rgb-r}, ${colors.base01-rgb-g}, ${colors.base01-rgb-b}, ${toString appOpacity}); border-radius: 12px; }
+    QPlainTextEdit { background-color: ${c.base02}; }
+  '';
+  withGlass = config.stylix.enable && config.qt.style.name == "kvantum" && appOpacity < 1;
 
   # Re-asserted on every rebuild, so Dolphin can't persist GUI reordering of the
   # Places sidebar. No plasma-manager option for it yet
@@ -168,7 +178,7 @@
           --prefix PATH : "${pkgs.kdePackages.plasma-desktop}/bin" \
           --prefix QT_PLUGIN_PATH : "${qtPluginPaths}" \
           --prefix XDG_DATA_DIRS : "${lib.optionalString (iconThemePkg != null) "${iconThemePkg}/share:"}${dataDirs}" \
-          --prefix LD_LIBRARY_PATH : "${pkgs.pipewire}/lib"
+          --prefix LD_LIBRARY_PATH : "${pkgs.pipewire}/lib"${lib.optionalString withGlass " --add-flags \"-stylesheet ${glassStylesheet}\""}
       done
     '';
   };
@@ -208,7 +218,11 @@ in {
       '';
     };
 
+    # The "Small" status bar paints a solid tooltip panel; full width paints none, so it sits on the glass.
     xdg.configFile."dolphinrc".text = ''
+      [General]
+      ShowStatusBar=FullWidth
+
       [UiSettings]
       ColorScheme=*
 

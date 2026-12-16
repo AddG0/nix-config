@@ -8,7 +8,9 @@
   inherit (config.lib.stylix) colors;
   c = colors.withHashtag;
   rgb = n: "${colors."${n}-rgb-r"},${colors."${n}-rgb-g"},${colors."${n}-rgb-b"}";
-  recolor = import ./_recolor.nix {inherit lib colors;};
+  inherit (import ./_theme-preload.nix {inherit pkgs lib colors;}) cssVariables themePreload;
+  appOpacity = config.stylix.opacity.applications;
+  glass = color: lib.custom.colors.withOpacity color appOpacity;
 
   # Slack's colour tokens (sk_* take bare "r,g,b" triplets); mapped from its dark theme.
   slackColors = {
@@ -74,29 +76,52 @@
     "dt_color-plt-bootHighlight1-0" = rgb "base01";
   };
 
+  # By selector, not token: the background tokens also paint menus, modals and popovers, which stay opaque.
+  glassCss = lib.optionalString (appOpacity < 1) ''
+    html, body { background: transparent !important; }
+    .p-theme_background { background: ${glass c.base00} !important; }
+    .p-client, .p-ia4_client .p-view_contents--primary, .p-ia4_client .p-view_contents--secondary,
+    .p-ia4_client .p-view_contents--split, .p-ia4_client .p-view_contents.p-view_contents--color-base-sec,
+    .p-window_layout_wrapper .p-view_contents--primary, .p-window_layout_wrapper .p-view_contents--secondary,
+    .p-window_layout_wrapper .p-view_contents--split, .p-view_header, .p-view_header__actions,
+    .p-message_pane .c-message_list:not(.c-virtual_list--scrollbar),
+    .p-message_pane .c-message_list:not(.c-virtual_list--scrollbar)::before,
+    .p-message_pane .c-message_list.c-virtual_list--scrollbar > .c-scrollbar__hider,
+    .p-message_pane .c-message_list.c-virtual_list--scrollbar > .c-scrollbar__hider::before,
+    .p-message_pane .c-message_kit__background:not([class*="c-message_kit__background--"]):not([data-find-in-channel-focused]):not([data-fluid-hover-row="held"]),
+    .p-flexpane .c-message_kit__background:not([class*="c-message_kit__background--"]):not([data-find-in-channel-focused]):not([data-fluid-hover-row="held"]),
+    .p-flexpane_header,
+    .p-workspace__primary_view_footer--float { background: transparent !important; }
+    .p-ia4_client .p-view_contents--sidebar, .p-window_layout_wrapper .p-view_contents--sidebar { background: ${glass c.base01} !important; }
+    .p-client_workspace__tabpanel { border-color: ${glass c.base01} !important; }
+    /* Its rounded-corner caps draw a solid base01 arc, a dark speck inside the panel's square corner on glass. */
+    .p-client_workspace__corners { display: none !important; }
+    /* Those caps were the only rounding, since Slack squares this panel; round it directly instead. */
+    .p-client_workspace__layout--corner_caps > .p-client_workspace__tabpanel { border-radius: 6px !important; }
+    /* Outline buttons fill with the page colour, which is invisible on solid panes but a dark pill on glass. */
+    :is(.p-view_header, .p-view_sidebar--list--activity_inbox) :is(.c-button--outline, .p-refine_button):not(:hover):not(:active) { background-color: transparent !important; }
+    /* Its gradient hid the 8px it overlaps the message list; without it the last message shows behind the composer. */
+    .p-workspace__primary_view_footer--float { margin-top: 0 !important; }
+    .p-home_header--activity_inbox, .p-view_sidebar--list--activity_inbox,
+    .p-view_sidebar--list--activity_inbox [data-qa="activity-item-container"] > [data-activity-row-layout]:not([data-activity-row-selected="true"]):not(:hover) { background-color: transparent !important; }
+  '';
+
   slackCss = ''
     * { font-family: "${sansSerif.name}" !important; }
     code, pre, kbd, samp, tt { font-family: "${monospace.name}", monospace !important; }
-    * {
-    ${lib.concatStrings (lib.mapAttrsToList (k: v: "  --${k}: ${v} !important;\n") slackColors)}}
+    ${cssVariables "*" slackColors}
     .p-theme_background { background: ${c.base00} !important; }
     /* The boot skeleton's sidebar is an inline literal, which recolor.js never sees. */
     .p-client_container_placeholder--sidebar { background-color: ${c.base01} !important; }
+    /* Activity paints its selected row with an unmapped highlight token, a pale yellow under light text. */
+    [data-qa="activity-item-container"] > [data-activity-row-selected="true"] { background-color: ${c.base02} !important; }
+    ${glassCss}
   '';
 
-  # Slack ships its own webfont and palette; only a user-origin sheet outranks its `!important` rules.
-  slackThemePreload = pkgs.writeText "slack-stylix-theme.js" ''
-
-    {
-      const {webFrame} = require("electron");
-      webFrame.insertCSS(${builtins.toJSON slackCss}, {cssOrigin: "user"});
-      let key;
-      ${recolor} (css) => {
-        if (key) webFrame.removeInsertedCSS(key);
-        key = webFrame.insertCSS(css);
-      });
-    }
-  '';
+  slackThemePreload = themePreload {
+    name = "slack";
+    css = slackCss;
+  };
 
   slackFixed = pkgs.slack.overrideAttrs (oldAttrs: {
     nativeBuildInputs = oldAttrs.nativeBuildInputs ++ [pkgs.asar pkgs.nodejs];

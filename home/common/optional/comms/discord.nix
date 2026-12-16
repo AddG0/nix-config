@@ -6,8 +6,12 @@
 }: let
   inherit (config.stylix.fonts) sansSerif;
   inherit (config.lib.stylix) colors;
+  inherit (import ./_theme-preload.nix {inherit pkgs lib colors;}) cssVariables;
   c = colors.withHashtag;
   recolor = import ./_recolor.nix {inherit lib colors;};
+  appOpacity = config.stylix.opacity.applications;
+  windowIsGlass = appOpacity < 1;
+  themeSelectors = ".theme-light, .theme-dark, .theme-darker, .theme-midnight, .visual-refresh";
 
   # Discord's current semantic tokens, which Stylix's Vencord theme predates.
   discordColors = let
@@ -146,6 +150,11 @@
       "input-border-active" = c.base0D;
       "input-border-error-default" = c.base08;
       "card-background-default" = c.base01;
+      # Discord's elevation tokens (popouts, menus, cards, embeds); base01 is base16's popup role.
+      "background-surface-high" = c.base01;
+      "background-surface-higher" = c.base01;
+      "background-surface-highest" = c.base01;
+      "background-floating" = c.base01;
       "card-border-default" = c.base02;
       "card-primary-pressed-bg" = c.base02;
       "card-secondary-bg" = c.base02;
@@ -174,6 +183,33 @@
     node --check $out/renderer.js
   '';
 
+  # The body takes stylix's app opacity; everything painted over it goes clear so alphas don't stack.
+  glassCss = lib.optionalString windowIsGlass ''
+    /* Discord's Nitro-theme hooks paint the main panes; popout and modal containers keep their own solid background. */
+    ${themeSelectors} {
+      --background-gradient-app-frame: transparent !important;
+      --background-gradient-chat: transparent !important;
+      --background-gradient-high: transparent !important;
+    }
+    html, #app-mount, #app-mount [class^="app_"], #app-mount [class*=" app_"],
+    nav[class*="guilds_"], [class^="wrapper_"]:has(> [class^="tree_"]) { background: transparent !important; }
+    [class^="sidebar_"]:has([class^="sidebarList_"])::after { background: transparent !important; }
+    /* The Friends page re-sets a solid background-color after its gradient hook. */
+    [class^="container_"]:has([class^="peopleColumn_"]) { background: transparent !important; }
+    /* Theme classes can precede container_; the private var also paints the title's overflow fade. */
+    :is([class^="container_"], [class*=" container_"])[class*=" themed_"] { background: transparent !important; --__header-bar-background: transparent !important; }
+    /* Nitro themes drop this fade above the chat input too. */
+    [class*="formWithLoadedChatInput_"]::before { content: unset !important; }
+    /* Full-window settings layers (channel, server) cover the app with their own solid layer. */
+    [class^="layer_"]:has([class^="standardSidebarView_"]), [class^="standardSidebarView_"],
+    [class^="standardSidebarView_"] [class^="contentRegion_"],
+    [class^="standardSidebarView_"] [class*="contentRegionScroller_"] { background: transparent !important; }
+    [class^="standardSidebarView_"] [class*="sidebarRegionScroller_"] { background: ${lib.custom.colors.withOpacity c.base01 appOpacity} !important; }
+    body { background: ${lib.custom.colors.withOpacity c.base00 appOpacity} !important; }
+    /* The date and "New" divider labels hide their rule line with this hook's colour. */
+    [class^="divider_"] > [class^="content_"] { background: ${c.base00} !important; }
+  '';
+
   discord = pkgs.discord.override {
     withVencord = true;
     vencord = vencordRecolored;
@@ -186,8 +222,11 @@ in {
   # Stylix's Vencord theme reads fonts from an unset `--font`; its own selectors must be matched to override it.
   xdg.configFile."Vencord/settings/quickCss.css".text = ''
     :root { --font: "${sansSerif.name}"; }
-    .theme-light, .theme-dark, .theme-darker, .theme-midnight, .visual-refresh {
-    ${lib.concatStrings (lib.mapAttrsToList (k: v: "  --${k}: ${v} !important;\n") discordColors)}}
+    ${cssVariables themeSelectors discordColors}
+    /* Elevated fills share base01, so these selection and hover states step up to base02 to still read. */
+    [class*="pillItemSelected_"] { background-color: var(--background-mod-normal) !important; }
+    [class*="dismissButton_"]:hover { background-color: var(--interactive-background-hover) !important; }
+    ${glassCss}
   '';
 
   # Vencord rewrites settings.json itself, so merge keys in rather than own the file.
@@ -210,7 +249,9 @@ in {
       f="${config.xdg.configHome}/Vencord/settings/settings.json"
       tmp=$(mktemp)
       { [ -f "$f" ] && cat "$f" || echo '{}'; } | ${lib.getExe pkgs.jq} --argjson p '${builtins.toJSON plugins}' \
+        --argjson transparent ${lib.boolToString windowIsGlass} \
         'reduce $p[] as $n (.; .plugins[$n].enabled = true)
+          | .transparent = $transparent
           | .enabledThemes = ((.enabledThemes // []) + ["stylix.theme.css"] | unique)' > "$tmp"
       run mkdir -p "$(dirname "$f")"
       run mv "$tmp" "$f"

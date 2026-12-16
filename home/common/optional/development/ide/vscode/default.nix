@@ -17,6 +17,12 @@
   # Import shared extension library
   vscodeLib = import ./lib.nix {inherit lib pkgs customPkgs config;};
 
+  # Home Manager's path for the default profile's settings.json.
+  userSettingsFile =
+    if pkgs.stdenv.hostPlatform.isDarwin
+    then "${config.home.homeDirectory}/Library/Application Support/Code/User/settings.json"
+    else "${config.xdg.configHome}/Code/User/settings.json";
+
   # Wrap VS Code with env vars
   hasKubeconfig = config.home.sessionVariables ? KUBECONFIG;
   wrappedVscode =
@@ -42,14 +48,18 @@ in
       package = wrappedVscode;
       # Must be true - some extensions (vscode-java-debug) write to their own directory
       mutableExtensionsDir = true;
-      profiles = {
-        default =
-          vscodeLib.defaultProfile
-          // {
-            userSettings = vscodeLib.mkSettingsJson "vscode-user-settings" vscodeLib.defaultProfile.userSettings;
-          };
-      };
+      profiles.default = vscodeLib.defaultProfile;
     };
+
+    assertions = [
+      {
+        assertion = !config.programs.vscode.profiles.default.mutableUserSettings;
+        message = "vscode: settings.json is replaced by a read-only ordered copy, so the default profile can't use mutableUserSettings.";
+      }
+    ];
+
+    # Attrset settings let stylix's theme and fonts merge in; the file is then rewritten with VS Code's key order.
+    home.file.${userSettingsFile}.source = lib.mkForce (vscodeLib.mkSettingsJson "vscode-user-settings" config.programs.vscode.profiles.default.userSettings);
 
     programs.git.ignores = lib.custom.gitignoreFromTemplates inputs.github-gitignore-templates ["Global/VisualStudioCode"];
   }

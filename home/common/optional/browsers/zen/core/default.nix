@@ -42,6 +42,8 @@ in {
         # UI
         "zen.view.sidebar-expanded" = true; # Full expanded sidebar when visible
         "zen.view.use-single-toolbar" = false;
+        # Greying an inactive window paints an opaque InactiveCaption over the glass.
+        "zen.view.grey-out-inactive-windows" = config.stylix.opacity.applications == 1;
         "zen.urlbar.behavior" = "float";
         # No welcome or what's-new tabs
         "zen.welcome-screen.seen" = true;
