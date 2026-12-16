@@ -1,3 +1,4 @@
+Wi-Fi Direct: poll wpa_supplicant P2P peers so NetworkManager ingests them; stock 1.58 drops them.
 --- a/src/core/supplicant/nm-supplicant-interface.c	2026-08-26 21:19:39.049332928 -0500
 +++ b/src/core/supplicant/nm-supplicant-interface.c	2026-08-27 16:31:31.803606073 -0500
 @@ -135,6 +135,8 @@

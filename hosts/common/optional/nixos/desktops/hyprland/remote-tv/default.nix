@@ -37,11 +37,7 @@
     '';
   };
 in {
-  # Wi-Fi Direct discovery needs NetworkManager to ingest wpa_supplicant's P2P
-  # peers; stock 1.58.0 drops them. See the patch header for the trace.
-  networking.networkmanager.package = pkgs.networkmanager.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [./nm-p2p-peer-poll.patch];
-  });
+  # Wi-Fi Direct discovery needs NM's P2P peer-poll patch, applied in hosts/common/core/nixos/networkmanager.
 
   environment.systemPackages = [
     gnome-network-displays-hwenc
