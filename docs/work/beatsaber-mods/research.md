@@ -44,3 +44,44 @@ Downgrade routes ([BSMG PC modding](https://bsmg.wiki/pc-modding.html)):
 ## Addendum: decision
 
 Nix only installs the mod manager (`gaming/vr/beat-saber-mod-manager.nix`, the `bs-manager` package). Running the game fully declaratively would mean staying on 1.40.8 for good, because Steam serves no other version that can be modded. So BSManager owns the downgrade, the mods and the maps by hand.
+
+## Addendum: mods custom maps need (2026-12-15)
+
+Maps declare their requirements by mod name. These cover nearly all of them:
+
+| Mod | What maps use it for | Verified on BeatMods |
+|---|---|---|
+| SongCore | loads custom levels at all | 1.29.1 – 1.44.1 |
+| CustomJSONData | custom data in map files, needed by Heck | 1.29.1 – 1.44.1 |
+| Heck | shared base for Chroma and Noodle | 1.39.1, 1.40.8 |
+| Chroma | custom light and note colours | 1.39.1, 1.40.8 |
+| NoodleExtensions | modcharts: moving notes, walls, player | 1.37.1 – 1.40.8 |
+| MappingExtensions | precision and off-grid placement | 1.29.1 – 1.40.8 |
+| Vivify | custom shaders and asset bundles | 1.40.8 only |
+
+- Aeroluna/Heck `v2026-11-25` ships Heck 1.8.4, Chroma 2.9.23 and Noodle 1.7.22 builds for 1.44.1 on GitHub, but BeatMods hasn't approved them, so BSManager doesn't list them for 1.44.1.
+- MappingExtensions and Vivify have no 1.44.1 build at all.
+- So 1.40.8 is the newest version where BSManager installs every map mod.
+
+## Addendum: one save history across Steam and BSManager (2026-12-15)
+
+The game keeps plays, settings and controller profiles in `AppData/LocalLow/Hyperbolic Magnetism/Beat Saber` inside the Proton prefix. Steam and BSManager use different prefixes, so they keep different histories.
+
+Findings (1.40.8, decompiled with ilspycmd):
+
+- **Saves swap the file.** `BGLib.FileStorage/FileSystemFileStorage.cs:31-32` writes `<file>.tmp` and then calls `File.Replace(tmp, file, <file>.bak)`. A symlink on `PlayerData.dat` itself would be replaced on the first save, so only a link on the folder holds.
+- **Older versions read newer saves.** `DataModels/PlayerDataFileModel.LoadFromJSONString` handles only the 1.0.1 format specially and reads anything else as its own. 1.40.8 accepts 1.47's `2.0.29` and drops fields it doesn't know the next time it saves.
+- **No Steam Cloud copy.** There's no `userdata/*/620980`, so `StoragePreference.Cloud` saves stay local.
+- **Both launchers run one hook.** Steam and BSManager both start the game through steam-config-nix's per-game wrapper for 620980, and `preHook` runs before Proton.
+
+Chosen: the save folder lives at `$XDG_DATA_HOME/beat-saber/save-data`. A `preHook` on app 620980 links each known prefix's folder to it before every launch.
+
+Rejected:
+
+- **`home.file` link:** home-manager aborts activation when a reset prefix has recreated a real folder, and prefixes do get reset (`reset-steam-prefix`).
+- **Steam's folder linked into BSManager's:** that ties the save to one tool's prefix, which can be reset or moved.
+- **BSManager sharing Steam's whole prefix:** uninstalling the game in Steam deletes `compatdata/620980`.
+- **Linking the file only:** `File.Replace` swaps the file out.
+- **Launching only from BSManager:** games started from the SteamVR dashboard's library go through Steam.
+
+The existing two histories need a one-time merge first. That's an imperative migration with both folders backed up beforehand.
