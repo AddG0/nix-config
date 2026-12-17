@@ -169,21 +169,30 @@
     return out;
   };
   const done = new WeakSet();
+  // Constructed sheets gain rules in place, with no <style> node change, so their rules are tracked one by one, by text.
+  const seenRules = new Set();
+  const adoptedLength = new WeakMap();
   const entries = [];
-  const mirror = (rules, wrap) => {
+  const mirror = (rules, wrap, late) => {
     for (const r of rules) {
       if (r.conditionText !== undefined && r.cssRules) {
         mirror(
           r.cssRules,
           `@${r.constructor.name === "CSSMediaRule" ? "media" : "supports"} ${r.conditionText}`,
+          late,
         );
         continue;
       }
       if (r.cssRules && !r.style) {
-        mirror(r.cssRules, wrap);
+        mirror(r.cssRules, wrap, late);
         continue;
       }
       if (!r.style || !r.selectorText) continue;
+      if (late) {
+        const key = `${wrap ?? ""}${r.cssText}`;
+        if (seenRules.has(key)) continue;
+        seenRules.add(key);
+      }
       const decls = [];
       for (let i = 0; i < r.style.length; i++) {
         const p = r.style[i];
@@ -211,26 +220,24 @@
             r.style.getPropertyValue("background")
           ).trim();
       if (decls.length || fill)
-        entries.push({ selector: r.selectorText, wrap, decls, fill });
+        entries.push({ selector: r.selectorText, wrap, decls, fill, late });
     }
   };
   const render = () => {
     const live = new Map();
-    return entries
-      .map(({ selector, wrap, decls, fill }) => {
-        const hit = accentFill(fill, live);
-        const out = hit
-          ? [
-              ...decls.filter((d) => !d.startsWith("color:")),
-              `color: ${onFill(hit)} !important;`,
-            ]
-          : decls;
-        if (!out.length) return null;
-        const rule = `${selector} { ${out.join(" ")} }`;
-        return wrap ? `${wrap} { ${rule} }` : rule;
-      })
-      .filter(Boolean)
-      .join("\n");
+    const wrapped = (wrap, rule) => (wrap ? `${wrap} { ${rule} }` : rule);
+    const rules = [];
+    // Adopted utility sheets split fill and text into separate rules of equal weight, so their paired text goes last to win.
+    const fillText = [];
+    for (const { selector, wrap, decls, fill, late } of entries) {
+      const hit = accentFill(fill, live);
+      const out = hit ? decls.filter((d) => !d.startsWith("color:")) : decls;
+      const paired = hit ? `color: ${onFill(hit)} !important;` : null;
+      if (paired && late) fillText.push(wrapped(wrap, `${selector} { ${paired} }`));
+      const own = paired && !late ? [...out, paired] : out;
+      if (own.length) rules.push(wrapped(wrap, `${selector} { ${own.join(" ")} }`));
+    }
+    return [...rules, ...fillText].join("\n");
   };
   const scan = () => {
     let added = false;
@@ -246,6 +253,13 @@
       mirror(rules, null);
       added = true;
     }
+    for (const s of document.adoptedStyleSheets ?? []) {
+      if (adoptedLength.get(s) === s.cssRules.length) continue;
+      adoptedLength.set(s, s.cssRules.length);
+      const before = entries.length;
+      mirror(s.cssRules, null, true);
+      if (entries.length > before) added = true;
+    }
     // The second pass reads var() fills after the first has applied this scan's retinted custom properties.
     if (added) {
       apply(render());
@@ -255,14 +269,20 @@
   const start = () => {
     document.body.append(probe);
     scan();
+    // A fixed delay from the first change, not a reset per change: busy pages mutate constantly.
     const later = () => {
-      clearTimeout(start.t);
-      start.t = setTimeout(scan, 300);
+      if (start.t) return;
+      start.t = setTimeout(() => {
+        start.t = null;
+        scan();
+      }, 300);
     };
     new MutationObserver(later).observe(document.head, {
       childList: true,
       subtree: true,
     });
+    // Rules added to adopted sheets come with new elements rather than new <style> nodes.
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
     document.addEventListener("load", later, true);
   };
   document.readyState === "loading"

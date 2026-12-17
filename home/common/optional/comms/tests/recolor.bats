@@ -56,3 +56,33 @@ recolor() {
   assert_success
   assert_output --partial ".btn:hover { background-position-x: right !important; }"
 }
+
+@test "retints rules in a constructed stylesheet the page adopted" {
+  run recolor '{"adopted": [[".badge-red", {"background-color": "#e5484d"}]]}'
+  assert_success
+  assert_output --partial ".badge-red { background-color: #f38ba8 !important; }"
+  assert_output --partial ".badge-red { color: #1e1e2e !important; }"
+}
+
+@test "puts an adopted fill's paired text after a text-colour class declared later" {
+  run recolor '{"adopted": [[".badge-red", {"background-color": "#e5484d"}], [".on-dark", {"color": "var(--on-dark)"}]]}'
+  assert_success
+  text_class=$(grep -n -F '.on-dark { color' <<<"$output" | tail -n 1 | cut -d: -f1)
+  paired=$(grep -n -F '.badge-red { color: #1e1e2e' <<<"$output" | tail -n 1 | cut -d: -f1)
+  assert [ -n "$paired" ] && assert [ "$paired" -gt "$text_class" ]
+}
+
+@test "keeps a page modifier's own text colour after its base fill" {
+  run recolor '[[".btn", {"background-color": "#89b4fa"}], [".btn--secondary", {"background-color": "#ffffff", "color": "#89b4fa"}]]'
+  assert_success
+  paired=$(grep -n -F '.btn { background-color: #89b4fa !important; color: #1e1e2e' <<<"$output" | cut -d: -f1)
+  modifier=$(grep -n -F '.btn--secondary {' <<<"$output" | cut -d: -f1)
+  assert [ -n "$paired" ] && assert [ "$modifier" -gt "$paired" ]
+}
+
+@test "mirrors rules an adopted sheet gains after a page change, each once" {
+  run recolor '{"adopted": [[".a", {"background-color": "#e5484d"}]], "later": [[".b", {"background-color": "#a6e3a1"}]]}'
+  assert_success
+  assert [ "$(grep -c -F '.a { background-color' <<<"$output")" -eq 1 ]
+  assert [ "$(grep -c -F '.b { background-color' <<<"$output")" -eq 1 ]
+}

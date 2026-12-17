@@ -231,6 +231,8 @@
     /* Status tags, link-preview pills, solid chips and group headers take on-dark text over their own colour, so the pick happens at runtime. */
     .tag { --link-mention-tag-content-color: ${textOnCss c "var(--link-mention-tag-background-color, var(--cu-content-placeholder))"} !important; }
     cu3-chip.emphasis-solid { --chip-ink: ${textOnCss c "var(--chip-surface)"} !important; }
+    /* The badge's status icon takes the indicator colour, light for dark fills; it follows the badge's readable text instead. */
+    .status-badge .status-indicator-icon { color: inherit !important; }
     cu-status-group-header { --status-group-header-label-color: ${textOnCss c "var(--status-group-header-background-color)"} !important; --status-group-header-indicator-color: var(--status-group-header-label-color) !important; }
     /* ClickUp re-declares the sidebar token on its router outlet and flyout, so the body map can't reach it and recolor's grey ramp fills it. */
     :is(.cu-nav-sidebar__container, .flyout) { --cu-global-sidebar-background: ${c.base01} !important; }
