@@ -85,3 +85,14 @@ Rejected:
 - **Launching only from BSManager:** games started from the SteamVR dashboard's library go through Steam.
 
 The existing two histories need a one-time merge first. That's an imperative migration with both folders backed up beforehand.
+
+## Addendum: the migration is part of the launch hook (2026-12-16)
+
+This replaces the one-time imperative merge described above. `beat-saber-share-saves` (in `home/common/optional/gaming/vr/beat-saber-mod-manager/`) runs from app 620980's `preHook` on every launch and handles each prefix in order, BSManager first:
+
+- **Prefix not built yet:** skipped.
+- **Real save folder, no shared folder yet:** the folder becomes the shared one.
+- **Real save folder, shared folder exists:** its `PlayerData.dat` merges in (`merge-player-data.jq`) and it fills in files the shared folder lacks. The folder itself is then kept under `merged-prefix-saves/`.
+- **Link to anywhere else:** repointed at the shared folder.
+
+So the first migration and any later prefix reset take the same path. On copies of the real saves, the hook's result is byte-identical to the dry-run merge: 90 level entries, 15 plays.

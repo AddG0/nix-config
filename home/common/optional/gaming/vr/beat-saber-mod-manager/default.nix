@@ -15,6 +15,8 @@
   # BSManager runs Proton itself; a scope named like Steam's per-game one keeps the game's wine processes, which re-parent to systemd, in one cgroup that game isolation takes whole.
   launchWrapper = "${pkgs.systemd}/bin/systemd-run --user --scope --collect --unit=app-steam-app620980-bsmanager-$$ ${steamLaunch}";
 in {
+  imports = [./saves.nix];
+
   home.packages = [pkgs.bs-manager];
 
   home.activation.beatSaberModManagerSetup = lib.hm.dag.entryAfter ["writeBoundary"] ''
