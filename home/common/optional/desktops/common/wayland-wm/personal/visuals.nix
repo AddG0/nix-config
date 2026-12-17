@@ -70,12 +70,13 @@ in {
         scale = 0.97;
       };
 
-      # M3 scrim behind a modal surface is 32% black.
+      # M3's 32% scrim; with blur off nothing else separates the special workspace from the one behind.
       dim_special = 0.32;
 
-      # brightness 0.35 keeps base05 text at 7:1 and dimmed text near 4:1 through a 30% background over a bright wallpaper; recheck if opacity.applications changes.
+      # Tuned for 30% glass; recheck brightness against opacity.applications before turning blur back on.
       blur = {
-        enabled = true;
+        # Off: on three 4K monitors it kept Hyprland near 77% of the GPU and dropped VR frames (docs/work/desktop-gpu-cost/research.md).
+        enabled = false;
         size = 10;
         passes = 4;
         noise = 0.02;
@@ -83,10 +84,16 @@ in {
         brightness = 0.35;
         vibrancy = 0.15;
         popups = false;
-        # Special-workspace windows are glass too; blurring the workspace behind them keeps other apps' text from showing through.
+        # One frost behind the special workspace; its windows skip their own blur so they don't darken it twice.
         special = true;
       };
     };
+
+    # Special-workspace windows stay glass, so an accent rim marks them as the layer above.
+    windowrule = [
+      "no_blur on, match:workspace s[true]"
+      "border_color rgba(${primary}cc) rgba(${primary}33) 90deg rgba(${primary}66) rgba(${primary}1a) 90deg, match:workspace s[true]"
+    ];
 
     # hy3 tab-group styling (Super+G toggles a tabbed group), shaped as an M3
     # segmented button.
@@ -221,9 +228,9 @@ in {
         "fadeShadow, 1, ${toString medium}, emphasized"
         "fadeDim, 1, ${toString short}, emphasized"
         "workspaces, 1, ${toString medium}, emphasized, slidefade 20%"
-        # The one transition that reads better slightly slower — it slides the
-        # full height of the screen and looks broken when it snaps.
-        "specialWorkspace, 1, ${toString long}, emphasizedDecelerate, slidefadevert -100%"
+        # The full-height entrance reads better slower; the exit stays short.
+        "specialWorkspaceIn, 1, ${toString long}, emphasizedDecelerate, slidefadevert -100%"
+        "specialWorkspaceOut, 1, ${toString short}, emphasizedAccelerate, slidefadevert -100%"
         "layersIn, 1, ${toString medium}, emphasizedDecelerate, slide"
         "layersOut, 1, ${toString short}, emphasizedAccelerate, slide"
         "fadeLayersIn, 1, ${toString short}, emphasizedDecelerate"

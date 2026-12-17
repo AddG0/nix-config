@@ -65,5 +65,7 @@ in {
     non_shader_cm_interop = 1;
     # Auto HDR drops the HDR metadata for SDR fullscreen windows but keeps PQ-encoding them, washing them out.
     cm_auto_hdr = 0;
+    # Auto adds an FP16 work buffer on HDR outputs, a second full-screen pass per frame (docs/work/overwatch-hdr/research.md).
+    use_fp16 = 0;
   };
 }

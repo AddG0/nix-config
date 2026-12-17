@@ -180,6 +180,22 @@ Dolphin still reads flat: a dark toolbar band, a solid status pill, Places indis
 - **Comment box.** Kvantum forces text editors opaque, so the info panel's comment field stays a solid field; base02 instead of base00 makes it a lighter one. [D1]
 - **Dead keys.** Kvantum's `blurring`/`contrast`/`intensity`/`saturation` talk to KWin's blur protocol; Hyprland blurs every non-opaque window itself.
 
+## Addendum 7 (2026-12-16): the special workspace over glass
+
+Special-workspace windows are 0.3 glass, so with only `dim_special = 0.32` the regular workspace's windows show through them. `blur:special = true` was tried and rejected. Read against Hyprland 0.56.0's source (commit `36b2e0c`), that setup darkens three times: the `dim_special` rectangle, a full-monitor blur at `brightness` 0.35, and each special window's own blur of that frame (new_optimizations never apply on special). The glass under a special window lands near 8% of the original light, a dead near-black, while the rest of the screen becomes a heavy frost that cross-fades in. [H1]
+
+- **Text is already legible.** Base05 on special glass over a white page is about 8.6:1 with today's dim. The problem is busy shapes showing through, not contrast.
+- **Window rules can't lift glass apps.** The `opacity` rule multiplies the app's own alpha; only `force_rgbx` makes them opaque, and then premultiplied pixels render base00 × 0.3, darker than base00 rather than an elevated colour. [H1]
+- **Targeting.** `match:workspace special:*` matches nothing (exact name compare); `s[true]` selects any special workspace, and rules re-evaluate when a window moves there. [H1]
+- **Animation.** `specialWorkspace` alone also drives the exit; `specialWorkspaceIn`/`Out` split it so the exit can be short and accelerating, as end-4 does. [H1, H2]
+- **Options considered.**
+  - A deeper scrim (`dim_special` about 0.55) with special windows keeping their glass and gaining an accent rim.
+  - A single-darkening frost (`blur:special` with `dim_special` about 0.15 and `no_blur` on special windows), which costs a full-monitor blur every damaged frame.
+  - A solid sheet (`force_rgbx` plus `no_blur`), which reads as near-black rather than elevated.
+- **Chosen: the scrim (2026-12-16).** The single-darkening frost was tried and still read as near-black behind the windows, hiding the workspace entirely; a 0.55 scrim keeps it visible but quiet, and an accent rim marks the glass layer.
+- **Then: a lighter frost (2026-12-16).** `blur:special` with no scrim at all, so the blur's brightness is the only darkening; Hyprland shares blur size, passes and brightness between the frost and every window's glass, so this is the lightest frost short of raising them globally.
+- **Other rices.** end-4 uses `dim_special` 0.2 without special blur; JaKooLit uses 0.8 with blur; pyprland styles per-app scratchpads. Hyprland 0.57 adds `blur:variant` glass/acrylic refraction, but hy3 pins 0.56 here. [H2, H3, H4]
+
 ## Sources
 
 - [R1] daily.dev, "The State of Ricing in 2026" — https://daily.dev/posts/the-state-of-ricing-in-2026-nbjg7seqe
@@ -223,3 +239,7 @@ Dolphin still reads flat: a dark toolbar band, a solid status pill, Places indis
 - [D3] Dolphin source (status bar, `kstandarditemlistwidget.cpp`) — https://invent.kde.org/system/dolphin
 - [D4] KIO `kfileplacesview.cpp`, `kurlnavigator.cpp` — https://invent.kde.org/frameworks/kio
 - [D5] Darkly style (`darkly.kcfg`) — https://github.com/Bali10050/Darkly
+- [H1] Hyprland 0.56.0 source at `36b2e0c` (`src/render/Renderer.cpp`, `src/output/Monitor.cpp`, `src/render/OpenGL.cpp`, `blurFinish.glsl`, `src/desktop/Workspace.cpp`, `src/config/shared/animation/AnimationTree.cpp`) — https://github.com/hyprwm/Hyprland/tree/36b2e0c
+- [H2] end-4 dots-hyprland (`general.lua`, `rules.lua`) — https://github.com/end-4/dots-hyprland
+- [H3] JaKooLit Hyprland-Dots `UserDecorations.conf` — https://github.com/JaKooLit/Hyprland-Dots
+- [H4] pyprland scratchpads — https://github.com/hyprland-community/pyprland/blob/main/site/scratchpads.md

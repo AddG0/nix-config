@@ -32,6 +32,18 @@
     StandardOutPath = "${config.home.homeDirectory}/Library/Logs/${capeAgentLabel}.log";
     StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/${capeAgentLabel}.log";
   });
+  # Chromium samples a bare window.background for Electron menus; only GTK's state classes mark a real window.
+  glassWindowSelectors = lib.concatMapStringsSep ",\n" (state: "window.background.${state}:not(.dialog):not(.messagedialog):not(.dialog-window):not(.popup)") [
+    "csd"
+    "solid-csd"
+    "tiled"
+    "tiled-top"
+    "tiled-right"
+    "tiled-bottom"
+    "tiled-left"
+    "maximized"
+    "fullscreen"
+  ];
 in {
   imports = [./kvantum.nix];
 
@@ -62,7 +74,7 @@ in {
   #     `mantle`, *darker* than base00, so it is never a container tone.
   #   - The cursor stays Bibata: material-cursors is XCursor-only, so it loses
   #     hyprcursor rendering.
-  #   - Apps go glass at opacity.applications over the blur in visuals.nix; Qt via ./kvantum.nix, GTK via the CSS below.
+  #   - Apps go glass at opacity.applications; Qt via ./kvantum.nix, GTK via the CSS below.
   stylix = {
     enable = true;
     image = "${pkgs.kdePackages.plasma-workspace-wallpapers}/share/wallpapers/Nexus/contents/images_dark/5120x2880.png";
@@ -117,7 +129,8 @@ in {
     };
     # Apps, terminal, bar and dock share one glass; popups float over it, so they stay solid.
     opacity = let
-      glass = 0.3;
+      # Opaque: apps then report opaque surfaces, so Hyprland skips redrawing what's behind them (docs/work/desktop-gpu-cost/research.md).
+      glass = 1.0;
     in {
       applications = glass;
       # Ghostty applies this to default-bg cells only, hence nvim's transparentBackground below.
@@ -168,7 +181,7 @@ in {
       ''
       + lib.optionalString (config.stylix.opacity.applications < 1) ''
         /* Glass: the window carries the opacity; panes over it stay clear so it doesn't stack. */
-        window.background:not(.dialog):not(.messagedialog):not(.dialog-window):not(.popup) { background-color: alpha(@window_bg_color, ${toString config.stylix.opacity.applications}); }
+        ${glassWindowSelectors} { background-color: alpha(@window_bg_color, ${toString config.stylix.opacity.applications}); }
         headerbar, .view:not(:selected), .navigation-sidebar, listview, textview text,
         searchbar > revealer > box, actionbar > revealer > box, tabbar .box { background-color: transparent; }
       '');
