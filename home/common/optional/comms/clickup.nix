@@ -232,8 +232,12 @@
     .tag { --link-mention-tag-content-color: ${textOnCss c "var(--link-mention-tag-background-color, var(--cu-content-placeholder))"} !important; }
     cu3-chip.emphasis-solid { --chip-ink: ${textOnCss c "var(--chip-surface)"} !important; }
     cu-status-group-header { --status-group-header-label-color: ${textOnCss c "var(--status-group-header-background-color)"} !important; --status-group-header-indicator-color: var(--status-group-header-label-color) !important; }
+    /* ClickUp re-declares the sidebar token on its router outlet and flyout, so the body map can't reach it and recolor's grey ramp fills it. */
+    :is(.cu-nav-sidebar__container, .flyout) { --cu-global-sidebar-background: ${c.base01} !important; }
     /* The rail re-declares its active-tile token, so the body map can't reach it; the accent icon needs the selection colour, not near-white. */
     :is(.cu-simple-bar, .cu-simple-bar__item_active) { --sidebar-item-background-selected: ${c.base02} !important; }
+    /* The new-web-build toast nags to reload; ClickUp loads the latest build on its next start anyway. */
+    cu-new-build-toast { display: none !important; }
     /* Grids style their scrollbars but not the corner where both meet, which Chromium then paints white. */
     .vgt-scroller::-webkit-scrollbar-corner { background: transparent !important; }
     ${glassCss}
