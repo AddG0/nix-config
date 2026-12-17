@@ -100,6 +100,9 @@
 
   programs.coolercontrol.enable = true;
 
+  # Disconnects reset cfg80211 to the world regdomain, which has no 6 GHz, so roams to the 6 GHz BSS fail.
+  boot.extraModprobeConfig = "options cfg80211 ieee80211_regdom=US";
+
   networking = {
     networkmanager.enable = true;
     interfaces.enp12s0.wakeOnLan.enable = true;
