@@ -1,0 +1,11 @@
+{
+  "KPlugin": {
+    "Id": "gamefullscreen",
+    "Name": "Game fullscreen",
+    "Description": "Fullscreens each game window as it opens, on the primary monitor, leaving splash screens be",
+    "Version": "1"
+  },
+  "KPackageStructure": "KWin/Script",
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js"
+}

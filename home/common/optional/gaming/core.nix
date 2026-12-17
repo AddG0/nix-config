@@ -6,6 +6,7 @@
   imports = [
     ./_hyprland.nix
     ./_window-classes.nix
+    ./game-fullscreen
   ];
 
   # Steam games (Proton or native) map as steam_app_<id>; gamescoped ones as gamescope,
