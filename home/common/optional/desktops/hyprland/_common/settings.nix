@@ -94,20 +94,18 @@ in {
         # IntelliJ / JetBrains (splash leaks the coroutine class)
         "float on, match:class ^(jetbrains-idea)$, match:title ^(IntelliJ IDEA User Agreement)$"
         "float on, match:class ^(kotlinx-coroutines-scheduling-CoroutineScheduler\\$Worker)$"
-        "workspace special silent, match:title ^(Gateway to .*)$"
+        "tag +hidden, match:title ^(Gateway to .*)$"
         "float on, match:title ^(foot-full)$"
         "move 0 0, match:title ^(foot-full)$"
         "size 100% 100%, match:title ^(foot-full)$"
         "float on, match:title ^(Select what to share)$"
-        "workspace special silent, match:class ^(AWS VPN Client)$"
-        "workspace special silent, match:class ^(me\\.kavishdevar\\.librepods|librepods|applinux)$"
-        "float on, match:class ^(me\\.kavishdevar\\.librepods|librepods|applinux)$"
+        "tag +hidden, match:class ^(AWS VPN Client)$"
+        "tag +hidden, match:class ^(me\\.kavishdevar\\.librepods|librepods|applinux)$"
         # Slack huddle — its title changes once connected, so match the initial one
         "float on, match:class ^(slack)$, match:initial_title ^(Slack - Huddle Preview)$"
         "size 506 392, match:class ^(slack)$, match:initial_title ^(Slack - Huddle Preview)$"
         # Spotify — size/center resolve once, against whichever monitor it maps on
-        "workspace special silent, match:class ^(Spotify|spotify)$"
-        "float on, match:class ^(Spotify|spotify)$"
+        "tag +hidden, match:class ^(Spotify|spotify)$"
         "size 45% 64%, match:class ^(Spotify|spotify)$"
         "center 1, match:class ^(Spotify|spotify)$"
       ];

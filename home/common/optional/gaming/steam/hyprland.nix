@@ -12,9 +12,9 @@ in {
       "float on, match:class ^([Ss]team)$, match:title ^(Authorize Device)$"
       "center 1, match:class ^([Ss]team)$, match:title ^(Authorize Device)$"
       "float on, match:title ^(ProtonFixes)$"
-      # Terraria's blank launcher helper.
-      "workspace special silent, match:class ^(steam_app_252950)$, match:title ^$"
-      "workspace special silent, match:title (Lethal Company.*\\.exe)"
+      # BepInEx's console, titled with the full exe path when it maps; Hyprland matches the whole title.
+      # Class too: gamescope's window maps with the same title when the console opens inside it.
+      "tag +hidden, match:class ^(steam_app_1966720)$, match:title .*Lethal Company\\.exe"
     ]
     # Steam toasts ignore the X11 primary; pin them to the primary's corner.
     # Without "silent" the toast mapping there drags the cursor along with it.

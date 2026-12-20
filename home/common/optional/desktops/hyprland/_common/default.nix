@@ -14,6 +14,7 @@
     ./hyprmoncfg.nix
     ./pip.nix
     ./popups-under-fullscreen
+    ./hidden-windows.nix
     ./btop.nix
     ./hyprtoolkit.nix
     ./monitor-control.nix

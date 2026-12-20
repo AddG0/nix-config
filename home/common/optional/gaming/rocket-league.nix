@@ -41,7 +41,6 @@
 
   # Match on title — the injector shares Rocket League's class (steam_app_252950).
   wayland.windowManager.hyprland.settings.windowrule = [
-    "float on, match:title ^(BakkesModInjectorCpp)$"
-    "workspace special silent, match:title ^(BakkesModInjectorCpp)$"
+    "tag +hidden, match:title ^(BakkesModInjectorCpp)$"
   ];
 }

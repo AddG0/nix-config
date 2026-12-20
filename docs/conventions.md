@@ -167,3 +167,17 @@ it from the evaluated config instead of writing the literal. A test that only
 says "my config is X" gets deleted, not rewritten.
 
 Script tests are `.bats` files run by `harness.bats`. Why: ADR 0019.
+
+## Hiding a Hyprland window
+
+To send a window out of sight, tag it rather than writing `workspace special silent`
+or `float on` for it:
+
+```nix
+wayland.windowManager.hyprland.settings.windowrule = ["tag +hidden, match:class ^(App)$"];
+```
+
+`home/common/optional/desktops/hyprland/_common/hidden-windows.nix` sends every
+`hidden` window to the special workspace and floats it. Its rules are `mkAfter`:
+Hyprland applies rules in order and sees a tag only once an earlier rule added it.
+A hidden window's own `size` or `center` rules stay beside its tag.

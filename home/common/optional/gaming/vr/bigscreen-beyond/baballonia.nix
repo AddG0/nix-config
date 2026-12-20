@@ -47,7 +47,6 @@ in {
 
   # It opens with every SteamVR session and tracks while hidden, so it waits floating on the SUPER+Y scratchpad.
   wayland.windowManager.hyprland.settings.windowrule = [
-    "float on, match:class ^(Baballonia\\.Desktop)$"
-    "workspace special silent, match:class ^(Baballonia\\.Desktop)$"
+    "tag +hidden, match:class ^(Baballonia\\.Desktop)$"
   ];
 }
