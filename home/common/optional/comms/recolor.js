@@ -1,5 +1,5 @@
 // Retints every colour an Electron app's stylesheets declare onto a base16 palette: greys by lightness, hues by nearest accent.
-(PAL, apply) => {
+(PAL, apply, inlineFills) => {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 1;
   const ctx = cv.getContext("2d", { willReadFrequently: true });
@@ -266,9 +266,35 @@
       apply(render());
     }
   };
+  const inlineSeen = new WeakMap();
+  // Fills an app sets inline never reach a stylesheet, so elements matching inlineFills are retinted in place.
+  const retintInline = (el) => {
+    const raw = el.style.backgroundColor;
+    if (!raw || inlineSeen.get(el) === raw) return;
+    const fill = accentFill(raw, fills);
+    if (fill) {
+      el.style.setProperty("background-color", fill, "important");
+      el.style.setProperty("color", onFill(fill), "important");
+    } else if (inlineSeen.has(el)) el.style.removeProperty("color");
+    inlineSeen.set(el, el.style.backgroundColor);
+  };
+  const retintInlineUnder = (root) => {
+    if (root.matches?.(inlineFills)) retintInline(root);
+    for (const el of root.querySelectorAll?.(inlineFills) ?? []) retintInline(el);
+  };
   const start = () => {
     document.body.append(probe);
     scan();
+    if (inlineFills) {
+      retintInlineUnder(document);
+      new MutationObserver((records) => {
+        for (const r of records) {
+          if (r.type === "attributes") {
+            if (r.target.matches(inlineFills)) retintInline(r.target);
+          } else for (const n of r.addedNodes) if (n.nodeType === 1) retintInlineUnder(n);
+        }
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    }
     // A fixed delay from the first change, not a reset per change: busy pages mutate constantly.
     const later = () => {
       if (start.t) return;

@@ -12,6 +12,7 @@
   appOpacity = config.stylix.opacity.applications;
   glass = color: withOpacity color appOpacity;
   accentTint = num: den: mix c.base00 c.base0D num den;
+  insightTint = accent: "linear-gradient(270.98deg, ${mix c.base00 accent 1 4} -20.08%, ${mix c.base00 accent 1 8} 70.89%)";
 
   # ClickUp's semantic tokens, mapped from its dark theme; recolor.js retints the palette ramps they fall back to.
   clickupColors = {
@@ -42,6 +43,13 @@
     "cu-background-notification" = c.base08;
     "cu-background-success" = c.base0B;
     "cu-background-warning" = c.base0A;
+    # Teams insight banners: a dark tint of the accent under the accent's text; retinting ClickUp's deep gradient flattens both to one colour.
+    "cu-teams-priority-danger-gradient" = insightTint c.base08;
+    "cu-teams-priority-danger-text" = c.base08;
+    "cu-teams-priority-warning-gradient" = insightTint c.base09;
+    "cu-teams-priority-warning-text" = c.base09;
+    "cu-teams-priority-success-gradient" = insightTint c.base0B;
+    "cu-teams-priority-success-text" = c.base0B;
     # The primary set is the user's ClickUp theme colour; the theme and button tokens chain from it.
     "cu-background-primary" = c.base0D;
     "cu-background-primary-dark" = c.base0D;
@@ -231,8 +239,13 @@
     /* Status tags, link-preview pills, solid chips and group headers take on-dark text over their own colour, so the pick happens at runtime. */
     .tag { --link-mention-tag-content-color: ${textOnCss c "var(--link-mention-tag-background-color, var(--cu-content-placeholder))"} !important; }
     cu3-chip.emphasis-solid { --chip-ink: ${textOnCss c "var(--chip-surface)"} !important; }
-    /* The badge's status icon takes the indicator colour, light for dark fills; it follows the badge's readable text instead. */
+    /* The badge's status icon and progress ring take the indicator colour, light for dark fills; they follow the badge's readable text instead. */
     .status-badge .status-indicator-icon { color: inherit !important; }
+    .status-badge [class*="__dcb_--status-indicator-status-color"] { --status-indicator-status-color: currentcolor !important; }
+    /* The task view's status pill fills with its own text colour and labels it white; currentcolor here reads that fill. */
+    .cu-status-button-badge__body:not(.icon-only, .open, .simple-open) .cu-status-button-badge__label { color: ${textOnCss c "currentcolor"} !important; }
+    /* Avatar initials sit in a span with their own on-dark class; they follow the avatar's paired text instead. */
+    .cu-avatar [class*="__dcb_color_var---cu-content-on-dark-"] { color: inherit !important; }
     cu-status-group-header { --status-group-header-label-color: ${textOnCss c "var(--status-group-header-background-color)"} !important; --status-group-header-indicator-color: var(--status-group-header-label-color) !important; }
     /* ClickUp re-declares the sidebar token on its router outlet and flyout, so the body map can't reach it and recolor's grey ramp fills it. */
     :is(.cu-nav-sidebar__container, .flyout) { --cu-global-sidebar-background: ${c.base01} !important; }
@@ -248,6 +261,8 @@
   clickupThemePreload = themePreload {
     name = "clickup";
     css = clickupCss;
+    # Some avatars carry their user colour as an inline style, out of recolor's stylesheet reach.
+    inlineFills = ".cu-avatar[style*=\"background\"]";
   };
 in {
   assertions = [(lib.hm.assertions.assertPlatform "tools.clickup" pkgs lib.platforms.linux)];

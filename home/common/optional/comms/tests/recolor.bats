@@ -86,3 +86,21 @@ recolor() {
   assert [ "$(grep -c -F '.a { background-color' <<<"$output")" -eq 1 ]
   assert [ "$(grep -c -F '.b { background-color' <<<"$output")" -eq 1 ]
 }
+
+@test "retints an inline fill the app sets on a chosen element and pairs readable text" {
+  run recolor '{"inline": [{"backgroundColor": "#e040fb"}], "inlineFills": ".avatar"}'
+  assert_success
+  assert_output --partial 'inline {"backgroundColor":"rgb(203, 166, 247)","color":"rgb(30, 30, 46)","calls":2}'
+}
+
+@test "leaves inline fills alone when no element is chosen" {
+  run recolor '{"inline": [{"backgroundColor": "#e040fb"}]}'
+  assert_success
+  assert_output --partial 'inline {"backgroundColor":"#e040fb","calls":0}'
+}
+
+@test "retints an inline fill again when the app rewrites it, without looping on its own write" {
+  run recolor '{"inline": [{"backgroundColor": "rgb(224, 64, 251)"}], "inlineFills": ".avatar", "restyle": [{"backgroundColor": "rgb(250, 179, 135)"}]}'
+  assert_success
+  assert_output --partial 'inline {"backgroundColor":"rgb(250, 179, 135)","color":"rgb(30, 30, 46)","calls":4}'
+}
