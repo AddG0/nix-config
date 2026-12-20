@@ -11,7 +11,7 @@ closed_id() {
   jq -r '.WindowClosed.id // empty' <<<"$1" 2>/dev/null || true
 }
 
-# window_state <id>: {class, title, floating, width, output, output_width, outputs, fullscreen}, or nothing once it has closed.
+# window_state <id>: {class, title, floating, width, output, output_width, outputs, fullscreen, hidden}, or nothing once it has closed; niri hides no windows.
 # niri reports no fullscreen flag, so a window covering its whole output counts as fullscreen.
 window_state() {
   jq -c --argjson id "$1" --argjson workspaces "$(niri msg -j workspaces)" --argjson outputs "$(niri msg -j outputs)" '
@@ -20,7 +20,7 @@ window_state() {
     | $outputs[$output].logical as $logical
     | {class: .app_id, title, floating: .is_floating, width: .layout.window_size[0], output: $output,
        output_width: $logical.width, outputs: ($outputs | keys),
-       fullscreen: (.layout.window_size[0] >= $logical.width and .layout.window_size[1] >= $logical.height)}' <<<"$(niri msg -j windows)"
+       fullscreen: (.layout.window_size[0] >= $logical.width and .layout.window_size[1] >= $logical.height), hidden: false}' <<<"$(niri msg -j windows)"
 }
 
 # fullscreen_on <id> <output or empty>: moves the window to the output if it is elsewhere, then fullscreens it.

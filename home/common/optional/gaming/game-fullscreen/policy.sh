@@ -34,6 +34,11 @@ handle() {
   local w
   w=$(window_state "$1")
   [ -n "$w" ] && is_game "$w" || return 0
+  # A window rule put it out of sight, as with the BepInEx console Lethal Company opens beside the game.
+  if [ "$(jq .hidden <<<"$w")" = true ]; then
+    echo "game-fullscreen: $(describe "$w") opened hidden; left it alone"
+    return 0
+  fi
   if small_floating "$w" && splash_closed "$1"; then
     echo "game-fullscreen: $(describe "$w") closed within $splash_seconds s; left it alone as a splash"
     return 0

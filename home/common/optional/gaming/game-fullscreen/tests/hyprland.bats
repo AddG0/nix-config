@@ -26,10 +26,10 @@ fi' >bin/hyprctl
   echo '[]' >clients.json
 }
 
-# window <address> <class> <title> <monitor id> <width> <floating> [fullscreen state]: one window as hyprctl lists it.
+# window <address> <class> <title> <monitor id> <width> <floating> [fullscreen state] [workspace name]: one window as hyprctl lists it.
 window() {
-  jq -nc --arg a "0x$1" --arg c "$2" --arg t "$3" --argjson m "$4" --argjson w "$5" --argjson f "$6" --argjson fs "${7:-0}" \
-    '{address: $a, class: $c, title: $t, monitor: $m, size: [$w, 2102], floating: $f, fullscreen: $fs}'
+  jq -nc --arg a "0x$1" --arg c "$2" --arg t "$3" --argjson m "$4" --argjson w "$5" --argjson f "$6" --argjson fs "${7:-0}" --arg ws "${8:-6}" \
+    '{address: $a, class: $c, title: $t, monitor: $m, size: [$w, 2102], floating: $f, fullscreen: $fs, workspace: {name: $ws}}'
 }
 
 shows() { printf '%s\n' "$@" | jq -s . >clients.json; }
@@ -73,6 +73,29 @@ opens() {
 
   assert_success
   assert_equal "$(cat commands.log)" "dispatch settiled address:0xa9;dispatch focuswindow address:0xa9;dispatch fullscreen 0 set"
+}
+
+@test "fullscreens modded Lethal Company and leaves its BepInEx console on the special workspace" {
+  shows "$(window c1 steam_app_1966720 'S:\\steamapps\\common\\Lethal Company\\Lethal Company.exe' 3 629 false 0 special:special)"
+  (
+    sleep 0.4
+    shows "$(window c1 steam_app_1966720 'BepInEx 5.4.23.5 - Lethal Company' 3 629 false 0 special:special)" "$(window c2 steam_app_1966720 'Lethal Company' 3 1268 false)"
+  ) &
+
+  run bash -euo pipefail -c "{ echo 'openwindow>>c1,special:special,x,y'; sleep 0.6; echo 'openwindow>>c2,6,x,y'; } | bash -euo pipefail $hyprland_policy DP-3"
+
+  assert_success
+  assert_output --partial 'opened hidden; left it alone'
+  assert_equal "$(cat commands.log)" "dispatch settiled address:0xc2;dispatch focuswindow address:0xc2;dispatch fullscreen 0 set"
+}
+
+@test "fullscreens a game on a named workspace, which Hyprland also gives a negative id" {
+  shows "$(window c4 steam_app_387990 'Scrap Mechanic' 3 1268 false 0 F3)"
+
+  opens c4
+
+  assert_success
+  assert_equal "$(cat commands.log)" "dispatch settiled address:0xc4;dispatch focuswindow address:0xc4;dispatch fullscreen 0 set"
 }
 
 @test "treats a small floating game window still open after the wait as the game" {

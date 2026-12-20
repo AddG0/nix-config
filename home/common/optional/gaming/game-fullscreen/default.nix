@@ -53,7 +53,8 @@ in {
   wayland.windowManager.hyprland.settings.windowrule = [
     "center 1, match:tag game, match:float 1"
     # Games in their own windowed mode unfullscreen themselves seconds after the policy fullscreens them (Overwatch did).
-    "suppress_event fullscreen, match:tag game"
+    # Not gamescope: with its -f request ignored it unmaps its window right after mapping it (Mini Motorways).
+    "suppress_event fullscreen, match:tag game, match:class negative:^(gamescope)$"
   ];
 
   systemd.user.services = {

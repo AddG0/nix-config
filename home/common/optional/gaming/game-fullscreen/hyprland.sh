@@ -18,12 +18,12 @@ closed_id() {
   esac
 }
 
-# window_state <address>: {class, title, floating, width, output, output_width, outputs, fullscreen}, or nothing once it has closed.
+# window_state <address>: {class, title, floating, width, output, output_width, outputs, fullscreen, hidden}, or nothing once it has closed; hidden means on a special workspace.
 window_state() {
   jq -c --arg a "$1" --argjson monitors "$(hyprctl -j monitors)" '
     .[] | select(.address == $a) | .monitor as $m | ($monitors[] | select(.id == $m)) as $mon
     | {class, title, floating, width: .size[0], output: $mon.name, output_width: ($mon.width / $mon.scale),
-       outputs: [$monitors[].name], fullscreen: (.fullscreen == 2)}' <<<"$(hyprctl -j clients)"
+       outputs: [$monitors[].name], fullscreen: (.fullscreen == 2), hidden: (.workspace.name // "" | startswith("special"))}' <<<"$(hyprctl -j clients)"
 }
 
 # fullscreen_on <address> <output or empty>: moves the window to the output's shown workspace if it is elsewhere, tiles it, then fullscreens it.

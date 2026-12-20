@@ -38,6 +38,8 @@
 
   mini-motorways.wrappers = [gamemoderun] ++ gamescope;
 
+  lethal-company.wrappers = [gamemoderun] ++ gamescope;
+
   aimlabs.wrappers = mouseDpi 1600 ++ [gamemoderun];
 
   # Wrap in gaemscope to fix weird fullscreen behavior
