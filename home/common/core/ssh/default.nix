@@ -38,6 +38,8 @@ in {
         TCPKeepAlive = "yes";
         # Without a forwarded locale, remote tmux runs non-UTF-8 and mangles glyphs.
         SendEnv = ["LANG" "LC_*"];
+        # Remote hosts lack the xterm-ghostty terminfo entry.
+        SetEnv.TERM = "xterm-256color";
       };
     };
 
