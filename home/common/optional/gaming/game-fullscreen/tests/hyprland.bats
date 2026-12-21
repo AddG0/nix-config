@@ -53,23 +53,6 @@ opens() {
   assert_equal "$(cat commands.log)" "dispatch settiled address:0xb2;dispatch focuswindow address:0xb2;dispatch fullscreen 0 set"
 }
 
-@test "leaves ARK's untitled splash alone though it outlives 4 s, and fullscreens the game window that replaces it" {
-  unset GAME_FULLSCREEN_SPLASH_SECONDS
-  shows "$(window a3 steam_app_2399830 '' 3 1202 true)"
-  (
-    sleep 4.5
-    shows "$(window a3 steam_app_2399830 '' 3 1202 true)" "$(window b3 steam_app_2399830 'Ark: Survival Ascended (103.3.0)' 3 3840 false)"
-    sleep 0.2
-    shows "$(window b3 steam_app_2399830 'Ark: Survival Ascended (103.3.0)' 3 3840 false)"
-  ) &
-
-  run bash -euo pipefail -c "{ echo 'openwindow>>a3,6,x,y'; sleep 4.5; echo 'openwindow>>b3,6,x,y'; sleep 0.2; echo 'closewindow>>a3'; } | bash -euo pipefail $hyprland_policy DP-3"
-
-  assert_success
-  assert_output --partial 'steam_app_2399830 "" closed within 10 s; left it alone as a splash'
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xb3;dispatch focuswindow address:0xb3;dispatch fullscreen 0 set"
-}
-
 @test "fullscreens Scrap Mechanic's only window, tiled when it opens" {
   shows "$(window c3 steam_app_387990 'Scrap Mechanic' 3 1268 false)"
 

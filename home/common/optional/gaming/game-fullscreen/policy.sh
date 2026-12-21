@@ -3,8 +3,7 @@
 # The backend prepended by default.nix supplies opened_id, closed_id, window_state and fullscreen_on.
 target=${1:-}
 games=${GAME_CLASSES:?GAME_CLASSES must hold the regex that game window classes match}
-# ARK: Survival Ascended's splash stays up 3.6–7.2 s, until its game window maps.
-splash_seconds=${GAME_FULLSCREEN_SPLASH_SECONDS:-10}
+splash_seconds=${GAME_FULLSCREEN_SPLASH_SECONDS:-3}
 # A floating window narrower than this share of its monitor may be a splash (Rocket League's is 800 px of 3840).
 splash_fraction=0.6
 
@@ -22,9 +21,8 @@ small_floating() {
 
 # A splash closes before the game's own window opens; one still open after splash_seconds is the game.
 splash_closed() {
-  # By the clock: each poll's hyprctl and jq make a count of sleeps run long.
-  local deadline=$(($(date +%s%N) + splash_seconds * 1000000000))
-  while [ "$(date +%s%N)" -lt "$deadline" ]; do
+  local _
+  for _ in $(seq $((splash_seconds * 10))); do
     sleep 0.1
     [ -n "$(window_state "$1")" ] || return 0
   done
