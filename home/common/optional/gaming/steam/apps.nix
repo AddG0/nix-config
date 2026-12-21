@@ -1,6 +1,7 @@
 # games.nix entries as steam-config-nix apps: a game's `reshade` setup applies everywhere, or with `optIn` only
-# where the host lists it. On a shared-library host, files placed in game folders go to `libraryFiles` for the
-# host's single writer instead of to each user's steam-config-nix.
+# where the host lists it; `wineWayland.appId` runs it on Wine's Wayland driver and reports its window's app-id.
+# On a shared-library host, files placed in game folders go to `libraryFiles` for the host's single writer
+# instead of to each user's steam-config-nix.
 {
   lib,
   reshade,
@@ -19,7 +20,14 @@
     then lib.recursiveUpdate base (reshade (removeAttrs app.reshade ["optIn"]))
     else base;
 
-  apps = lib.mapAttrs withReshade games;
+  withWineWayland = app:
+    if app ? wineWayland
+    then lib.recursiveUpdate (removeAttrs app ["wineWayland"]) {env.PROTON_ENABLE_WAYLAND = "1";}
+    else app;
+
+  apps = lib.mapAttrs (slug: app: withWineWayland (withReshade slug app)) games;
+  # Proton names a Wayland window for its exe, not steam_app_<id>, so the game declares that name.
+  wineWaylandAppIds = lib.catAttrs "appId" (lib.catAttrs "wineWayland" (lib.attrValues games));
 
   # The operations steam-config-nix's own module would build from files.game.place (steam-app-files.nix mkFileOps).
   normalise = path: lib.concatStringsSep "/" (lib.filter (part: part != "" && part != ".") (lib.splitString "/" path));
@@ -56,9 +64,10 @@ in
     then {
       apps = lib.mapAttrs (_: withoutGamePlacements) apps;
       libraryFiles = lib.concatMap gameFileOps (lib.attrValues apps);
+      inherit wineWaylandAppIds;
     }
     else {
-      inherit apps;
+      inherit apps wineWaylandAppIds;
       libraryFiles = [];
     }
   )

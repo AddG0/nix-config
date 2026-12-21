@@ -36,6 +36,9 @@
 
   repo.wrappers = [gamemoderun] ++ gamescope;
 
+  # Under XWayland the camera ignored the mouse (Proton#7564); Wine's Wayland driver carries HDR too.
+  ark-survival-ascended.wineWayland.appId = "arkascended.exe";
+
   mini-motorways.wrappers = [gamemoderun] ++ gamescope;
 
   lethal-company.wrappers = [gamemoderun] ++ gamescope;
@@ -48,7 +51,10 @@
   forza-horizon-6.wrappers = [gamemoderun] ++ gamescopeHdr;
 
   # Wine's Wayland driver: an XWayland window can't carry HDR.
-  overwatch.wrappers = mouseDpi 1800 ++ [gamemoderun "env" "PROTON_ENABLE_WAYLAND=1"];
+  overwatch = {
+    wineWayland.appId = "overwatch.exe";
+    wrappers = mouseDpi 1800 ++ [gamemoderun];
+  };
 
   # 2000 DPI + in-game sens 2 reproduces the Aim Lab cm/360 (0.52% off).
   cyberpunk-2077.wrappers = mouseDpi 2000 ++ [gamemoderun];

@@ -92,6 +92,7 @@
 in {
   imports = [
     inputs.steam-config-nix.homeModules.default
+    ../_window-classes.nix
     ./hyprland.nix
     {
       options.programs.steam.config.apps = lib.mkOption {
@@ -117,6 +118,7 @@ in {
   ];
 
   gaming.steam.libraryFiles = steamApps.libraryFiles;
+  gaming.windowClasses = map (appId: "^(${lib.escapeRegex appId})$") steamApps.wineWaylandAppIds;
 
   # The patcher reads <steam dir>/userdata, which Steam only creates on its first run; until then it crashes.
   systemd.user.services.steam-config-patcher.Unit.ConditionPathExists = map (dir: "|%h/${dir}/userdata") [

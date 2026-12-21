@@ -1,5 +1,5 @@
-# games.nix entries to steam-config-nix apps: ReShade setups applied always or per host opt-in, and game-folder
-# files handed to the host on a shared library.
+# games.nix entries to steam-config-nix apps: ReShade setups applied always or per host opt-in, game-folder
+# files handed to the host on a shared library, and Wine Wayland games' window app-ids.
 {lib, ...}: let
   reshade = import ../reshade.nix {
     inherit lib;
@@ -42,6 +42,11 @@
       };
     };
     plain.id = 4;
+    wayland = {
+      id = 7;
+      wineWayland.appId = "game.exe";
+      env.DXVK_CONFIG = "x";
+    };
     modded = {
       id = 5;
       files.game = {
@@ -84,6 +89,22 @@ in {
       };
       dxgi = "/fake/reshade/lib/reshade/ReShade64.dll";
     };
+  };
+
+  "test a Wine Wayland game launches on the Wayland driver and keeps its own env" = {
+    expr = (apps {}).wayland;
+    expected = {
+      id = 7;
+      env = {
+        DXVK_CONFIG = "x";
+        PROTON_ENABLE_WAYLAND = "1";
+      };
+    };
+  };
+
+  "test Wine Wayland app-ids are reported for game window rules, on a shared library too" = {
+    expr = map (sharedLibrary: (build {inherit sharedLibrary;}).wineWaylandAppIds) [false true];
+    expected = [["game.exe"] ["game.exe"]];
   };
 
   "test an opt-in setup stays off on a host that does not list it" = {
