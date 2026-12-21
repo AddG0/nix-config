@@ -32,6 +32,7 @@
       # Clients outside the cluster reach the API only through the VIP.
       "nixos-fw -p tcp --dport 6443 -d ${cluster.vip}/32 -j nixos-fw-accept"
       (map (port: allow "tcp" port nodeSources) [2379 2380]) # etcd client, peer
+      (allow "tcp" 9979 clusterSources) # etcd metrics through kube-rbac-proxy
     ]
   );
 
