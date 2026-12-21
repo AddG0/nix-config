@@ -104,7 +104,7 @@
 +    };
 +
 +    let label = data.obj.get_as_mut::<WidgetLabel>().unwrap();
-+    label.set_text(common, Translation::from_raw_text(&text));
++    label.set_text(common, Translation::from_raw_text(text.as_str()));
 +}
 +
 +#[cfg(test)]

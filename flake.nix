@@ -247,6 +247,7 @@
     wayscriber = {
       url = "github:devmobasa/wayscriber";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.rust-overlay.follows = "rust-overlay";
     };
 
     #################### Theming ####################
@@ -340,6 +341,7 @@
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
+        rust-overlay.follows = "rust-overlay";
       };
     };
 
@@ -356,6 +358,7 @@
       inputs.ai-eng-framework.inputs.platform-nix.inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.shq-env.inputs.platform-nix.inputs.nixpkgs-stable.follows = "nixpkgs-stable";
       inputs.shq-env.inputs.platform-nix.inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+      inputs.shq-env.inputs.rust-overlay.follows = "rust-overlay";
     };
 
     # BakkesMod for Rocket League
@@ -387,6 +390,7 @@
       # url = "path:/home/addg/Projects/code/github.com/AddG0/queued-build-hook";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
+      inputs.rust-overlay.follows = "rust-overlay";
     };
   };
 

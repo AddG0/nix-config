@@ -7,16 +7,16 @@ _: _final: prev: let
   # Minified names: a Slack update that renames them fails the build instead of dropping the change.
   mainBundleReplacements = [
     {
-      anchor = "frame:!(_||f),transparent:fe,";
-      patch = "frame:!(_||f),transparent:!0,";
+      anchor = "frame:!(i||n),transparent:y,";
+      patch = "frame:!(i||n),transparent:!0,";
     }
     {
-      anchor = "acceptFirstMouse:!f,backgroundColor:ee,";
-      patch = "acceptFirstMouse:!f,backgroundColor:\"#00000000\",";
+      anchor = "acceptFirstMouse:!n,backgroundColor:v,";
+      patch = "acceptFirstMouse:!n,backgroundColor:\"#00000000\",";
     }
     # Repaints the main window opaque once the web app has loaded.
     {
-      anchor = "_.setBackgroundColor(Np(y,f.environment.clientEnvironment,!1))";
+      anchor = "i.setBackgroundColor(fN(o,n.environment.clientEnvironment,!1))";
       patch = "void 0";
     }
   ];

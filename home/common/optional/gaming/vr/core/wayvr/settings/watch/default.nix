@@ -27,18 +27,18 @@
     <div flex_direction="column" gap="8">
       <div gap="8">
         <Button id="btn_keyboard" macro="button_style" _press="::OverlayToggle kbd" tooltip="EDIT_MODE.KEYBOARD" tooltip_side="left">
-          <sprite src_builtin="watch/keyboard.svg" width="40" height="40" />
+          <sprite src_builtin="@/watch/keyboard.svg" width="40" height="40" />
         </Button>
         <Button id="btn_edit_mode" macro="button_style" _press="::EditToggle" tooltip="WATCH.EDIT_MODE" tooltip_side="left">
-          <sprite width="40" height="40" src="watch/edit.svg" />
+          <sprite width="40" height="40" src="@/watch/edit.svg" />
         </Button>
       </div>
       <div gap="8">
         <Button macro="button_style" _press="::PlayspaceRecenter" tooltip="WATCH.RECENTER" tooltip_side="left">
-          <sprite width="40" height="40" src="watch/recenter.svg" />
+          <sprite width="40" height="40" src="@/watch/recenter.svg" />
         </Button>
         <Button macro="button_style" _press="::PlayspaceFixFloor" tooltip="WATCH.FIX_FLOOR" tooltip_side="left">
-          <sprite width="40" height="40" src="watch/fix-floor.svg" />
+          <sprite width="40" height="40" src="@/watch/fix-floor.svg" />
         </Button>
       </div>
     </div>
@@ -48,10 +48,10 @@
   buttonRow = indent 10 ''
     <div gap="8">
       <Button id="btn_keyboard" macro="button_style" _press="::OverlayToggle kbd" tooltip="EDIT_MODE.KEYBOARD" tooltip_side="left">
-        <sprite src_builtin="watch/keyboard.svg" width="40" height="40" />
+        <sprite src_builtin="@/watch/keyboard.svg" width="40" height="40" />
       </Button>
       <Button id="btn_edit_mode" macro="button_style" _press="::EditToggle" tooltip="WATCH.EDIT_MODE" tooltip_side="left">
-        <sprite width="40" height="40" src="watch/edit.svg" />
+        <sprite width="40" height="40" src="@/watch/edit.svg" />
       </Button>
     </div>
   '';
@@ -78,7 +78,7 @@
         <RightHand idx="2" />
       </div>
       <rectangle macro="decorative_rect" padding_top="4" padding_bottom="4" align_items="center" gap="8">
-        <sprite width="32" height="32" src="watch/cpu.svg" color="on_background" />
+        <sprite width="32" height="32" src="@/watch/cpu.svg" color="on_background" />
         <label text="--%" _source="cpu" size="24" weight="bold" color="primary" />
       </rectangle>
     </div>

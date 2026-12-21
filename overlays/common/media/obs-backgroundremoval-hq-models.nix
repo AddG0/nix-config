@@ -35,7 +35,7 @@ in {
           '';
         # postInstall, not installPhase: replacing the phase skips CMake's install, so the .so never lands.
         postInstall =
-          (old.postInstall or "")
+          toString (old.postInstall or null)
           + ''
             test -f $out/lib/obs-plugins/obs-backgroundremoval.so \
               || { echo "obs-backgroundremoval: plugin .so missing from $out/lib/obs-plugins" >&2; exit 1; }
