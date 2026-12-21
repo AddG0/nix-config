@@ -141,8 +141,8 @@
     };
   };
 in {
-  programs.jetbrains.ides = with pkgs.jetbrains; {
-    idea = mkIde idea (["nix-idea" "net.ashald.envfile" "org.jetbrains.plugins.go-template"] ++ withBigData idea ideaBigData);
+  programs.jetbrains.ides = with pkgs; {
+    idea = mkIde intellij-idea (["nix-idea" "net.ashald.envfile" "org.jetbrains.plugins.go-template"] ++ withBigData intellij-idea ideaBigData);
     # PyCharm gets the big-data stack too so Zeppelin can sit alongside its
     # dependencies (Spark, Metastore, etc.) — without those the notebook
     # plugin is functional but stranded.

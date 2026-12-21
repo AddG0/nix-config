@@ -1,6 +1,6 @@
 {pkgs, ...}: {
   programs.jetbrains-remote = {
     enable = true;
-    ides = with pkgs.jetbrains; [idea];
+    ides = [pkgs.intellij-idea];
   };
 }

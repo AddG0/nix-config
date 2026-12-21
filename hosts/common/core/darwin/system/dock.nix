@@ -21,7 +21,7 @@
 
     persistent-apps = [
       "${config.hostSpec.home}/Applications/Home Manager Apps/Zen Browser (Beta).app"
-      "${pkgs.jetbrains.idea}/Applications/IntelliJ IDEA.app"
+      "${pkgs.intellij-idea}/Applications/IntelliJ IDEA.app"
       "${pkgs.vscode}/Applications/Visual Studio Code.app"
       "${pkgs.postman}/Applications/Postman.app"
       "${pkgs.ghostty-bin}/Applications/Ghostty.app"
