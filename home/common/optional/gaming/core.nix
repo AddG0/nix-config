@@ -5,6 +5,7 @@
 }: {
   imports = [
     ./_hyprland.nix
+    ./_night-light-pause
     ./_window-classes.nix
     ./game-fullscreen
   ];

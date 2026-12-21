@@ -99,12 +99,8 @@ in {
       # custom_schedule, which then overrides coordinates entirely.
       location.auto_locate = true;
 
-      # Night light follows the resolved location's sun times.
-      nightlight = {
-        enabled = true;
-        temperature_day = 6000;
-        temperature_night = 3400;
-      };
+      # wlsunset owns the night light (wayland-wm/night-light.nix); both can't hold gamma control.
+      nightlight.enabled = false;
 
       # Native CalDAV/Google calendar (no evolution-data-server). Accounts are
       # added in-app via Control Center -> Calendar (OAuth tokens are runtime
@@ -128,8 +124,8 @@ in {
   systemd.user.services.noctalia.Service = {
     Restart = lib.mkForce "always";
     RestartSec = 1;
-    # Bust the resolved-location cache before launch so weather + night light
-    # re-geolocate. As ExecStartPre it runs only after systemd has fully stopped
+    # Bust the resolved-location cache before launch so weather
+    # re-geolocates. As ExecStartPre it runs only after systemd has fully stopped
     # the old instance, so the exiting process can't rewrite what we just cleared.
     ExecStartPre = pkgs.writeShellScript "noctalia-bust-location" ''
       ${pkgs.coreutils}/bin/rm -f "''${XDG_CACHE_HOME:-$HOME/.cache}/noctalia/location.json"
@@ -137,7 +133,7 @@ in {
     '';
   };
 
-  # Restart noctalia when the timezone changes so its clock/weather/night-light
+  # Restart noctalia when the timezone changes so its clock/weather
   # follow the new zone (a running process doesn't see TZ env-var changes).
   # automatic-timezoned (root) touches $XDG_RUNTIME_DIR/tz-changed on change;
   # this path unit reacts.

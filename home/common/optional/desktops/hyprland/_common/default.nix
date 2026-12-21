@@ -15,6 +15,7 @@
     ./pip.nix
     ./popups-under-fullscreen
     ./hidden-windows.nix
+    ./output-targets
     ./btop.nix
     ./hyprtoolkit.nix
     ./monitor-control.nix
