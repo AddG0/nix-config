@@ -52,6 +52,9 @@
 in {
   imports = [./audit.nix];
 
+  # A control-plane node's builds take only CPU etcd and the API server leave; at `batch` they starved kube-vip's lease.
+  nix.daemonCPUSchedPolicy = lib.mkIf isServer "idle";
+
   # Firewall - k3s ports, open to cluster sources only
   networking.firewall = {
     extraCommands = lib.concatMapStringsSep "\n" (rule: "iptables -A ${rule}") firewallRules;
