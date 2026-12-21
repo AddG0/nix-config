@@ -121,7 +121,6 @@ in {
         "--disable=metrics-server"
         "--disable=local-storage"
         "--disable-helm-controller"
-        "--etcd-expose-metrics=true"
       ];
   };
 
