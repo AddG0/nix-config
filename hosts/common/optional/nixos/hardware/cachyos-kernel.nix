@@ -62,4 +62,7 @@
     # ananicy.conf ships it off for this reason; only nixpkgs forces it on.
     settings.cgroup_realtime_workaround = lib.mkForce false;
   };
+
+  # ananicy-cpp reads its rules only at startup, and the nixos module never restarts it when they change.
+  systemd.services.ananicy-cpp.restartTriggers = lib.mkIf config.services.ananicy.enable [config.environment.etc."ananicy.d".source];
 }
