@@ -52,6 +52,9 @@ in {
         # render.direct_scanout = 2 only scans out windows of content type game.
         # Not gamescope: Hyprland scanning out its buffer directly shows garbage.
         "content game, match:tag game, match:class negative:^(gamescope)$"
+        # FLAKE-UPDATE: drop once hy3 pins Hyprland >= 0.57.1 (hyprwm/Hyprland#16013 stops mapping windows maximized, #16732).
+        # Hyprland toggles on unset_maximized, which Wine sends fixed-size windows mapped maximized: ARK's splash flips tiled/floating.
+        "suppress_event maximize, match:tag game"
       ]))
     # SDR game mode leaves monitors in HDR for windows with this tag.
     (lib.mapAttrsToList (id: _: "tag +keep-hdr, match:class ^(steam_app_${id})$") (lib.filterAttrs (_: app: app.keepHdr) (config.programs.steam.config.apps or {})))
