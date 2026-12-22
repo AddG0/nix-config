@@ -23,7 +23,7 @@
 
   firewallRules = lib.flatten (
     [
-      (map (port: allow "tcp" port clusterSources) [10250 9100]) # kubelet, node-exporter
+      (map (port: allow "tcp" port clusterSources) [10250 9101]) # kubelet, node-exporter's kube-rbac-proxy
       (allow "udp" 51820 nodeSources) # flannel WireGuard
       (map (proto: allow proto 7946 nodeSources) ["tcp" "udp"]) # MetalLB memberlist
     ]
