@@ -56,9 +56,9 @@ in {
         "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
       ];
       warn-dirty = false;
+      # Dedup on write: a later `nix-store --optimise` swaps the inode under running binaries, and 1Password rejects a browser whose exe reads "(deleted)".
+      auto-optimise-store = true;
     };
-
-    optimise.automatic = true;
   };
 
   nixpkgs = {
