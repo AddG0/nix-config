@@ -103,3 +103,14 @@ a splash opens mid-monitor rather than at a stale position. Tests
 (`game-fullscreen/tests/`) replay the recorded sequences on all three: the
 policy against fake `hyprctl` and `niri`, and the KWin script in node against a
 fake KWin.
+
+## Addendum: ARK's splash (2026-12-21)
+
+ARK: Survival Ascended (2399830) opens an untitled 1202×676 floating splash
+that stays up 3.6–7.2 s, until its fullscreen game window maps. The 3 s wait
+read it as the game: the policy tiled and fullscreened it, and the splash kept
+drawing at its own size. The wait is now 10 s on every backend, so a game whose
+only window is small and floating (Rocket League's 1267 px window on Plasma)
+goes fullscreen after 10 s. On Hyprland and niri the wait now runs by the
+clock: it counted 0.1 s sleeps, and each poll's `hyprctl` and `jq` stretched a
+nominal 3 s to about 5 s.

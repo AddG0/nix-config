@@ -2,7 +2,8 @@
 const games = new RegExp(readConfig("Games", "^$"));
 // An output name to move games to; empty leaves them where they open.
 const target = readConfig("Output", "");
-const splashSeconds = readConfig("SplashSeconds", 3);
+// ARK: Survival Ascended's splash stays up 3.6–7.2 s, until its game window maps.
+const splashSeconds = readConfig("SplashSeconds", 10);
 // A window narrower than this share of its monitor may be a splash (Rocket League's is 800 px of 3840).
 const splashFraction = 0.6;
 
