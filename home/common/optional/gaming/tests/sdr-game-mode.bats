@@ -14,8 +14,8 @@ setup() {
   : >commands.log
   unset REJECT
   pids=()
-  sdr_rule="DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb"
-  vr_sdr_rule="DP-3,3840x2160@144.0,1920x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb"
+  sdr_rule="DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,cm,srgb"
+  vr_sdr_rule="DP-3,3840x2160@144.0,1920x0,1.000000,transform,0,vrr,0,cm,srgb"
 }
 
 teardown() {

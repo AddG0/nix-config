@@ -113,14 +113,14 @@ in {
     };
   };
 
-  "test the sRGB line keeps an HDR monitor's mode, position and bit depth so switching needs no modeset" = {
+  "test the sRGB line keeps an HDR monitor's mode and position at 8-bit, so an SDR game's buffer scans out" = {
     expr = sdrLine (base
       // {
         bitdepth = 10;
         hdr = true;
         sdrMaxLuminance = 203;
       });
-    expected = "DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,bitdepth,10,cm,srgb";
+    expected = "DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,cm,srgb";
   };
 
   "test the sRGB line carries transform, vrr and mirror" = {

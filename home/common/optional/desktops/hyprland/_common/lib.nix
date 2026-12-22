@@ -37,16 +37,18 @@
         sdrbrightness = m.sdrBrightness;
         sdrsaturation = m.sdrSaturation;
         sdr_eotf = m.sdrEotf;
-        supports_wide_color = lib.mapNullable (b:
-          if b
-          then 1
-          else 0)
-        m.supportsWideColor;
-        supports_hdr = lib.mapNullable (b:
-          if b
-          then 1
-          else 0)
-        m.supportsHdr;
+        supports_wide_color =
+          lib.mapNullable (b:
+            if b
+            then 1
+            else 0)
+          m.supportsWideColor;
+        supports_hdr =
+          lib.mapNullable (b:
+            if b
+            then 1
+            else 0)
+          m.supportsHdr;
         min_luminance = m.minLuminance;
         max_luminance = m.maxLuminance;
         max_avg_luminance = m.maxAvgLuminance;
@@ -69,5 +71,6 @@
     + lib.optionalString (m.icc != null) ",icc,${toString m.icc}"
     + ",cm,${cm}";
 
-  sdrMonitorRule = monitorRule "srgb";
+  # 8-bit like an SDR game's buffer: at 10-bit, scanning one out flips formats and modesets every frame.
+  sdrMonitorRule = m: monitorRule "srgb" (m // {bitdepth = 8;});
 }
