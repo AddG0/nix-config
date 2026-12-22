@@ -21,7 +21,30 @@
 }: {
   # Required for Docker networking between containers
   boot.kernel.sysctl."net.ipv4.ip_forward" = true;
-  virtualisation.docker.enable = true;
+  virtualisation.docker = {
+    enable = true;
+    # Root in a job's container is otherwise the host's root, which nix-daemon trusts as fully as any root.
+    daemon.settings.userns-remap = "dockremap";
+  };
+  users = {
+    users.dockremap = {
+      isSystemUser = true;
+      group = "dockremap";
+      subUidRanges = [
+        {
+          startUid = 2000000000;
+          count = 65536;
+        }
+      ];
+      subGidRanges = [
+        {
+          startGid = 2000000000;
+          count = 65536;
+        }
+      ];
+    };
+    groups.dockremap = {};
+  };
 
   # Feed gitlab-runner Prometheus metrics into the OTel collector when telemetry is on
   services.opentelemetry-collector.settings = lib.mkIf config.hostSpec.telemetry.enabled {
@@ -129,7 +152,11 @@
     RestartSec = "5s";
   };
 
+  # The remapped root, uid 2000000000 (above NixOS's automatic subuid ranges), writes the caches jobs mount.
   systemd.tmpfiles.rules = [
-    "d /srv/gitlab-runner/oci-cache 0755 root root -"
+    "d /srv/gitlab-runner/cache 0755 2000000000 2000000000 -"
+    "Z /srv/gitlab-runner/cache - 2000000000 2000000000 -"
+    "d /srv/gitlab-runner/oci-cache 0755 2000000000 2000000000 -"
+    "Z /srv/gitlab-runner/oci-cache - 2000000000 2000000000 -"
   ];
 }
