@@ -135,6 +135,11 @@ expect_commands() {
   expect_commands "keyword monitor $sdr_rule" reload
 }
 
+@test "restores HDR when a game closes on a monitor already in sRGB when the daemon started" {
+  scenario restarted-mid-game
+  expect_commands reload
+}
+
 @test "leaves a monitor its config puts in sRGB alone instead of reloading on every event" {
   scenario not-switched
   expect_commands

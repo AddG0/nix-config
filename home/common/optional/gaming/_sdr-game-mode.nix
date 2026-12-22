@@ -107,6 +107,9 @@ in {
               switched[$mon]=1
               echo "sdr-game-mode: SDR game on $mon — switched it to sRGB"
             fi
+          elif [ "$wants_sdr" = true ] && [ "$cm" = srgb ]; then
+            # Already sRGB under a game, as after a restart mid-game: ours to restore when it closes.
+            switched[$mon]=1
           elif [ "$wants_sdr" = false ] && [ "$cm" = srgb ] && [ -n "''${switched[$mon]:-}" ]; then
             to_restore+=("$mon")
           fi

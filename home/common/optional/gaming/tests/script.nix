@@ -145,6 +145,14 @@
         ];
       };
     };
+    restarted-mid-game = {
+      monitors = monitorsWith "srgb";
+      clients = [(game {})];
+      after = {
+        event = "closewindow>>0xgame";
+        clients = [];
+      };
+    };
     not-switched = {
       monitors = monitorsWith "srgb";
       clients = [];
@@ -173,10 +181,10 @@ in
     nativeBuildInputs = [pkgs.coreutils pkgs.jq pkgs.socat];
     sdrGameMode = lib.getExe switch;
     fixtures = pkgs.writeText "sdr-game-mode-cases.json" (builtins.toJSON (lib.mapAttrs (_: c:
-      {
-        monitors = monitorsWith "hdr";
-        workspaces = [];
-      }
-      // c)
-    cases));
+        {
+          monitors = monitorsWith "hdr";
+          workspaces = [];
+        }
+        // c)
+      cases));
   }
