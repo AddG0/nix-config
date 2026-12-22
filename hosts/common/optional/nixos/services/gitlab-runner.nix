@@ -38,7 +38,7 @@
   services.gitlab-runner = {
     enable = true;
     # Max number of jobs running simultaneously across all runners
-    settings.concurrent = 20;
+    settings.concurrent = lib.mkDefault 20;
     # Expose Prometheus metrics (jobs, durations, errors, API calls)
     settings.listen_address = "127.0.0.1:9252";
 

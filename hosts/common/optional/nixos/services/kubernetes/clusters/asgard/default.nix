@@ -55,6 +55,12 @@ in {
 
   # A control-plane node's builds take only CPU etcd and the API server leave; at `batch` they starved kube-vip's lease.
   nix.daemonCPUSchedPolicy = lib.mkIf isServer "idle";
+  # Builds run in nix-daemon's cgroup; uncapped, CI's guard builds took nodes' memory from etcd, kubelet and the pods.
+  systemd.services.nix-daemon.serviceConfig = {
+    MemoryHigh = "15%";
+    MemoryMax = "20%";
+  };
+  services.gitlab-runner.settings.concurrent = 2;
 
   # Firewall - k3s ports, open to cluster sources only
   networking.firewall = {
