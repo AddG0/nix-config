@@ -116,7 +116,19 @@ in {
         "--node-ip=${hostsAddr.${currentNode}.ipv4}"
         # kube-proxy DNATs NodePorts before nixos-fw sees them; MetalLB IPs have their own rules.
         "--kube-proxy-arg=nodeport-addresses=127.0.0.0/8"
+        # k3s sets only disk thresholds, which zeroes kubelet's memory threshold; each flag replaces its whole map, so all are listed.
+        "--kubelet-arg=eviction-hard=memory.available<1Gi,nodefs.available<10%,imagefs.available<10%,nodefs.inodesFree<5%,imagefs.inodesFree<5%"
+        "--kubelet-arg=eviction-soft=memory.available<2Gi,nodefs.available<15%,imagefs.available<15%"
+        "--kubelet-arg=eviction-soft-grace-period=memory.available=30s,nodefs.available=5m,imagefs.available=5m"
+        "--kubelet-arg=eviction-max-pod-grace-period=120"
+        "--kubelet-arg=eviction-minimum-reclaim=memory.available=512Mi,nodefs.available=5%,imagefs.available=5%"
       ]
+      # Reserved at the measured p95 of memory outside pods; a server's k3s also runs etcd and the API server.
+      ++ (
+        if isServer
+        then ["--kubelet-arg=kube-reserved=cpu=1,memory=5Gi" "--kubelet-arg=system-reserved=cpu=500m,memory=2Gi"]
+        else ["--kubelet-arg=kube-reserved=cpu=500m,memory=1Gi" "--kubelet-arg=system-reserved=cpu=500m,memory=1536Mi"]
+      )
       ++ lib.optionals isServer [
         "--tls-san=${cluster.vip}"
         # Agents read the backend from the server; every server must carry the same value.
