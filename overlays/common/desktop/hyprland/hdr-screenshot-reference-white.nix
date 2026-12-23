@@ -3,6 +3,6 @@
 _: _final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   hyprland = prev.hyprland.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [./hyprland-hdr-screenshot-reference-white.patch];
+    patches = (old.patches or []) ++ [./patches/hdr-screenshot-reference-white.patch];
   });
 }

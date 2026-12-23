@@ -1,0 +1,23 @@
+--- a/src/protocols/GammaControl.cpp
++++ b/src/protocols/GammaControl.cpp
+@@ -10,6 +10,10 @@
+     if UNLIKELY (!resource_->resource())
+         return;
+ 
++    // Register first: a rejected controller left in the list would block its output for good.
++    m_resource->setDestroy([this](CZwlrGammaControlV1* gamma) { PROTO::gamma->destroyGammaControl(this); });
++    m_resource->setOnDestroy([this](CZwlrGammaControlV1* gamma) { PROTO::gamma->destroyGammaControl(this); });
++
+     auto OUTPUTRES = CWLOutputResource::fromResource(output);
+ 
+     if UNLIKELY (!OUTPUTRES) {
+@@ -43,9 +47,6 @@
+ 
+     m_gammaTable.resize(m_gammaSize * 3);
+ 
+-    m_resource->setDestroy([this](CZwlrGammaControlV1* gamma) { PROTO::gamma->destroyGammaControl(this); });
+-    m_resource->setOnDestroy([this](CZwlrGammaControlV1* gamma) { PROTO::gamma->destroyGammaControl(this); });
+-
+     m_resource->setSetGamma([this](CZwlrGammaControlV1* gamma, int32_t fd) {
+         CFileDescriptor gammaFd{fd};
+         if UNLIKELY (!m_monitor) {
