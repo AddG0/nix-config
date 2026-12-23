@@ -22,6 +22,7 @@
         hooks = [
           {
             type = "command";
+            timeout = 15;
             command = lib.getExe (pkgs.writeShellApplication {
               name = "claude-ask-on-push-override";
               runtimeInputs = with pkgs; [jq gnugrep];
