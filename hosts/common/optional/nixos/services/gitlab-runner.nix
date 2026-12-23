@@ -58,6 +58,12 @@
     service.pipelines.metrics.receivers = ["prometheus"];
   };
 
+  # Each job's nix client sends its max-jobs to the host daemon, which applies it; with no nix.conf it sends 1 and CI builds run one at a time.
+  environment.etc."gitlab-runner/job-nix.conf".text = ''
+    experimental-features = nix-command flakes
+    max-jobs = auto
+  '';
+
   services.gitlab-runner = {
     enable = true;
     # Max number of jobs running simultaneously across all runners
@@ -86,6 +92,7 @@
         "/nix/store:/nix/store:ro"
         "/nix/var/nix/db:/nix/var/nix/db:ro"
         "/nix/var/nix/daemon-socket:/nix/var/nix/daemon-socket:ro"
+        "/etc/gitlab-runner/job-nix.conf:/etc/nix/nix.conf:ro"
         # Persistent cache directory — survives container restarts so gradle,
         # npm, etc. caches are reused across jobs
         "/srv/gitlab-runner/cache:/cache"
