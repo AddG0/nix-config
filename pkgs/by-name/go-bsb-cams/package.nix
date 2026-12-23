@@ -8,7 +8,7 @@
 }:
 buildGoModule {
   pname = "go-bsb-cams";
-  version = "1.0.2-unstable-2025-12-09";
+  version = "1.0.2";
 
   src = fetchFromGitHub {
     owner = "LilliaElaine";

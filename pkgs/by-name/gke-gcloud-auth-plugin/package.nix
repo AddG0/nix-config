@@ -1,13 +1,13 @@
 {pkgs}:
 pkgs.buildGo127Module rec {
   pname = "gke-gcloud-auth-plugin";
-  version = "37.2.16";
+  version = "37.3.16";
 
   src = pkgs.fetchFromGitHub {
     owner = "kubernetes";
     repo = "cloud-provider-gcp";
     rev = "v${version}";
-    sha256 = "sha256-TmdlbxN05gac8wXvBo+RE+PrmaOTIhEvV3twb1cJOkk=";
+    sha256 = "sha256-ne7MvzNbw1j+VPpCvMb5Sk4IWKIE/dSt3Fb9A+lcsFM=";
   };
 
   modRoot = "./cmd/gke-gcloud-auth-plugin";

@@ -8,7 +8,7 @@
   steamDisplayName ? "Proton CachyOS",
 }: let
   base = "11.0";
-  release = "20261015";
+  release = "20261204";
   pkgrel = "1";
 in
   stdenv.mkDerivation {
@@ -19,7 +19,7 @@ in
     src = fetchurl {
       url = "https://mirror.cachyos.org/repo/x86_64/cachyos/proton-cachyos-native-1:${base}.${release}-${pkgrel}-x86_64.pkg.tar.zst";
       name = "proton-cachyos-native-${base}.${release}-${pkgrel}.pkg.tar.zst";
-      hash = "sha256-Jb8wL5Do4BEYVVuZe4c8PNBqM7VkfnnQSaWeKXlLQ+A=";
+      hash = "sha256-FpcYgn1L/RAd4sL0YSYBWUzxuk+XC4UhlUbVXcCiY6k=";
     };
 
     nativeBuildInputs = [zstd];

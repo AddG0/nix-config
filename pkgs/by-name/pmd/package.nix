@@ -9,11 +9,11 @@
 }:
 stdenvNoCC.mkDerivation rec {
   pname = "pmd";
-  version = "7.29.0";
+  version = "7.30.0";
 
   src = fetchurl {
     url = "https://github.com/pmd/pmd/releases/download/pmd_releases%2F${version}/pmd-dist-${version}-bin.zip";
-    hash = "sha256-0nF3wYW4N/pX8JfkgtElNGiqA1N5xesmcfoKJ5EJsXk=";
+    hash = "sha256-FPvzTby1HoleJ8M4mM1tfp0CixzCKuI6XosQD3U4RG4=";
   };
 
   nativeBuildInputs = [unzip makeWrapper];

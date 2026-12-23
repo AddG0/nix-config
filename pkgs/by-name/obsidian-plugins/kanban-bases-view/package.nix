@@ -4,14 +4,14 @@
 }:
 mkPlugin {
   pname = "obsidian-kanban-bases-view";
-  version = "0.11.0";
+  version = "0.12.0";
   repo = "xiwcx/obsidian-bases-kanban";
   manifestId = "kanban-bases-view";
 
   hashes = {
-    "main.js" = "sha256-+n61yPSBUMnHRleFXl+4VqzR4h5FdwTWJs4J7tXuywI=";
-    "manifest.json" = "sha256-m9itrKIway1xOzT93Wtw5B6YVseFhMkT/Hw3kliSZl4=";
-    "styles.css" = "sha256-Z1ytPm50ibPKFrv1GNP9Zb2oGOPIU/pzRgd4rKhKToQ=";
+    "main.js" = "sha256-CCOqtGoD8pGhHW6UtTiwNzwDKY7I2QOI8w5pSG3ndi8=";
+    "manifest.json" = "sha256-NdJLBWSbVu83cJWRy0MQofcUekk1udxvuzklXTsTLpo=";
+    "styles.css" = "sha256-hlJVZXYuwItMIID9CK6Uw6pKRkjosSqyo3KCcNMKyIo=";
   };
 
   meta = {

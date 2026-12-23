@@ -9,13 +9,13 @@
 }:
 vimUtils.buildVimPlugin {
   pname = "nvim-material-icon";
-  version = "0-unstable-2025-10-25";
+  version = "0-unstable-2026-12-17";
 
   src = fetchFromGitHub {
     owner = "DaikyXendo";
     repo = "nvim-material-icon";
-    rev = "5e75c5e631cba8f0001f189af9d0d9beb5276501";
-    hash = "sha256-e8g58zyW/K9UP2TPkZt1P3k/jTLX1EARZVRjGrHXPuk=";
+    rev = "a8fc0bf09f09de1d081fa8cccddbd04b331b9db9";
+    hash = "sha256-PwRcB24zT78Hb8i/MqpbutMg6T3zsumme7nTPZKoLPo=";
   };
 
   # buildVimPlugin's default check derives the module name from `pname`

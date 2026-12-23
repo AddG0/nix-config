@@ -32,14 +32,14 @@
   libxcb,
 }: let
   pname = "claude-desktop";
-  version = "6.28899.6";
-  wrapperVersion = "3.3.20";
+  version = "19.39161.7";
+  wrapperVersion = "3.3.26";
   # Upstream rebranded the packaged binary/dirs/desktop to this in wrapper 3.x.
   debName = "claude-desktop-unofficial";
 
   src = fetchurl {
     url = "https://github.com/aaddrick/claude-desktop-debian/releases/download/v${wrapperVersion}%2Bclaude${version}/claude-desktop-unofficial_${version}-${wrapperVersion}_amd64.deb";
-    hash = "sha256-2CJV435VrSnOwzKjFw0xk71KP4wKx4wGmX1GBvSqiC4=";
+    hash = "sha256-iuoiOQLno5CWr5xBjf4036ur3hxG9WrcPNu1zOrFGfs=";
   };
 
   unwrapped = stdenvNoCC.mkDerivation {

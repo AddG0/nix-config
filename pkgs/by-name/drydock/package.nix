@@ -8,16 +8,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "drydock";
-  version = "1.4.2";
+  version = "1.4.3";
 
   src = fetchFromGitHub {
     owner = "yetidevworks";
     repo = "drydock";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-kOxDOQ5pnJFDti+cXCCfJz9jPTRCDgY3kVLhwXm4PME=";
+    hash = "sha256-k4+g8NM7X2QYl8qkugE6lKbO29FePQs3gBJNYjcpsCQ=";
   };
 
-  cargoHash = "sha256-7xK+EmE2C5RGYKHvWAWSOKNC97zISPYIR4ebxjTejwQ=";
+  cargoHash = "sha256-anSf7pH7M6io1egH4gQ0D/9YQby/4XM/Ei02Ak9819E=";
 
   nativeBuildInputs = [makeWrapper];
 

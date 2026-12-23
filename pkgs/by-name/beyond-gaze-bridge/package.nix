@@ -7,7 +7,7 @@
 }:
 stdenv.mkDerivation {
   pname = "beyond-gaze-bridge";
-  version = "0-unstable-2026-12-10";
+  version = "0-unstable-2026-11-01";
 
   src = fetchFromGitHub {
     owner = "movkx0";
@@ -28,6 +28,9 @@ stdenv.mkDerivation {
     cp -r driver $out/share/steamvr/drivers/beyond_gaze
     runHook postInstall
   '';
+
+  # Upstream publishes no tags or releases, so `stable` has nothing to resolve.
+  passthru.nixUpdate.version = "branch";
 
   meta = {
     description = "SteamVR eye-tracking driver for the Bigscreen Beyond 2e, fed by Baballonia";

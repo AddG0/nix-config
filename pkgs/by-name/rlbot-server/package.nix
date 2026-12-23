@@ -15,11 +15,11 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "rlbot-server";
-  version = "5.0.0-rc18";
+  version = "5.0.1";
 
   src = fetchurl {
     url = "https://github.com/RLBot/core/releases/download/v${finalAttrs.version}/RLBotServer";
-    hash = "sha256-M6fmP+Oo2XgsHiBiARjr+GjR8GEMj0IRl5/MitcRR7M=";
+    hash = "sha256-+wHMf5OaA68YpjmwCbKpm+OADFok7FsGcIWraKwBcZU=";
   };
 
   dontUnpack = true;

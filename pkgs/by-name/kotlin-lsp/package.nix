@@ -40,18 +40,18 @@ stdenvNoCC.mkDerivation (finalAttrs: let
   archs = {
     x86_64-linux = {
       suffix = "";
-      hash = "sha256-TzJu1YaT1n7FUqX572ykGwkR2DYJxUgkHucKdgOurMU=";
+      hash = "sha256-Z7R5PKPcSXOhRgegfg4WAi2qgCNxeDeNsuMjCAvnO4s=";
     };
     aarch64-linux = {
       suffix = "-aarch64";
-      hash = "sha256-noXfn0iWYirdMIqamJeyYWXqRS8r+EB0FbpHx1dhPw4=";
+      hash = "sha256-HSZmdcBJCVrT8aKTytRswFLsEaY1Xf5UwWdN8vCBqEM=";
     };
   };
   arch = archs.${stdenvNoCC.hostPlatform.system} or (throw "kotlin-lsp: no published build for ${stdenvNoCC.hostPlatform.system}");
 in {
   pname = "kotlin-lsp";
   # EAP build: hard-expires a few months out, then refuses to start. Re-run update.sh.
-  version = "271.3588.0";
+  version = "271.4960.0";
 
   src = fetchzip {
     url = "https://download.jetbrains.com/language-server/kotlin-server/${finalAttrs.version}/kotlin-server-${finalAttrs.version}${arch.suffix}.tar.gz";

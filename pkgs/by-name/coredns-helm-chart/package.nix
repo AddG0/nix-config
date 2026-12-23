@@ -6,11 +6,11 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "coredns-helm-chart";
-  version = "1.50.8";
+  version = "1.50.10";
 
   src = fetchurl {
     url = "https://github.com/coredns/helm/releases/download/coredns-${finalAttrs.version}/coredns-${finalAttrs.version}.tgz";
-    hash = "sha256-PfNSjWgmpgs/BJ6HwaEZrT1z3pje7k0/VAaSQGiZsiE=";
+    hash = "sha256-cgTp+S+AXntAXqBMZs6dGv9odY/Mg6SHeljKwFQDzcU=";
   };
 
   dontUnpack = true;

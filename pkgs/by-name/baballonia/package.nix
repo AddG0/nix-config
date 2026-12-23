@@ -14,11 +14,11 @@
 in
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "baballonia";
-    version = "1.1.1.0rc6";
+    version = "1.1.0.9HF5";
 
     src = fetchurl {
       url = "https://github.com/Project-Babble/Baballonia/releases/download/v${finalAttrs.version}/Baballonia.x64.v${finalAttrs.version}.tar.xz";
-      hash = "sha256-BsnOfsyhmg/uPq1A7wxwXKFzkW4RozFbmd9j00jqkGo=";
+      hash = "sha256-02ShNTti3+2Kw5XhIedSsRD6eIbgXgxjT9t0fBxTKUo=";
     };
 
     # The archive has no top-level folder.
