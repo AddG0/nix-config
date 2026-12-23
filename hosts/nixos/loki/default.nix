@@ -21,10 +21,8 @@
 
     (with lib.custom.optional.hosts.nixos; [nix-builders.builder nix-secrets-deploy-key static-networking])
     (with lib.custom.optional.hosts.nixos.services; [
-      home-assistant-oci
       kubernetes.clusters.asgard
       # n8n # n8n
-      nginx # nginx
       openssh # allow remote SSH access
       tailscale
     ])
@@ -42,8 +40,6 @@
     # Every *.addg0.com record and the UniFi resolver (.60.1) live on the Servers VLAN.
     extraSetFlags = ["--advertise-routes=10.61.60.0/24"];
   };
-
-  services.homeAssistantOci.autoUpdate.enable = true;
 
   networking = {
     enableIPv6 = false;
