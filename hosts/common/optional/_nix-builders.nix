@@ -28,6 +28,13 @@ in {
       supportedFeatures = linuxFeatures;
       hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII7vXKiuhyOa2+fiSVruvgZrkHNQMwKHkbkSF4rLRbcR";
     };
+    vidar = {
+      system = "x86_64-linux";
+      maxJobs = 20;
+      speedFactor = 100;
+      supportedFeatures = linuxFeatures;
+      hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGY3lVuQ46fg97D4UJ64slIaarh3l5PVhQqOlTlwSvTS";
+    };
     # M4 Max, 16 cores. Darwin can't offer kvm/nixos-test.
     ghost = {
       system = "aarch64-darwin";

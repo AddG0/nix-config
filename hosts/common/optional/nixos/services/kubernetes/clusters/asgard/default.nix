@@ -44,6 +44,7 @@
       loki = "server";
       thor = "server";
       kvasir = "agent";
+      vidar = "agent";
     };
   };
 
