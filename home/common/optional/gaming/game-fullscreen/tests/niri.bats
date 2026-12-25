@@ -22,7 +22,7 @@ fi' >bin/niri
   chmod +x bin/niri
   PATH=$BATS_TEST_TMPDIR/bin:$PATH
   : >commands.log
-  export GAME_FULLSCREEN_SPLASH_SECONDS=1 GAME_CLASSES='(^(steam_app_[0-9]+)$)|(^(gamescope)$)'
+  export GAME_CLASSES='(^(steam_app_[0-9]+)$)|(^(gamescope)$)'
   # DP-2 left of DP-3, both 3840x2160 logical; workspace 2 is on DP-2, 6 on DP-3.
   echo '{"DP-2": {"logical": {"width": 3840, "height": 2160}}, "DP-3": {"logical": {"width": 3840, "height": 2160}}}' >outputs.json
   echo '[{"id": 2, "output": "DP-2"}, {"id": 6, "output": "DP-3"}]' >workspaces.json
@@ -57,7 +57,7 @@ runs() {
   run bash -euo pipefail -c "{ echo '$(opened "$splash")'; sleep 0.6; echo '$(opened "$game")'; } | bash -euo pipefail $niri_policy DP-3"
 
   assert_success
-  assert_output --partial 'left it alone as a splash'
+  assert_output --partial 'left it alone as a splash or launcher'
   assert_equal "$(cat commands.log)" "focus-window --id 2
 fullscreen-window --id 2"
 }

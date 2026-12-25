@@ -1,4 +1,4 @@
-# Fullscreens each game window as it opens, on the primary monitor, under Hyprland, niri and Plasma; a splash screen that closes within a few seconds is left alone. Recorded behaviour and design: docs/work/game-windows/research.md.
+# Fullscreens each game window as it opens, on the primary monitor, under Hyprland, niri and Plasma, leaving splash screens and launchers be. Recorded behaviour and design: docs/work/game-windows/research.md.
 {
   config,
   lib,
@@ -37,7 +37,7 @@
 
   service = sessionUnit: watch: {
     Unit = {
-      Description = "Fullscreen each game window as it opens, on the primary monitor, leaving splash screens be";
+      Description = "Fullscreen each game window as it opens, on the primary monitor, leaving splash screens and launchers be";
       After = ["graphical-session.target"];
       PartOf = [sessionUnit];
     };

@@ -19,7 +19,7 @@ fi' >bin/hyprctl
   chmod +x bin/hyprctl
   PATH=$BATS_TEST_TMPDIR/bin:$PATH
   : >commands.log
-  export GAME_FULLSCREEN_SPLASH_SECONDS=1 GAME_CLASSES='(^(steam_app_[0-9]+)$)|(^(gamescope)$)'
+  export GAME_CLASSES='(^(steam_app_[0-9]+)$)|(^(gamescope)$)'
   # DP-2 left of DP-3, both 3840 wide at scale 1; DP-3 shows workspace 6.
   echo '[{"id": 2, "name": "DP-2", "width": 3840, "scale": 1.0, "activeWorkspace": {"id": 2}},
          {"id": 3, "name": "DP-3", "width": 3840, "scale": 1.0, "activeWorkspace": {"id": 6}}]' >monitors.json
@@ -49,12 +49,11 @@ opens() {
   run bash -euo pipefail -c "{ echo 'openwindow>>a1,6,x,y'; sleep 0.6; echo 'openwindow>>b2,6,x,y'; } | bash -euo pipefail $hyprland_policy DP-3"
 
   assert_success
-  assert_output --partial 'left it alone as a splash'
+  assert_output --partial 'left it alone as a splash or launcher'
   assert_equal "$(cat commands.log)" "dispatch settiled address:0xb2;dispatch focuswindow address:0xb2;dispatch fullscreen 0 set"
 }
 
 @test "leaves ARK's untitled splash alone though it outlives 4 s, and fullscreens the game window that replaces it" {
-  unset GAME_FULLSCREEN_SPLASH_SECONDS
   shows "$(window a3 steam_app_2399830 '' 3 1202 true)"
   (
     sleep 4.5
@@ -66,7 +65,7 @@ opens() {
   run bash -euo pipefail -c "{ echo 'openwindow>>a3,6,x,y'; sleep 4.5; echo 'openwindow>>b3,6,x,y'; sleep 0.2; echo 'closewindow>>a3'; } | bash -euo pipefail $hyprland_policy DP-3"
 
   assert_success
-  assert_output --partial 'steam_app_2399830 "" closed within 10 s; left it alone as a splash'
+  assert_output --partial 'steam_app_2399830 "" opened small and floating; left it alone as a splash or launcher'
   assert_equal "$(cat commands.log)" "dispatch settiled address:0xb3;dispatch focuswindow address:0xb3;dispatch fullscreen 0 set"
 }
 
@@ -115,13 +114,18 @@ opens() {
   assert_equal "$(cat commands.log)" "dispatch settiled address:0xc4;dispatch focuswindow address:0xc4;dispatch fullscreen 0 set"
 }
 
-@test "treats a small floating game window still open after the wait as the game" {
-  shows "$(window d4 steam_app_387990 'Scrap Mechanic' 3 640 true)"
+@test "leaves Cyberpunk's REDlauncher alone while it waits on Play, and fullscreens the game window that follows" {
+  shows "$(window d4 steam_app_1091500 REDlauncher 3 1280 true)"
+  (
+    sleep 2.3
+    shows "$(window e4 steam_app_1091500 'Cyberpunk 2077 (C) 2020 by CD Projekt RED' 3 1268 false)"
+  ) &
 
-  opens d4
+  run bash -euo pipefail -c "{ echo 'openwindow>>d4,6,x,y'; sleep 2; echo 'closewindow>>d4'; sleep 0.5; echo 'openwindow>>e4,6,x,y'; } | bash -euo pipefail $hyprland_policy DP-3"
 
   assert_success
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xd4;dispatch focuswindow address:0xd4;dispatch fullscreen 0 set"
+  assert_output --partial 'steam_app_1091500 "REDlauncher" opened small and floating; left it alone as a splash or launcher'
+  assert_equal "$(cat commands.log)" "dispatch settiled address:0xe4;dispatch focuswindow address:0xe4;dispatch fullscreen 0 set"
 }
 
 @test "leaves a game window that opened fullscreen, as R.E.P.O.'s gamescope window does" {

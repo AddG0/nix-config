@@ -114,3 +114,12 @@ only window is small and floating (Rocket League's 1267 px window on Plasma)
 goes fullscreen after 10 s. On Hyprland and niri the wait now runs by the
 clock: it counted 0.1 s sleeps, and each poll's `hyprctl` and `jq` stretched a
 nominal 3 s to about 5 s.
+
+## Addendum: launchers (2026-12-25)
+
+Cyberpunk 2077's REDlauncher (`steam_app_1091500`, 1280×768, floating) stays open until
+Play, so the wait read it as the game and fullscreened it after 10 s. On Hyprland and
+niri a small floating game window is now always left alone, with no wait: game windows
+open tiled there, and Scrap Mechanic, the one small floating game window recorded, is
+tiled by its own `float off` rule. Plasma's KWin script keeps the wait, since every window
+floats there and Rocket League's narrow game window would otherwise never fullscreen.
