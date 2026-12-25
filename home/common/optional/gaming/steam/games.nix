@@ -57,7 +57,11 @@
   };
 
   # 2000 DPI + in-game sens 2 reproduces the Aim Lab cm/360 (0.52% off).
-  cyberpunk-2077.wrappers = mouseDpi 2000 ++ [gamemoderun];
+  cyberpunk-2077 = {
+    # Wine's Wayland driver: an XWayland window can't carry HDR.
+    wineWayland.appId = "cyberpunk2077.exe";
+    wrappers = mouseDpi 2000 ++ [gamemoderun];
+  };
 
   automobilista-2 = {
     reshade = {
