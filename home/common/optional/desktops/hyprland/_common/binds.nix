@@ -5,7 +5,6 @@
   ...
 }: let
   wpctl = "${pkgs.wireplumber}/bin/wpctl";
-  brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
 
   # SUPER+SHIFT+R reload pipeline. `hyprctl reload` re-reads hyprland.conf,
   # then `desktop.session.reload.commands` runs.
@@ -68,7 +67,7 @@ in {
       "SUPERCTRL,mouse:272,resizewindow"
     ];
 
-    # ── Resize / Volume / Brightness (hold to repeat) ──
+    # ── Resize / Volume (hold to repeat) ──
     binde = [
       "Control_L&Shift_L&Alt_L,h,resizeactive,-15 0"
       "Control_L&Shift_L&Alt_L,j,resizeactive,0 15"
@@ -76,8 +75,6 @@ in {
       "Control_L&Shift_L&Alt_L,l,resizeactive,15 0"
       ",XF86AudioRaiseVolume,exec,${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"
       ",XF86AudioLowerVolume,exec,${wpctl} set-volume @DEFAULT_AUDIO_SINK@ 5%-"
-      ",XF86MonBrightnessUp,exec,${brightnessctl} set 5%+"
-      ",XF86MonBrightnessDown,exec,${brightnessctl} set 5%-"
     ];
 
     # ── Mute (trigger on lid/lock too) ──

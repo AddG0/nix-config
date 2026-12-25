@@ -40,7 +40,7 @@
     (with lib.custom.optional.hosts.nixos; [
       audio # base pipewire + AirPods A2DP handling; ./audio layers demon-specific routing on top
       determinate
-      nix-builders.client
+      # nix-builders.client
       obs # obs
       onepassword
       # plymouth # fancy boot screen
@@ -185,7 +185,10 @@
   # | DP-2 | | DP-3 | ----
   # | ASUS | |  LG  | |HDMI-A-1|
   #  ------   ------  |(rot)|
-  #                    ----
+  #            ------- ----
+  #           |HDMI-A-3|
+  #           | XENEON |
+  #            -------
   display = {
     defaultMonitor.enable = false;
     monitors = [
@@ -230,6 +233,15 @@
         transform = "270";
         x = 7680;
         y = -732; # 597mm panel overhangs the 392mm DP-3 by 205mm; ~56mm of that below its bottom edge
+      }
+      {
+        output = "HDMI-A-3";
+        name = "bottom";
+        width = 2560;
+        height = 720;
+        scale = 1.066667; # 2400x675 logical; the only valid step between 1 and 1.25
+        x = 4107; # centre lines up with the panel; each end overshoots ~35mm
+        y = 2160;
       }
     ];
   };

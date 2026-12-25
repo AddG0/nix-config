@@ -3,7 +3,9 @@
   pkgs,
   lib,
   ...
-}: {
+}: let
+  edgeOutput = (lib.findFirst (m: m.name == "bottom") (throw "demon: no display.monitors entry named bottom") config.display.monitors).output;
+in {
   imports = lib.flatten [
     # lib.custom.suites.virtualization.home
     lib.custom.suites.development.home
@@ -11,7 +13,6 @@
     (with lib.custom.optional.home; [browsers.zen comms.clickup comms.discord comms.slack ghostty helper-scripts mic-mute-sound])
     (with lib.custom.optional.home.desktops; [
       hyprland.nvidia
-      hyprland.software-dimming
       # hyprland.sunshine
       # plasma6
     ])
@@ -108,12 +109,24 @@
     container = "mp4";
   };
 
+  programs.noctalia.settings.bar.main.monitor.edge = {
+    match = edgeOutput;
+    enabled = false;
+  };
+
   wayland.windowManager.hyprland.settings = {
+    device = [
+      {
+        name = "wch.cn-touchscreen";
+        output = edgeOutput;
+      }
+    ];
     workspace = [
       "1, monitor:DP-3, default:true"
       "6, monitor:DP-3, default:true"
       "2, monitor:DP-2, default:true"
       "3, monitor:HDMI-A-1, default:true"
+      "name:F10, monitor:${edgeOutput}, default:true, persistent:true"
     ];
   };
 
@@ -127,12 +140,13 @@
       "3" = "HDMI-A-1";
     };
   in {
-    workspaces = lib.mapAttrs' (name: output:
-      lib.nameValuePair "0${name}" {
-        inherit name;
-        open-on-output = output;
-      })
-    pinned;
+    workspaces =
+      lib.mapAttrs' (name: output:
+        lib.nameValuePair "0${name}" {
+          inherit name;
+          open-on-output = output;
+        })
+      pinned;
     binds = lib.mkMerge (lib.mapAttrsToList (name: _: {
         "Mod+${name}".action = lib.mkForce {focus-workspace = name;};
         "Mod+Shift+${name}".action = lib.mkForce {move-column-to-workspace = name;};

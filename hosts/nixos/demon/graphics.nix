@@ -13,8 +13,8 @@
     enable32Bit = true;
   };
 
-  # TODO: Disable in BIOS`
-  boot.kernelParams = ["module_blacklist=amdgpu,amdxcp,snd_hda_codec_atihdmi"];
+  # amdgpu drives the motherboard port the XENEON EDGE uses; the iGPU's HDMI audio is unused.
+  boot.kernelParams = ["module_blacklist=snd_hda_codec_atihdmi"];
 
   hardware.nvidia = {
     # New Feature Branch: 610 is the first to expose nvenc API 13.1, which

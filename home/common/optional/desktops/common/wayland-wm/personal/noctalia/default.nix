@@ -6,7 +6,16 @@
 }: let
   isLaptop = config.hostSpec.hostType == "laptop";
 
-  noctaliaPkg = pkgs.noctalia;
+  # Its monitor brightness sliders shell out to ddcutil.
+  noctaliaPkg = pkgs.symlinkJoin {
+    name = "noctalia-${pkgs.noctalia.version}";
+    paths = [pkgs.noctalia];
+    inherit (pkgs.noctalia) meta;
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      wrapProgram $out/bin/noctalia --prefix PATH : ${lib.makeBinPath [pkgs.ddcutil]}
+    '';
+  };
 in {
   imports = [./_hyprland.nix ./_niri.nix];
 
@@ -112,6 +121,8 @@ in {
       };
 
       wallpaper.enabled = false;
+
+      brightness.enable_ddcutil = true;
 
       # hyprlock owns session locking; noctalia's pre-suspend lock races it for
       # the ext-session-lock and can strand the session locked with no client.
