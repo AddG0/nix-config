@@ -24,8 +24,12 @@
   # Another core while the game's cores run busier than this share, or its threads wait longer than this percent of the time.
   growBusy ? 0.85,
   growWaiting ? 5,
-  # One core fewer while the game would stay under this share without it.
+  # One core fewer once the game would stay under this share without it and its threads wait less than this percent; the gap to growWaiting keeps a bursty game from flipping between two sizes.
   shrinkBusy ? 0.7,
+  shrinkWaiting ? 1,
+  # Seconds the load must stay that low before a core goes back; doubled, up to shrinkAfterMax, when the game grows back within that time of a shrink, and reset once a shrink outlasts it.
+  shrinkAfter ? 60,
+  shrinkAfterMax ? 600,
   retryPendingAfter ? 2,
   retryFailedAfter ? 5,
   # How often the watcher checks a running game.
@@ -46,7 +50,7 @@ writeShellApplication {
     uid=$(id -u)
     session=/user.slice/user-$uid.slice/user@$uid.service
     games=$session/game.slice
-    # The game's CPU time and stall time at the previous pass, to measure its load between passes.
+    # The game's load at the start of the current window: time, CPU usec, stall usec; then when its load went calm, the calm it needs before a shrink, and when it last shrank ("-" for none).
     usage_sample=''${XDG_RUNTIME_DIR:?the watcher runs as a user service, which sets XDG_RUNTIME_DIR}/x3d-game-isolation.usage
 
     usage() {
@@ -112,7 +116,7 @@ writeShellApplication {
       echo "$n"
     }
 
-    # sized_cores <n>: one core more while the game's cores run full or its threads wait, one fewer while it would stay well under.
+    # sized_cores <n>: the game's next core count, one more while its cores run full or its threads wait, one fewer once it has stayed well under for a while; then the usage sample to keep once that count is applied, if this pass closed a window.
     sized_cores() {
       local n=$1 now usage stall=0 previous=""
       [ -r "$cgroups$games/cpu.stat" ] || { echo "$n"; return; }
@@ -126,19 +130,34 @@ writeShellApplication {
         echo "$n"
         return
       fi
-      echo "$now $usage $stall" >"$usage_sample"
       awk -v n="$n" -v max="''${#cores[@]}" -v min=${toString minCores} -v now="$now" -v usage="$usage" -v stall="$stall" \
-        -v previous="$previous" -v grow_busy=${toString growBusy} -v grow_waiting=${toString growWaiting} -v shrink_busy=${toString shrinkBusy} '
+        -v previous="$previous" -v grow_busy=${toString growBusy} -v grow_waiting=${toString growWaiting} \
+        -v shrink_busy=${toString shrinkBusy} -v shrink_waiting=${toString shrinkWaiting} \
+        -v shrink_after=${toString shrinkAfter} -v shrink_after_max=${toString shrinkAfterMax} '
         BEGIN {
           split(previous, p, " ")
+          calm = p[4] == "" ? "-" : p[4]
+          hold = p[5] == "" ? shrink_after : p[5]
+          shrunk = p[6] == "" ? "-" : p[6]
           seconds = now - p[1]
+          # A recreated slice is a new game, so it starts with a fresh hold.
+          if (usage < p[2] || stall < p[3]) { hold = shrink_after; shrunk = "-" }
           # A first pass, a recreated slice or a stepped clock gives no reading.
-          if (previous == "" || seconds <= 0 || usage < p[2] || stall < p[3]) { print n; exit }
+          if (previous == "" || seconds <= 0 || usage < p[2] || stall < p[3]) { print n, now, usage, stall, "-", hold, shrunk; exit }
           busy = (usage - p[2]) / 1e6 / seconds / n
           waiting = 100 * (stall - p[3]) / 1e6 / seconds
-          if ((busy > grow_busy || waiting > grow_waiting) && n < max) n++
-          else if (n > min && busy * n / (n - 1) < shrink_busy) n--
-          print n
+          if ((busy > grow_busy || waiting > grow_waiting) && n < max) {
+            if (shrunk != "-") {
+              # Growing back within the hold means the shrink took a core the game needed.
+              if (now - shrunk < hold) hold = hold * 2 > shrink_after_max ? shrink_after_max : hold * 2
+              else hold = shrink_after
+            }
+            n++; calm = "-"; shrunk = "-"
+          } else if (n > min && waiting < shrink_waiting && busy * n / (n - 1) < shrink_busy) {
+            if (calm == "-") calm = p[1]
+            if (now - calm >= hold) { n--; calm = "-"; shrunk = now }
+          } else calm = "-"
+          print n, now, usage, stall, calm, hold, shrunk
         }'
     }
 
@@ -358,9 +377,10 @@ writeShellApplication {
 
     # isolate_game <pids>: sizes the game's cores, moves it there and everything else to the rest; a resize overlaps for one pass at most.
     isolate_game() {
-      local n game online rest pid before failed=0 adopted=0
+      local n sized sample game online rest pid before failed=0 adopted=0
       n=$(current_cores)
-      n=$(sized_cores "$n")
+      sized=$(sized_cores "$n")
+      read -r n sample <<<"$sized"
       game=$(first_cores "$n")
       online=$(cat "$cpus/online")
       rest=$(without_cpus "$online" "$game")
@@ -376,6 +396,8 @@ writeShellApplication {
       done
       before=$(fence_of "$games")
       set_fence "$games" game.slice "$game"
+      # Kept only once the game runs on its new cores, so a failed resize is retried rather than remembered.
+      [ -z "$sample" ] || echo "$sample" >"$usage_sample"
       if [ "$adopted" = 1 ] || [ "$before" != "$game" ]; then pin_game "$game"; fi
       join_cache_group || failed=1
       steam_beside_compositor || failed=1

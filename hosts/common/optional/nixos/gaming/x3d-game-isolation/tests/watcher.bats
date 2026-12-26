@@ -51,13 +51,23 @@ isolated_game() {
   playing "$1"
 }
 
-# load <busy cores over the last second> [waiting %]: the game's CPU and stall time since a sample taken a second ago.
+# load <busy cores over the last second> [waiting %] [calm since, hold, last shrink]: the game's CPU and stall time since a sample taken a second ago.
 load() {
   usec=$(awk -v b="$1" 'BEGIN {printf "%d", b * 1e6}')
   stall=$(awk -v w="${2:-0}" 'BEGIN {printf "%d", w * 1e4}')
   echo "usage_usec $((10000000 + usec))" >"$CGROUP_ROOT$session/game.slice/cpu.stat"
   echo "some avg10=0.00 avg60=0.00 avg300=0.00 total=$((5000000 + stall))" >"$CGROUP_ROOT$session/game.slice/cpu.pressure"
-  echo "$(awk -v now="$(date +%s.%N)" 'BEGIN {printf "%.6f", now - 1}') 10000000 5000000" >"$usage_sample"
+  echo "$(awk -v now="$(date +%s.%N)" 'BEGIN {printf "%.6f", now - 1}') 10000000 5000000${3:+ $3}" >"$usage_sample"
+}
+
+# sizing_state: what the watcher remembers between windows: calm since, hold, last shrink.
+sizing_state() {
+  cut -d' ' -f4- "$usage_sample"
+}
+
+# ago <seconds>: the time that many seconds before now.
+ago() {
+  awk -v now="$(date +%s.%N)" -v s="$1" 'BEGIN {printf "%.6f", now - s}'
 }
 
 game_exited() {
@@ -250,6 +260,111 @@ $(fences 2-3,6-7)"
 systemctl --user set-property --runtime game.slice AllowedCPUs=0,4
 taskset -a -pc 0,4 100
 $(fences 1-3,5-7)"
+  [[ "$(sizing_state)" == "- 1 "[0-9]* ]]
+}
+
+@test "gives a core back after a calm that began windows ago and outlasted the hold" {
+  isolated_game 100 0-1,4-5 2-3,6-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 0.5 0 "$(ago 40) 30 -"
+
+  run "$watcher" reconcile
+
+  assert_success
+  run grep -c 'game.slice AllowedCPUs=0,4' "$CALLS"
+  assert_output 1
+}
+
+@test "keeps its cores while its threads still wait, however idle those cores run" {
+  isolated_game 100 0-1,4-5 2-3,6-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 0.5 3.00 "1 1 -"
+
+  run "$watcher" reconcile
+
+  assert_success
+  assert_calls ""
+  [ "$(sizing_state)" = "- 1 -" ]
+}
+
+@test "gives a core back only once the load has stayed low for the whole hold" {
+  isolated_game 100 0-1,4-5 2-3,6-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 0.5 0 "- 30 -"
+  window_start=$(cut -d' ' -f1 "$usage_sample")
+
+  run "$watcher" reconcile
+
+  assert_success
+  assert_calls ""
+  [ "$(sizing_state)" = "$window_start 30 -" ]
+}
+
+@test "waits twice as long before the next shrink when the game grows back within the hold" {
+  isolated_game 100 0,4 1-3,5-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 1.5 0 "- 2 $(ago 0)"
+
+  run "$watcher" reconcile
+
+  assert_success
+  run grep -c 'game.slice AllowedCPUs=0-1,4-5' "$CALLS"
+  assert_output 1
+  [ "$(sizing_state)" = "- 4 -" ]
+}
+
+@test "never waits longer than the longest hold before a shrink" {
+  isolated_game 100 0,4 1-3,5-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 1.5 0 "- 6 $(ago 0)"
+
+  run "$watcher" reconcile
+
+  assert_success
+  [ "$(sizing_state)" = "- 8 -" ]
+}
+
+@test "goes back to the shortest hold once a shrink outlasted it" {
+  isolated_game 100 0,4 1-3,5-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 1.5 0 "- 4 $(ago 100)"
+
+  run "$watcher" reconcile
+
+  assert_success
+  [ "$(sizing_state)" = "- 1 -" ]
+}
+
+@test "keeps the hold when the game grows with no shrink to undo" {
+  isolated_game 100 0,4 1-3,5-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 1.5 0 "- 2 -"
+
+  run "$watcher" reconcile
+
+  assert_success
+  [ "$(sizing_state)" = "- 2 -" ]
+}
+
+@test "remembers nothing of a resize the game's slice did not take" {
+  isolated_game 100 0,4 1-3,5-7
+  "$watcher" reconcile
+  : >"$CALLS"
+  load 1.5 0 "- 2 -"
+  before=$(cat "$usage_sample")
+  export SYSTEMCTL_FAIL_UNIT=game.slice
+
+  run "$watcher" reconcile
+
+  assert_failure
+  [ "$(cat "$usage_sample")" = "$before" ]
 }
 
 @test "decides nothing on less load history than the sizing window" {
@@ -296,12 +411,13 @@ $(fences 1-3,5-7)"
   "$watcher" reconcile
   : >"$CALLS"
   load 0.5
-  echo "$(date +%s.%N) 99999999999 5000000" >"$usage_sample"
+  echo "$(ago 1) 99999999999 5000000 - 8 123" >"$usage_sample"
 
   run "$watcher" reconcile
 
   assert_success
   assert_calls ""
+  [ "$(sizing_state)" = "- 1 -" ]
 }
 
 @test "splits the system again when only part of an earlier split took" {

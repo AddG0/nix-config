@@ -222,3 +222,23 @@ ran 2%, and the headset UI lagged. `vrcompositor` and Steam-launched overlays
 (WayVR) already lived in the Steam client's scope. Eye tracking (Baballonia,
 the camera reader) stays fenced: it costs about two cores and doesn't pace
 frames.
+
+## Addendum: shrinking waits for calm (2026-12-25)
+
+Cyberpunk 2077 resized ~460 times in an hour, mostly between 6 and 7 cores. At 6
+its threads waited 5–6% of the time, so it grew; at 7 it ran ~55% busy, so the
+shrink rule, which ignored waiting, took the core straight back. Measurements
+and prior art: [research.md](research.md). A core now goes back only when:
+
+- the game would stay under 70% busy without it **and** its threads wait less
+  than 1% (`shrinkWaiting`), leaving a gap between 1% and the 5% grow threshold;
+- that has held for 60 s since the last resize (`shrinkAfter`);
+- the hold doubles, up to 10 min (`shrinkAfterMax`), when the game grows back
+  within the hold after a shrink, so a game whose load sits on the edge settles
+  instead of flipping; a shrink that outlasts its hold resets it to 60 s.
+
+Growth is unchanged: one core per 5 s window. The watcher keeps the calm start,
+the hold and the time of the last shrink in its usage file beside the load
+sample, and writes it only once the game's slice took the new cores, so a
+failed resize is retried rather than remembered. A recreated slice (a new
+game) starts over at 60 s.

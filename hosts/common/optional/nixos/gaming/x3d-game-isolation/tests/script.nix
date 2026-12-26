@@ -142,6 +142,8 @@ in
         retryFailedAfter = 1;
         sizeEvery = 1;
         sizeWindow = 1;
+        shrinkAfter = 1;
+        shrinkAfterMax = 8;
       }
       // fixtureRoots);
   }
