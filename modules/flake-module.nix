@@ -79,7 +79,7 @@ in {
             ./home/lnav.nix
             (importWithLocal ./home/nixos/rlbot.nix)
             ./home/nixos/services/gpu-screen-recorder.nix
-            ./home/nixos/services/hass-agent.nix
+            ./home/nixos/services/hass-agent
             ./home/prismlauncher
             self.homeModules.claude-code
             self.homeModules.code-assistant-profiles

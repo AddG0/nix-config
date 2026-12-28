@@ -17,9 +17,42 @@
 #   4. (Optional) Keep running without being logged in
 #        sudo loginctl enable-linger $USER
 #
-#   5. (Optional) Enable MQTT controls — volume, suspend, lock, custom buttons
-#        go-hass-agent config --mqtt-server=tcp://broker:1883
+#   5. MQTT controls (volume, suspend, lock, the buttons below) connect as
+#      the host's broker user, with its password at hass-agent/mqtt/<host> in
+#      the user's personal.yaml.
 #
-_: {
-  services.hassAgent.enable = true;
+{
+  config,
+  inputs,
+  lib,
+  ...
+}: let
+  dpms = lib.getExe config.desktop.session.dpmsCommand;
+  host = config.hostSpec.hostName;
+  mqttPassword = "hass-agent/mqtt/${host}";
+in {
+  sops.secrets.${mqttPassword}.sopsFile = "${inputs.nix-secrets}/users/${config.home.username}/personal.yaml";
+
+  systemd.user.services.hass-agent.Unit.After = ["sops-nix.service"];
+
+  services.hassAgent = {
+    enable = true;
+    mqtt = {
+      server = "ssl://mqtt.${config.hostSpec.domain}:8883";
+      user = host;
+      passwordFile = config.sops.secrets.${mqttPassword}.path;
+    };
+    buttons = [
+      {
+        name = "Displays off";
+        exec = "${dpms} off";
+        icon = "mdi:monitor-off";
+      }
+      {
+        name = "Displays on";
+        exec = "${dpms} on";
+        icon = "mdi:monitor";
+      }
+    ];
+  };
 }
