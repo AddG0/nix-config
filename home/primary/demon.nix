@@ -115,6 +115,8 @@ in {
   };
 
   wayland.windowManager.hyprland.settings = {
+    # Auto picks software cursors on NVIDIA with the iGPU's edge output, and a visible one drops direct scanout.
+    cursor.no_hardware_cursors = 0;
     device = [
       {
         name = "wch.cn-touchscreen";
