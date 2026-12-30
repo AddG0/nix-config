@@ -1,3 +1,4 @@
+# Dolphin for Wayland compositors: Places sidebar, Stylix glass and KDE file-manager defaults.
 {
   pkgs,
   config,
@@ -17,9 +18,7 @@
   '';
   withGlass = config.stylix.enable && config.qt.style.name == "kvantum" && appOpacity < 1;
 
-  # Re-asserted on every rebuild, so Dolphin can't persist GUI reordering of the
-  # Places sidebar. No plasma-manager option for it yet
-  # (nix-community/plasma-manager#330), hence the hand-built XBEL.
+  # Hand-built XBEL (bookmark XML) until plasma-manager can set Places (nix-community/plasma-manager#330); GUI reordering won't persist.
   places =
     [
       {
@@ -147,7 +146,7 @@
   '';
 
   dolphinDeps = with pkgs.kdePackages; [
-    kio
+    kio # KDE's file and network access layer
     kdf # free-space bar / disk usage in the status area
     kio-fuse # mounts remote KIO locations as FUSE so non-KIO apps can open them
     kio-extras # extra protocol workers, incl. sftp:// / smb:// / mtp://
@@ -190,7 +189,6 @@ in {
   };
 
   config = {
-    # 1) Make Dolphin your default file manager
     xdg.mimeApps = {
       defaultApplications = {
         "inode/directory" = "org.kde.dolphin.desktop";
@@ -204,10 +202,9 @@ in {
       };
     };
 
-    # 2) Fix for empty "Open With" menu under Hyprland
+    # Without it, "Open With" is empty under Hyprland.
     xdg.configFile."menus/applications.menu".source = "${pkgs.kdePackages.plasma-workspace}/etc/xdg/menus/plasma-applications.menu";
 
-    # 3) Drop in our "Extract Here" service menu
     xdg.configFile."kservices5/ServiceMenus/extracthere.desktop".text = extractHereDesktop;
 
     # Plasma owns kdeglobals where it is installed, and its icon theme follows stylix there.

@@ -1,4 +1,4 @@
-# Raspberry Pi 4 Model B booting the mainline kernel from an SD image: `just flash <host>` builds and writes it.
+# Raspberry Pi 4 Model B booting the mainline kernel from an SD image: `just install flash <host>` builds and writes it.
 {
   inputs,
   lib,
@@ -24,8 +24,7 @@
   # sd-image-aarch64 pulls in profiles/base, which enables ZFS and its kernel module build.
   boot.supportedFilesystems.zfs = lib.mkForce false;
 
-  # FLAKE-UPDATE: drop once nixpkgs reads partNum from /sys/class/block (NixOS/nixpkgs#554294).
-  # util-linux 2.42 pads lsblk's MAJ:MIN, so the stock script hands sfdisk "2  " and the root never grows.
+  # FLAKE-UPDATE: drop once nixpkgs reads partNum from /sys/class/block (NixOS/nixpkgs#554294); util-linux 2.42 pads lsblk's MAJ:MIN, so sfdisk gets "2  " and the root never grows.
   systemd.services.expand-root-partition.script = lib.mkForce ''
     rootPart=$(${lib.getExe' pkgs.util-linux "findmnt"} -n -o SOURCE /)
     bootDevice=$(${lib.getExe' pkgs.util-linux "lsblk"} -npo PKNAME "$rootPart")

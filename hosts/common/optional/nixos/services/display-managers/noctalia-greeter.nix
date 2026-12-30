@@ -1,8 +1,4 @@
-# noctalia-greeter on greetd as the login screen, matching the Noctalia shell and hyprlock.
-#
-# Cursor, palette and font come from stylix and the output layout from the host's
-# display.monitors. On an OLED host it goes hyprlock's OLED way: black, the password
-# field alone for the primary user, and the panel blanked when idle.
+# noctalia-greeter on greetd, styled from stylix and laid out from display.monitors; OLED hosts get hyprlock's black, blanking look.
 {
   inputs,
   config,

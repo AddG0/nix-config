@@ -1,4 +1,4 @@
-# Fullscreens each game window as it opens, on the primary monitor, under Hyprland, niri and Plasma, leaving splash screens and launchers be. Recorded behaviour and design: docs/work/game-windows/research.md.
+# Fullscreens each new game window on the primary monitor, sparing splashes and launchers; see docs/work/game-windows/research.md.
 {
   config,
   lib,
@@ -52,8 +52,7 @@ in {
   # A splash it leaves floating opens mid-monitor, not at a stale spot off-screen in the VR layout.
   wayland.windowManager.hyprland.settings.windowrule = [
     "center 1, match:tag game, match:float 1"
-    # Games in their own windowed mode unfullscreen themselves seconds after the policy fullscreens them (Overwatch did).
-    # Not gamescope: with its -f request ignored it unmaps its window right after mapping it (Mini Motorways).
+    # Windowed-mode games unfullscreen themselves; gamescope unmaps when its -f is ignored.
     "suppress_event fullscreen, match:tag game, match:class negative:^(gamescope)$"
   ];
 

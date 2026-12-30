@@ -1,12 +1,4 @@
-# Spec-driven development addon
-#
-# Phases:
-#   00-steering       — project context setup (product.md, tech.md, structure.md)
-#   01-discovery      — interview & requirements gathering
-#   02-spec           — spec creation pipeline with validation gates
-#   03-implementation — TDD cycle (RED/GREEN/BLUE) & task execution
-#   04-quality        — review, validation, acceptance testing, mutation testing
-#   05-bugs           — structured bug reporting & fixing
+# Spec-driven development: steering, discovery, spec, implementation, quality and bug phases.
 {pkgs, ...}: let
   mkHook = name: inputs:
     pkgs.writeShellApplication {
@@ -116,8 +108,7 @@ in {
         }
       ];
 
-      # Note: PostCompact is not a valid hook event. Post-compaction context
-      # restoration is handled via SessionStart with matcher="compact" above.
+      # PostCompact hooks can't add context, so SessionStart matcher="compact" restores it.
     };
   };
 }

@@ -9,10 +9,9 @@
   bakkesLauncher,
   requireFile,
 }: {
-  # Rocket League has a linux build, but it's not maintained so we need to use the windows version
+  # The native Linux build is unmaintained.
   rocket-league.compatTool = defaultCompatTool;
-  # Inert unless Steam's "Anti-Cheat Disabled" launch option is selected — a
-  # manual choice; BakkesMod cannot inject into the EAC executable.
+  # BakkesMod (Rocket League mod loader) can't inject into the EAC exe, so it is inert unless Steam's "Anti-Cheat Disabled" launch option is chosen.
   rocket-league.wrappers = [(requireController "Rocket League") gamemoderun] ++ bakkesLauncher;
   portal-2 = {
     # I had multiplayer issues with the linux version. So I'm using the windows version.
@@ -29,9 +28,7 @@
   # Steam's appinfo lists Linux but ships no Linux depot, so it installs nothing.
   ark-survival-evolved.compatTool = defaultCompatTool;
 
-  # Gamescope wrap: HZD's native fullscreen on Linux/Proton is broken
-  # (wrong resolution, multi-monitor misbehavior, alt-tab loss).
-  # Gamescope forces a sane fullscreen surface and fixes it.
+  # HZD's own fullscreen under Proton is broken: wrong resolution, multi-monitor trouble, lost on alt-tab.
   horizon-zero-dawn.wrappers = [gamemoderun] ++ gamescope;
 
   repo.wrappers = [gamemoderun] ++ gamescope;

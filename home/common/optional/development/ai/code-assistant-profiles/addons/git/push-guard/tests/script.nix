@@ -1,5 +1,4 @@
-# The push guard's hook, wrapper and shim, run against real git; the cases
-# live in the .bats files beside this.
+# Push guard hook, wrapper and shim against real git; cases in the .bats files beside this.
 {
   harness,
   lib,

@@ -1,3 +1,4 @@
+# First-run and upgrade setup for the panel: its .env, key, migrations and caches in the state dir.
 {
   pkgs,
   php,
@@ -5,9 +6,7 @@
 }: let
   appRoot = "${cfg.package}/share/php/pterodactyl-panel";
 
-  # Non-secret config, rendered declaratively. APP_KEY is appended at runtime
-  # so the secret never enters the Nix store. APP_*_CACHE relocate Laravel's
-  # compiled caches off the read-only store into writable state.
+  # APP_KEY is appended at runtime to keep it out of the store; APP_*_CACHE move Laravel's caches to writable state.
   envTemplate = pkgs.writeText "pterodactyl-env" ''
     APP_ENV=production
     APP_DEBUG=false

@@ -1,7 +1,4 @@
-# My credential policy: the order my keys are offered in, and which hosts get
-# my agent forwarded to them. Every host gets it, because the agent follows me
-# over `ssh -A` and the order should not change with where I am sitting.
-# Its sibling home/common/core/ssh is shared by every user on the machine.
+# My ssh credential policy: key order and agent forwarding to every host; home/common/core/ssh is the shared half.
 {
   config,
   lib,
@@ -35,10 +32,7 @@
 in {
   programs.ssh.settings =
     {
-      # Mine, then whatever else the agent holds. Never a deny, the forges
-      # aside: a host that knows any of my keys gets in. IdentityFile accumulates across
-      # matching blocks, so a block naming its own key is tried ahead of this
-      # one rather than instead of it.
+      # IdentityFile accumulates across matches, so a block naming its own key is tried ahead of this one.
       "*".IdentityFile = "~/.ssh/primary.pub";
 
       # Stable attr name for DAG ordering; the real pattern is in the header.

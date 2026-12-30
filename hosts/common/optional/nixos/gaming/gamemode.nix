@@ -1,3 +1,4 @@
+# GameMode (Feral's tweaks while a game runs) with start/end scripts that switch power profiles to performance and restore them after.
 {
   pkgs,
   config,
@@ -51,19 +52,7 @@
     '';
   });
 in {
-  # Allow gamemode's privileged helpers to run without a polkit prompt.
-  #
-  # gamemode ships a polkit rule that grants members of the `gamemode` group
-  # passwordless pkexec for its helpers:
-  #   - gpuclockctl   — applies GPU clock/mem/fan offsets (gpu.* settings)
-  #   - cpugovctl     — switches the CPU governor to `performance`
-  #   - cpucorectl    — toggles SMT / per-core enable
-  #   - procsysctl    — flips kernel sysctls (e.g. split_lock_mitigate)
-  #
-  # Without group membership these all fail with `pkexec: Not authorized`
-  # and gamemode logs errors on every game launch. The user-space parts of
-  # gamemode (renice, ioprio, SCHED_ISO, screensaver inhibit) work fine
-  # without this — group membership only unlocks the root-gated helpers.
+  # Without the gamemode group its root helpers (GPU clocks, governor, SMT, sysctls) fail with `pkexec: Not authorized` on every launch.
   users.users = lib.genAttrs config.hostSpec.users (_: {extraGroups = ["gamemode"];});
 
   # Per-game opt-in: add `gamemoderun %command%` to the game's Steam launch options.

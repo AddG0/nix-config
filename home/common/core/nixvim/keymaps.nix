@@ -1,8 +1,7 @@
+# Editor-wide nvim keymaps; plugin-specific maps live with their plugins.
 {
-  # LazyVim-style core keymaps. Plugin-specific maps live with their plugins.
   keymaps = [
-    # ── Motion ── (LazyVim default: move by display line when no count, so
-    # j/k navigate wrapped lines naturally — handy in markdown/prose.)
+    # Motion: display lines without a count, so j/k walk wrapped prose
     {
       mode = ["n" "x"];
       key = "j";
@@ -44,8 +43,7 @@
       };
     }
 
-    # ── Window navigation (vim-tmux-navigator) ──
-    # Falls back to a plain window move when there's no tmux pane that way.
+    # Window navigation: plain window move when no tmux pane is that way
     {
       mode = "n";
       key = "<C-h>";
@@ -75,7 +73,7 @@
       options.silent = true;
     }
 
-    # ── Window resize ──
+    # Window resize
     {
       mode = "n";
       key = "<C-Up>";
@@ -101,7 +99,7 @@
       options.desc = "Increase window width";
     }
 
-    # ── Buffers ──
+    # Buffers
     {
       mode = "n";
       key = "<S-h>";
@@ -121,7 +119,7 @@
       options.desc = "Delete buffer";
     }
 
-    # ── Move lines (Alt+j/k) ──
+    # Move lines (Alt+j/k)
     {
       mode = "n";
       key = "<A-j>";
@@ -147,7 +145,7 @@
       options.desc = "Move selection up";
     }
 
-    # ── Editing quality-of-life ──
+    # Editing quality-of-life
     {
       mode = "n";
       key = "<esc>";
@@ -189,7 +187,7 @@
       action = ">gv";
     }
 
-    # ── Buffers (extra) ──
+    # Buffers (extra)
     {
       mode = "n";
       key = "[b";
@@ -221,7 +219,7 @@
       options.desc = "Delete buffer (:bd)";
     }
 
-    # ── Diagnostics navigation (vim.diagnostic.jump, nvim 0.11+) ──
+    # Diagnostics navigation (vim.diagnostic.jump, nvim 0.11+)
     {
       mode = "n";
       key = "<leader>cd";
@@ -265,7 +263,7 @@
       options.desc = "Prev warning";
     }
 
-    # ── Quickfix / location list ──
+    # Quickfix / location list
     {
       mode = "n";
       key = "]q";
@@ -291,11 +289,7 @@
       options.desc = "Location list (Trouble)";
     }
 
-    # ── Windows ──
-    # Terminal-aware splits: a plain split of a terminal window would show the
-    # same buffer (one pty) in both panes, so keystrokes mirror. When the
-    # current buffer is a terminal, spawn a fresh independent terminal in the
-    # new pane instead; file buffers split as normal.
+    # Windows: splitting a terminal opens a fresh one, since a shared pty mirrors keystrokes
     {
       mode = "n";
       key = "<leader>-";
@@ -339,7 +333,7 @@
       options.desc = "Maximize window (zoom)";
     }
 
-    # ── Tabs ──
+    # Tabs
     {
       mode = "n";
       key = "<leader><tab><tab>";
@@ -395,7 +389,7 @@
       options.desc = "Rename tab";
     }
 
-    # ── Buffers / misc ──
+    # Buffers / misc
     {
       mode = "n";
       key = "<leader>`";
@@ -409,7 +403,7 @@
       options.desc = "Keywordprg (help under cursor)";
     }
 
-    # ── UI toggles (Snacks.toggle) ──
+    # UI toggles (Snacks.toggle)
     {
       mode = "n";
       key = "<leader>uw";
@@ -517,7 +511,7 @@
       options.desc = "Inspect treesitter tree";
     }
 
-    # ── Misc ──
+    # Misc
     {
       mode = "n";
       key = "<leader>ur";
@@ -531,8 +525,7 @@
       options.desc = "New file";
     }
 
-    # marks.nvim-style delete verb: dm<space> clears the buffer's marks,
-    # dm{a-z} deletes one. dm reads the next key rather than binding dma..dmz.
+    # marks.nvim-style: dm<space> clears the buffer's marks, dm{a-z} deletes one.
     {
       mode = "n";
       key = "dm";

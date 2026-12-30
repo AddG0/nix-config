@@ -4,9 +4,7 @@
   ...
 }:
 lib.mkIf config.languages.gotmpl.enable {
-  # Neovim maps `.tmpl` to the generic `template` ft, which has no highlighting.
-  # The outer language comes from the name before `.tmpl`: `values.yaml.tmpl`
-  # injects YAML around the {{ }} actions, `alert-message.tmpl` injects nothing.
+  # Neovim gives `.tmpl` the unhighlighted `template` ft; the language around the {{ }} comes from the name before `.tmpl`.
   extraConfigLua = ''
     vim.filetype.add({ extension = { tmpl = "gotmpl" } })
     vim.treesitter.query.add_directive("inject-go-tmpl!", function(_, _, source, _, metadata)

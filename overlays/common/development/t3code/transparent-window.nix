@@ -1,10 +1,4 @@
-# Makes t3code's main window transparent, so a theme whose chrome color carries
-# alpha shows the blurred desktop behind it with the text still solid.
-# Window opacity rules can't do that: they fade the text too.
-#
-# Drop once upstream offers a transparent window setting (#51446 was closed as not planned).
-#
-# Patched in `unwrapped`: see README.md.
+# A transparent main window so an alpha theme shows the blur; a window opacity rule would fade the text too (upstream #51446 not planned). Patched in `unwrapped`: see README.md.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 

@@ -1,3 +1,4 @@
+# zsh completion for the `claude` wrapper, offering the declared profiles.
 {
   cfg,
   lib,

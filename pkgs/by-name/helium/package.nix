@@ -1,3 +1,4 @@
+# The AppImage of Helium, a privacy-focused Chromium browser, wrapped with its desktop entry and icon.
 {
   lib,
   appimageTools,

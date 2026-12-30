@@ -1,8 +1,7 @@
 {pkgs, ...}: {
-  # general packages related to wayland
   environment.systemPackages = [
-    pkgs.waypaper # wayland packages(nitrogen analog for wayland)
+    pkgs.waypaper # GUI wallpaper picker
     pkgs.awww # backend wallpaper daemon required by waypaper
-    pkgs.wl-clipboard # Command-line copy/paste utilities for Wayland
+    pkgs.wl-clipboard # wl-copy and wl-paste
   ];
 }

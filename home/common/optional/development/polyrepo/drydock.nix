@@ -1,3 +1,4 @@
+# drydock, a live dashboard of uncommitted and unpushed work across the ghq clones, with one alias per view.
 {
   config,
   lib,
@@ -51,8 +52,7 @@ in {
       };
       ui =
         {
-          # Open on repos holding my work; `behind` is left off because after a
-          # fetch every dormant clone is behind, which only means "needs a pull".
+          # Not `behind`: after a fetch every dormant clone is behind.
           default_filters = ["dirty" "unpushed" "no-upstream" "in-progress" "conflicted" "detached"];
           default_sort = "group";
           # No release columns: nothing here is released from a local checkout.

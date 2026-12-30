@@ -1,6 +1,4 @@
-# Builds the watcher script for a single player. Pure (no module/config
-# dependency) so tests/playerctl-rules.bats can run it directly with a stub
-# playerctl. `package` and `audioTools` (pactl + jq) only seed the script's PATH.
+# The watcher script for one player, pure so tests can run it with a stub playerctl.
 {
   lib,
   writeShellApplication,
@@ -18,10 +16,7 @@
   holdsMute = isMute || isSkip;
   announces = isSkip && pcfg.announcedTrack != null;
 
-  # Append the trackid to the watched format: playerctl --follow suppresses
-  # repeats of identical output, so two back-to-back tracks with the same
-  # artist/title (e.g. Spotify's "DJ X - Up next" segments) would collapse into
-  # one event. The trackid keeps them distinct; it is stripped before matching.
+  # --follow drops repeated output, so the trackid keeps same-titled tracks (Spotify DJ X segments) apart; stripped before matching.
   followFmt = "${pcfg.format}\t{{mpris:trackid}}";
   progressFmt = "{{mpris:trackid}}\t{{position}}\t{{mpris:length}}";
   # Status makes a resume an event: pausing changes no metadata, and Spotify drops its stream while paused.
@@ -30,8 +25,7 @@
   # A stderr line (visible in the service journal), compiled out unless debug.
   dbg = msg: lib.optionalString debug ''echo "playerctl-rule-dbg[$PLAYER]: ${msg}" >&2'';
 
-  # Connect mirrors the active device's track into every client's MPRIS; act only where audio plays.
-  # Polled up to 12s: after quick skips a DJ segment stays corked while loading (seen for 1.6s).
+  # Connect mirrors tracks into every client's MPRIS, so act only where audio plays; polled up to 12s for corked DJ segments.
   localGate = ''
     playing_here() {
       local i r
@@ -168,8 +162,7 @@
       }
     '';
 
-  # $tid keys the segment; --follow replays the transitions we skip through as
-  # fresh events, so ignore any we have already acted on.
+  # --follow replays skipped transitions as fresh events; $tid keys each segment so it is acted on once.
   skipMatch = ''
     tid=''${raw#*$'\t'}
     if [ -n "''${skipped[$tid]:-}" ]; then

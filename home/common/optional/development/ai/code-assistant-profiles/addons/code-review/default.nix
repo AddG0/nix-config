@@ -1,3 +1,4 @@
+# Code-review addon: reviewer agents, review rule and review skills.
 {
   lib,
   inputs,

@@ -1,3 +1,4 @@
+# ClickUp desktop recoloured from Stylix through a preload script, plus its MCP server for code assistants.
 {
   config,
   pkgs,
@@ -90,8 +91,7 @@
   dataTables = ":is(cu-dashboard-table.dashboard-router-outlet, cu-my-work-core, cu-connections-page)";
   itemHubs = ":is(cu-view-item-hub-docs, cu-view-item-hub-dashboards, cu-view-item-hub-whiteboards, cu-view-item-hub-forms, cu-view-item-hub-clips)";
 
-  # Glass layers, applied only when the window is translucent. By selector, not token: background-main also paints modals, popovers and tiles, which stay opaque.
-  # The app shell and pane chrome.
+  # Glass by selector, not token: background-main also paints modals, popovers and tiles.
   shellGlass = ''
     html { background: transparent !important; }
     body { background: ${glass c.base00} !important; }

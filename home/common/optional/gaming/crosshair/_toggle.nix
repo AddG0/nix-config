@@ -1,22 +1,13 @@
 # `wlcrosshair-toggle-here`: show the crosshair on the focused monitor, or quit it.
-# focusedOutput: shell that prints the focused monitor's connector name; each compositor supplies its own.
+# focusedOutput: command that prints the focused monitor's connector name; each compositor supplies its own.
 {
   lib,
   pkgs,
   customPkgs,
   focusedOutput,
 }: let
-  # Cyan plus with a 2-pixel black outline, no centre dot. 64x64 PNG.
-  # Arms 4 thick, 10 long, 6-pixel gap from centre on each side.
-  # Nearest-neighbour blit: draw at the on-screen `size` or arms come out uneven.
-  # Even canvas and even arm thickness: the sprite's centre falls on a pixel
-  # boundary, which is where the compositor centres it on an even-width output.
-  # The outline is what carries contrast where the arms match the background —
-  # Overwatch's blue team outlines, skyboxes and water all sit near cyan.
-  # #00E0E0 instead of pure #00FFFF: on the 10-bit HDR pipeline the per-
-  # channel sRGB→wide-gamut conversion of max-value channels at 2-pixel
-  # widths splits into visible RGB fringing. Keeping the lit channels below
-  # max (E0, not FF) avoids the chromatic split.
+  # Cyan plus, outlined black to show on cyan scenes; even sizes centre it on a pixel boundary, #00E0E0 not #00FFFF avoids HDR colour fringing.
+  # Draw it at the on-screen `size`: scaling is nearest-neighbour, so arms come out uneven otherwise.
   crosshair =
     pkgs.runCommand "crosshair.png" {
       nativeBuildInputs = [pkgs.imagemagick];
@@ -40,10 +31,7 @@
 
   image = "${crosshair}";
 
-  # Show the crosshair on the focused monitor.
-  # - No config change → quit the daemon (next press starts it again).
-  # - Config change (monitor / image path / size) → rewrite config, reload
-  #   (rebinds the layer surface and reloads image), force visible.
+  # Unchanged config quits the daemon; a changed one rewrites, reloads and forces visible.
   toggle = pkgs.writeShellApplication {
     name = "wlcrosshair-toggle-here";
     runtimeInputs = with pkgs; [customPkgs.wlcrosshair coreutils procps util-linux];

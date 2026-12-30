@@ -1,3 +1,4 @@
+# Option `programs.codex.writableConfig`: config files Codex can save into, with the declared settings merged in at activation.
 {
   config,
   lib,

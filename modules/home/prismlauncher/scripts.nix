@@ -1,6 +1,5 @@
-# Shell scripts for Prism Launcher module
+# Activation shell snippets for Prism Launcher (Minecraft): orphan cleanup, instance groups, the running guard, instance and server setup.
 {pkgs}: {
-  # Cleanup orphaned instances
   mkCleanupScript = {
     prismDir,
     managedInstancesStr,
@@ -29,7 +28,6 @@
     fi
   '';
 
-  # Update instance groups
   mkUpdateGroupsScript = {
     prismDir,
     instGroupsJson,
@@ -56,8 +54,7 @@
     fi
   '';
 
-  # Prism rewrites instance.cfg wholesale from memory, so writes under a live
-  # launcher get reverted. Sets $prismSkip=1 when the caller should skip them.
+  # Prism rewrites instance.cfg from memory, so writes under a live launcher revert; sets $prismSkip=1.
   mkRunningGuard = {mode}: let
     procps = "${pkgs.procps}/bin";
     # The game runs as a java child, so match the launcher's own binary exactly.
@@ -103,7 +100,6 @@
       fi
     '';
 
-  # Setup individual instance
   mkInstanceSetup = {
     name,
     prismDir,
@@ -129,10 +125,7 @@
     ${serversSetupScript}
   '';
 
-  # Sync declared servers into an instance's servers.dat. servers.dat is writable
-  # game state (Minecraft rewrites it), so it's created here rather than symlinked.
-  # The state file tracks module-managed addresses; guard on it so an emptied list
-  # still runs once to clean up, but untouched instances are skipped.
+  # servers.dat is game state Minecraft rewrites, so it is written, not linked; the state file lets an emptied list clean up once.
   mkServersSetupScript = {
     prismDir,
     instanceName,

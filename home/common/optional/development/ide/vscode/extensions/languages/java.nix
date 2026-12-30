@@ -1,6 +1,6 @@
+# VS Code fragment: Java, Spring and Gradle extensions and settings.
 {pkgs, ...}: {
-  # All Java extensions must use -release to avoid OSGi bundle version conflicts
-  # They're released together as a pack and have interdependent bundles
+  # -release throughout: the pack's interdependent OSGi bundles conflict otherwise.
   extensions = [
     pkgs.vscode-marketplace-release.redhat.java
     pkgs.vscode-marketplace-release.vscjava.vscode-java-debug
@@ -37,8 +37,7 @@
     "java.import.gradle.home" = "${pkgs.gradle}";
     "maven.executable.path" = "${pkgs.maven}/bin/mvn";
 
-    # JDT Language Server memory/performance settings
-    # Clear JAVA_TOOL_OPTIONS to prevent direnv interference
+    # Heap and GC for jdtls, the Eclipse Java language server behind the redhat extension.
     "java.jdt.ls.vmargs" = "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Xmx2G -Xms512m";
     "java.configuration.updateBuildConfiguration" = "automatic";
     "java.debug.settings.hotCodeReplace" = "auto";
@@ -49,8 +48,7 @@
     "java.codeGeneration.hashCodeEquals.useJava7Objects" = true;
     "java.codeGeneration.toString.template" = "\${object.className} {\${member.name()}=\${member.value}, \${otherMembers}}";
 
-    # Exclude directories from Java project import
-    # .direnv contains Nix store symlinks that cause read-only filesystem errors
+    # .direnv's store symlinks cause read-only filesystem errors.
     "java.import.exclusions" = [
       "**/node_modules/**"
       "**/.metadata/**"

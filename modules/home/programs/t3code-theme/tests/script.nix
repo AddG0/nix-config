@@ -1,5 +1,4 @@
-# Drives the real generated boot script against a localStorage stub — otherwise
-# the only signal is whether t3code happens to come up themed.
+# Runs the real boot script against a localStorage stub.
 {
   pkgs,
   lib,

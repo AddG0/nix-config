@@ -1,3 +1,4 @@
+# azuree's NVIDIA GPU on the proprietary driver.
 {
   pkgs,
   inputs,
@@ -5,17 +6,14 @@
   ...
 }: {
   # https://medium.com/@notquitethereyet_/gaming-on-nixos-%EF%B8%8F-f98506351a24
-
   imports = [
     inputs.hardware.nixosModules.common-gpu-nvidia
   ];
 
-  # Enable OpenGL
   hardware.graphics = {
     enable = true;
   };
 
-  # Load nvidia driver for Xorg and Wayland
   services.xserver.videoDrivers = ["nvidia"];
 
   boot.kernelParams = [
@@ -23,29 +21,17 @@
   ];
 
   hardware.nvidia = {
-    # Modesetting is required.
     modesetting.enable = true;
 
-    # Nvidia power management. Experimental, and can cause sleep/suspend to fail.
-    # Enable this if you have graphical corruption issues or application crashes after waking
-    # up from sleep. This fixes it by saving the entire VRAM memory to /tmp/ instead
-    # of just the bare essentials.
+    # Turn on if apps crash or graphics corrupt after sleep: it saves all of VRAM, but is experimental and can break suspend.
     powerManagement.enable = false;
 
-    # Fine-grained power management. Turns off GPU when not in use.
-    # Experimental and only works on modern Nvidia GPUs (Turing or newer).
+    # Turns the GPU off when unused; experimental, needs Turing or newer.
     powerManagement.finegrained = false;
 
-    # Use the NVidia open source kernel module (not to be confused with the
-    # independent third-party "nouveau" open source driver).
-    # Support is limited to the Turing and later architectures. Full list of
-    # supported GPUs is at:
-    # https://github.com/NVIDIA/open-gpu-kernel-modules#compatible-gpus
-    # Only available from driver 515.43.04+
+    # NVIDIA's open kernel module (not nouveau) needs Turing or newer: https://github.com/NVIDIA/open-gpu-kernel-modules#compatible-gpus
     open = false;
 
-    # Enable the Nvidia settings menu,
-    # accessible via `nvidia-settings`.
     nvidiaSettings = true;
 
     prime = {
@@ -53,7 +39,6 @@
       offload.enable = false;
     };
 
-    # Optionally, you may need to select the appropriate driver version for your specific GPU.
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
 
@@ -66,12 +51,12 @@
     vdpauinfo
     vulkan-tools
     vulkan-validation-layers
-    libvdpau-va-gl
+    libvdpau-va-gl # VDPAU on top of VA-API
     egl-wayland
     wgpu-utils
     mesa
     libglvnd
-    nvitop
+    nvitop # htop-like GPU monitor
     libGL
   ];
 }

@@ -30,30 +30,21 @@ in {
     Install.WantedBy = [config.lib.hyprland.sessionUnit];
   };
 
-  # Forza Horizon's XWayland fullscreen-on-map path crashes Hyprland 0.54.3
-  # inside CCompositor::setWindowFullscreenInternal (null deref on the
-  # surface-recycling that happens during X11 Activate). Suppress the
-  # fullscreen request — the game still renders fine windowed-borderless.
-  # mkBefore so `tag +game` sorts ahead of the tag:game consumers in other
-  # modules (e.g. the opacity rule in visuals) — Hyprland applies rules in order.
+  # Forza's XWayland fullscreen-on-map crashes Hyprland 0.54.3; mkBefore so `tag +game` precedes its consumers.
   wayland.windowManager.hyprland.settings.windowrule = lib.mkMerge [
     (lib.mkBefore ([
         "suppress_event fullscreen, match:title ^(Forza Horizon \\d+)$"
-        "suppress_event fullscreen, match:class ^(steam_app_2483190)$"
+        "suppress_event fullscreen, match:class ^(steam_app_2483190)$" # Forza Horizon 6
         # Scrap Mechanic maps its X11 window as a dialog, so Hyprland auto-floats it tiny.
         "float off, match:class ^(steam_app_387990)$"
-        # gamescope's render loop runs off Wayland frame callbacks, which Hyprland
-        # stops sending to windows on an inactive workspace — so the game freezes on
-        # return until a resize kicks it.
+        # Hyprland stops frame callbacks on inactive workspaces, freezing gamescope until a resize.
         "render_unfocused on, match:class ^(gamescope)$"
       ]
       ++ map (class: "tag +game, match:class ${class}") config.gaming.windowClasses
       ++ [
-        # render.direct_scanout = 2 only scans out windows of content type game.
-        # Not gamescope: Hyprland scanning out its buffer directly shows garbage.
+        # direct_scanout = 2 only scans out windows of content type game; gamescope's buffer shows garbage that way.
         "content game, match:tag game, match:class negative:^(gamescope)$"
-        # FLAKE-UPDATE: drop once hy3 pins Hyprland >= 0.57.1 (hyprwm/Hyprland#16013 stops mapping windows maximized, #16732).
-        # Hyprland toggles on unset_maximized, which Wine sends fixed-size windows mapped maximized: ARK's splash flips tiled/floating.
+        # FLAKE-UPDATE: drop once hy3 pins Hyprland >= 0.57.1 (hyprwm/Hyprland#16013, #16732); Wine maps fixed-size windows maximized, and the unset_maximized toggle flips ARK's splash tiled/floating.
         "suppress_event maximize, match:tag game"
       ]))
     # SDR game mode leaves monitors in HDR for windows with this tag.

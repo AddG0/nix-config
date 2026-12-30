@@ -1,3 +1,4 @@
+# direnv with nix-direnv and secret loaders, caching layouts outside project trees.
 {
   config,
   pkgs,

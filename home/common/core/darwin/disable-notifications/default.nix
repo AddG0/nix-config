@@ -10,9 +10,7 @@
     "com.apple.tips"
   ];
 in {
-  # Clears the "Allow Notifications" bit (1 << 25) on each app's com.apple.ncprefs
-  # entry. There is no declarative/MDM-free API for this, so we edit the pref
-  # directly and reassert it each activation in case macOS re-enables it.
+  # No declarative API clears the "Allow Notifications" bit (1 << 25), and macOS may re-set it, so reassert each activation.
   home.activation.disableNotifications = lib.hm.dag.entryAfter ["writeBoundary"] ''
     work="$(${pkgs.coreutils}/bin/mktemp)"
     if /usr/bin/defaults export com.apple.ncprefs "$work" 2>/dev/null \

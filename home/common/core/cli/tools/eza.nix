@@ -1,9 +1,8 @@
+# eza, a modern ls.
 {lib, ...}: {
-  # A modern replacement for ‘ls’
   programs.eza = {
     enable = true;
-    # do not enable aliases in nushell!
-    enableNushellIntegration = false;
+    enableNushellIntegration = false; # its aliases would replace nushell's own ls, which returns a table
     enableZshIntegration = true;
     enableBashIntegration = true;
     git = true;

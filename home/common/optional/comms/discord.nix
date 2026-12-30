@@ -1,3 +1,4 @@
+# Discord with Vencord (a client mod), recoloured from Stylix and glass when application opacity is below 1.
 {
   config,
   lib,

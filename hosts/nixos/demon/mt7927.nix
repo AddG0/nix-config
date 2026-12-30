@@ -1,21 +1,4 @@
-#############################################################
-#
-#  mt7927 - MediaTek MT7927 / MT6639 (Filogic 380) Wi-Fi 7 + Bluetooth
-#
-#  demon's X870E Hero onboard radio (PCI 14c3:6639). Mainline 7.2 drives it;
-#  this builds mt76/mt7925e out-of-tree only for jetm's four AP-mode patches
-#  that aren't upstream yet, plus the MT6639 Wi-Fi+BT firmware extracted from
-#  ASUS's driver package (not in linux-firmware).
-#
-#  Bluetooth is deliberately NOT built here: it's in-tree from 7.1, and
-#  btusb/btmtk from this package land in updates/, shadowing the in-tree stack
-#  for every USB BT device while adding only an ID demon doesn't have. Upstream
-#  stopped building them on 7.1+ for the same reason (v2.14-6).
-#
-#  The firmware ZIP lives behind an expiring signed ASUS URL, so `fetchurl`
-#  can't reach it — see driverZip below for how it's fetched instead.
-#
-###############################################################
+# demon's onboard MediaTek MT7927 Wi-Fi 7: mainline drives it since 7.2, so mt7925e is built out of tree only for jetm's AP-mode patches, plus MT6639 firmware from ASUS's driver package.
 {
   inputs,
   config,
@@ -37,17 +20,8 @@
     hash = "sha256-+f7z0UwN9TgZAm9L50RZg1wqCw3L9bW72eoZ8IKUArM=";
   };
 
-  # ASUS Windows driver package — used only for MT6639 firmware extraction.
-  #
-  # ASUS serves it from CloudFront behind a URL their token API signs, which
-  # `fetchurl` can't produce. A fixed-output derivation can: FODs get network
-  # access, so this does the token dance itself. It used to be a `requireFile`
-  # supplied by hand, but nothing roots that store path — the first
-  # `nix-collect-garbage` deleted it and broke the build.
-  #
-  # Flat FODs hash to the same store path as `nix store add-file`, so if ASUS
-  # ever pulls the file, dropping a saved copy in still satisfies this:
-  #   nix store add-file DRV_WiFi_MTK_*.zip
+  # A fixed-output derivation, as ASUS signs an expiring CDN URL fetchurl can't produce; if ASUS pulls the file, `nix store add-file` a saved copy.
+  # Not requireFile: nothing roots its store path, so garbage collection deleted it and broke the build.
   driverZipName = "DRV_WiFi_MTK_MT7925_MT7927_TP_W11_64_V5603998_20250709R.zip";
   driverZip =
     pkgs.runCommand driverZipName {
@@ -80,9 +54,7 @@
         "$base?model=$model&Signature=$sig&Expires=$exp&Key-Pair-Id=$kid"
     '';
 
-  # FLAKE-UPDATE: drop this whole module once linux-firmware ships
-  # mediatek/mt7927/* and the four mt7927-wifi-*.patch AP-mode additions land
-  # upstream — nothing else here is still needed on a 7.2+ kernel.
+  # FLAKE-UPDATE: drop this module once linux-firmware ships mediatek/mt7927/* and the four mt7927-wifi-*.patch land upstream.
   mt7927 = pkgs.stdenv.mkDerivation {
     pname = "mt7927-mt76";
     version = "2.14-${kernel.modDirVersion}";
@@ -141,5 +113,6 @@
 in {
   boot.extraModulePackages = [mt7927];
   hardware.firmware = [mt7927];
+  # btusb stays in-tree: this package's btusb/btmtk would land in updates/ and shadow every USB BT device.
   boot.kernelModules = ["mt7925e" "btusb"];
 }

@@ -1,3 +1,4 @@
+# Pauses Safe Eyes while a niri window matching a game class is open.
 {
   config,
   lib,
@@ -6,8 +7,7 @@
   pkgs,
   ...
 }: {
-  # gaming.windowClasses defines what a game is; a host without the gaming modules has nothing to guard.
-  # niri's options exist on every NixOS host, so ask the system whether it runs niri.
+  # niri options exist on every NixOS host, so ask whether the system runs niri.
   config = lib.optionalAttrs (options ? gaming) (lib.mkIf (osConfig.programs.niri.enable or false) (lib.mkMerge [
     # mk-guard binds to graphical-session.target, which every desktop starts.
     {

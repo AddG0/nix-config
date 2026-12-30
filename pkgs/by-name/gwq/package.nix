@@ -1,3 +1,4 @@
+# gwq, a git worktree manager modelled on ghq, from source, with shell completions generated at build time.
 {
   lib,
   stdenv,

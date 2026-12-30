@@ -1,9 +1,5 @@
-# wayscriber shells out to grim/slurp for screen capture but isn't self-contained,
-# so capture fails when they're missing from its PATH (as under systemd).
-#
-# The wrapper reads the unwrapped package from `final` so later overlays can
-# patch the program itself; symlinkJoin stringifies `paths`, so overriding the
-# wrapper cannot reach it.
+# wayscriber (on-screen annotation) shells out to grim/slurp to capture, which its PATH under systemd lacks.
+# The unwrapped package comes from `final` so later overlays can patch it; overriding the symlinkJoin can't reach it.
 {inputs, ...}: final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   wayscriber-unwrapped = inputs.wayscriber.packages.${prev.stdenv.hostPlatform.system}.default;

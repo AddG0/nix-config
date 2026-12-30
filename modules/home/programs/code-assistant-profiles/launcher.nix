@@ -4,12 +4,11 @@
   pkgs,
 }: let
   # FLAKE-UPDATE: flags as of codex-cli 0.171.0 and opencode 2.3.0; after a bump, fix any tests/agent-run.bats finds missing from a tool's --help.
-  # promptFlag = null passes the prompt after `--`.
   specs = {
     claude-code = {
       binary = "claude";
       autoApprove = ["--permission-mode" "bypassPermissions"];
-      promptFlag = null;
+      promptFlag = null; # null passes the prompt after `--`
     };
 
     codex = {

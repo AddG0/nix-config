@@ -1,3 +1,4 @@
+# Wooting's background service, which keeps the keyboard connection open for Wootility: the AppImage, wrapped with its desktop entry and icons.
 {
   lib,
   appimageTools,

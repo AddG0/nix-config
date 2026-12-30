@@ -1,10 +1,4 @@
-# Announce process crashes and offer to hand them to a coding agent.
-#
-# systemd-coredump journals every dump under a fixed MESSAGE_ID with structured
-# COREDUMP_* fields, which carry more than the core filenames do. Reading the
-# journal rather than watching /var/lib/systemd/coredump also keeps working if
-# Storage= ever changes, and sees each entry in a burst instead of coalescing
-# them the way a path unit would.
+# Announce process crashes from systemd-coredump's journal entries and offer them to a coding agent.
 {
   config,
   lib,
@@ -14,18 +8,16 @@
   agentCfg = config.programs.code-assistant-profiles;
   inherit (agentCfg) launcher;
 
-  # `launcher` is null while code-assistant-profiles is disabled as well as when
-  # no target is enabled, so it covers both on its own.
+  # null both when code-assistant-profiles is off and when no target is enabled.
   hasAgent = launcher != null && agentCfg.defaultAgent != null;
 
   # Fixed app-id so a windowrule can single out the diagnosis window.
   appId = "dev.crash-capture.diagnosis";
 
-  # The flake nh builds from, so a diagnosis that finds a config fix opens in the
-  # tree holding it. $HOME is resolved here because user units get no session vars.
+  # The flake nh builds from, resolved here because user units get no session vars.
   configDir = lib.replaceStrings ["$HOME"] [config.home.homeDirectory] config.home.sessionVariables.NH_FLAKE;
 
-  # See systemd.journal-fields(7).
+  # The ID systemd-coredump logs every dump under; a path unit on the dump folder would merge a burst into one event.
   coredumpMessageId = "fc2e22bc6ee647b6b90729ab34a250b1";
 
   notifier = pkgs.writeShellApplication {
@@ -159,8 +151,7 @@
     '';
   };
 in
-  # Nothing to offer without an agent to hand the crash to. mkIf also keeps a
-  # null `launcher` from reaching the notifier's runtimeInputs.
+  # mkIf also keeps a null `launcher` out of the notifier's runtimeInputs.
   lib.mkIf hasAgent {
     systemd.user.services.crash-capture = {
       Unit = {

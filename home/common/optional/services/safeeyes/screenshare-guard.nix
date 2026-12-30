@@ -1,3 +1,4 @@
+# Pauses Safe Eyes while a screen is shared through PipeWire.
 {
   lib,
   pkgs,
@@ -8,12 +9,7 @@
   description = "Disable Safe Eyes while a screen is being shared via pipewire";
   runtimeInputs = with pkgs; [pipewire jq gnugrep];
 
-  # A screencast through xdg-desktop-portal creates a pipewire client node
-  # with media.class = "Stream/Input/Video" that consumes from the portal's
-  # Video/Source. gpu-screen-recorder runs persistently on this host as a
-  # replay-buffer client and shows up under the same class, so we exclude it
-  # by node.name / application.name. Anything else of that class — Discord,
-  # Slack, Zoom, browser tabs, OBS in portal mode — counts as active sharing.
+  # Any Stream/Input/Video portal client counts, except the always-on gpu-screen-recorder.
   conditionFn = ''
     condition_active() {
       local count
@@ -30,11 +26,7 @@
     }
   '';
 
-  # pw-mon is chatty (per-frame parameter updates push thousands of lines/sec
-  # during active shares), so we filter at C speed via grep for the only lines
-  # that matter — object add/remove markers — before reaching bash, then
-  # coalesce so a burst of add/remove events at share start/stop only costs one
-  # reconcile.
+  # pw-mon emits thousands of lines/sec during shares, so grep filters before bash.
   eventLoop = ''
     reconcile
 

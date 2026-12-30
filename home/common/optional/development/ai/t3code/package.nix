@@ -49,22 +49,15 @@
     text = builtins.readFile ./scripts/t3code-nvim.sh;
   };
 
-  # Anchors carry their real indentation: '' blocks would strip the common
-  # indent and stop matching.
-  #
-  # An absolute path skips the PATH walk in shell.resolveCommandPath, so the
-  # wrapper needs no place on the server's PATH.
+  # Anchors keep real indentation ('' would strip it); an absolute path needs no PATH entry.
   editorEntry = "  { id: \"nvim\", label: \"Neovim\", commands: [\"${lib.getExe t3code-nvim}\"], launchStyle: \"direct-path\" },";
-  # Doubles as the insertion point, putting nvim last but for the file manager:
-  # editorPreferences defaults to the first available entry, and an editor
-  # already on PATH should keep winning.
+  # Insert before the file manager: the first available entry wins, so an editor on PATH keeps winning.
   fileManagerEntry = "  { id: \"file-manager\", label: \"File Manager\", commands: null, launchStyle: \"direct-path\" },";
 
   lucideImport = "import { ChevronDownIcon, FolderClosedIcon, SquareArrowOutUpRightIcon } from \"lucide-react\";";
   lucideImportWithTerminal = "import { ChevronDownIcon, FolderClosedIcon, SquareArrowOutUpRightIcon, TerminalIcon } from \"lucide-react\";";
 
-  # Labels come from the contracts EDITORS list since 0.0.38, so the picker entry
-  # needs none of its own.
+  # Labels come from the contracts EDITORS list since 0.0.38.
   pickerAnchor = "    {\n      Icon: isMacPlatform(platform)\n        ? FinderIcon";
   pickerEntry = "    {\n      Icon: TerminalIcon,\n      value: \"nvim\",\n      kind: \"generic\",\n    },\n";
 

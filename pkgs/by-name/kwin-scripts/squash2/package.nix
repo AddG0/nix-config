@@ -1,3 +1,4 @@
+# The squash2 KWin minimise effect from git, installed where KWin finds effects.
 {
   lib,
   stdenv,

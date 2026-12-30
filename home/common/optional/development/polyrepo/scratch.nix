@@ -1,3 +1,4 @@
+# `scratch`: throwaway local git repos under ghq's root.
 {
   config,
   pkgs,
@@ -39,9 +40,7 @@
 in {
   home.packages = [scratch];
 
-  # Wrapper so `scratch foo` also cds the calling shell into the new dir.
-  # The package does the real work (mkdir + git init) and prints the path;
-  # this function just captures stdout and cds. -l (list) passes through.
+  # Wrapper so `scratch foo` also cds the calling shell.
   programs.zsh.initContent = ''
     scratch() {
       if [[ -z "$1" || "$1" == "-l" ]]; then

@@ -1,8 +1,4 @@
-# Fix Copilot Chat on read-only Nix store:
-# 1. ensureShims() copies node-pty + ripgrep into extension node_modules at
-#    runtime, which fails on the Nix store. Pre-create the shims at build time
-#    from VS Code's bundled copies and write the marker so ensureShims skips.
-# 2. copyFile from Nix store preserves read-only perms — chmod writable after.
+# Copilot Chat copies shims into its read-only store dir at runtime and keeps read-only perms on copied files; pre-create them at build time.
 _: _final: prev: {
   vscode-marketplace-release =
     prev.vscode-marketplace-release

@@ -1,6 +1,4 @@
-# Which monitor Gaming Mode runs on, and at what mode. Session lifecycle is in
-# session.nix; this half only records a pick and turns it into gamescope flags.
-# A plain function, not a module. The Decky plugin drives gamescope-set-display.
+# Which monitor Gaming Mode runs on and at what mode, as gamescope flags; a plain function, driven by Decky through gamescope-set-display.
 {
   pkgs,
   steamBin,
@@ -116,9 +114,7 @@
     }
   '';
 
-  # gamescope opens one KMS card and which one follows its Vulkan device
-  # (init_drm -> vulkan_primary_dev_id), so a dGPU connector is unreachable
-  # unless --prefer-vk-device names that GPU.
+  # gamescope's KMS card follows its Vulkan device, so a dGPU connector needs --prefer-vk-device.
   displayFlags = pkgs.writeShellApplication {
     name = "gamescope-display-flags";
     runtimeInputs = [pkgs.coreutils pkgs.gawk];
@@ -185,9 +181,7 @@
     '';
   };
 
-  # gamescope keeps re-selecting the connector it already holds once that is
-  # unplugged, so only a restart moves the session to a live screen. Runs for
-  # the session's lifetime, started by session.nix alongside gamescope.
+  # gamescope keeps re-selecting an unplugged connector, so only a restart moves the session to a live screen.
   watchDisplay = pkgs.writeShellApplication {
     name = "gamescope-watch-display";
     runtimeInputs = [pkgs.coreutils pkgs.util-linux pkgs.systemd];
@@ -216,8 +210,7 @@
     '';
   };
 
-  # Takes a priority list, not one name: a pick that is unplugged later falls
-  # through to the next instead of leaving gamescope with no output at all.
+  # A priority list, not one name: a pick unplugged later falls through to the next instead of leaving gamescope with no output.
   setDisplay = pkgs.writeShellApplication {
     name = "gamescope-set-display";
     runtimeInputs = [pkgs.coreutils pkgs.gnugrep pkgs.gawk pkgs.libdrm pkgs.edid-decode pkgs.util-linux];

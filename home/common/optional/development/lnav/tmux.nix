@@ -1,14 +1,6 @@
-# tmux integration for lnav:
-#   prefix+L  open the current pane's logs in lnav
-#   prefix+M  merge every service window in the session into one lnav timeline
-# Lives with the lnav module (not core tmux) so the binds only exist where lnav
-# is enabled. programs.tmux.extraConfig merges with the core tmux module.
+# lnav tmux binds: prefix+L opens the pane's logs, prefix+M merges every service window.
 {pkgs, ...}: let
-  # The lnav popups run on a dedicated tmux server (socket -L lnav) so their
-  # sessions never clutter the main server's session list / continuum saves.
-  # Default prefix (C-b) is kept so C-b d hides the popup; the rest is a clean
-  # bar-less UI, detach-on-destroy so quitting lnav closes the popup, and RGB so
-  # lnav's per-file palette stays wide.
+  # Dedicated -L lnav server keeps popup sessions out of the main session list and continuum saves.
   lnavServerConf = pkgs.writeText "lnav-tmux.conf" ''
     set -g status off
     set -g detach-on-destroy on
@@ -17,46 +9,33 @@
     set -ag terminal-features ",*:RGB"
   '';
 
-  # Strip ANSI escapes from stdin and append to $1. pipe-pane emits raw pane
-  # bytes (with color codes), which confuse lnav's parsers; capture-pane -p
-  # does not, so this keeps the live stream consistent with the seeded history.
+  # Strips ANSI escapes: pipe-pane emits color codes that confuse lnav's parsers; capture-pane doesn't.
   ansiStrip = pkgs.writeShellScript "ansi-strip-append" ''
     exec ${pkgs.gnused}/bin/sed -u 's/\x1b\[[0-9;?]*[a-zA-Z]//g' >>"$1"
   '';
 
-  # $1 = pane id, $2 = log file. -pJS - seeds the whole scrollback (joined,
-  # plain). Piping straight through the trailing-blank trim (drops capture-pane's
-  # bottom padding) does it in one pass, vs. a second sed -i over the whole file.
-  # Targets the main server (no -L): the source panes live there.
+  # Seeds log file $2 with pane $1's whole scrollback (sed trims trailing blanks), then pipes it live; both on the main server.
   seedAndTail = pkgs.writeShellScript "tmux-lnav-seed" ''
     ${pkgs.tmux}/bin/tmux capture-pane -pJS - -t "$1" \
       | ${pkgs.gnused}/bin/sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' >"$2"
     ${pkgs.tmux}/bin/tmux pipe-pane -O -t "$1" "${ansiStrip} '$2'"
   '';
 
-  # $1 = pane id, $2 = log file. Not exec'd, so the trap fires when lnav quits.
-  # pipe-pane targets the main server (no -L) where the source pane lives. The
-  # HUP/TERM trap routes kill-session/kill-server through the same cleanup
-  # (an untrapped SIGHUP would skip the EXIT trap and orphan the pipe + file).
+  # Not exec'd so the trap fires on quit; an untrapped SIGHUP would orphan the pipe and file.
   lnavSession = pkgs.writeShellScript "tmux-lnav-session" ''
     trap '${pkgs.tmux}/bin/tmux pipe-pane -t "$1" 2>/dev/null; ${pkgs.coreutils}/bin/rm -f "$2"' EXIT
     trap 'exit' HUP TERM
     lnav "$2"
   '';
 
-  # $1 = temp dir holding one <id>/<name> file per captured pane, plus a .panes
-  # id list. Trap stops each main-server pipe and drops the dir; HUP/TERM route
-  # kill-session/kill-server through it too.
+  # $1 = temp dir of <id>/<name> captures plus a .panes id list.
   lnavMergeSession = pkgs.writeShellScript "tmux-lnav-merge-session" ''
     trap 'while read -r p; do ${pkgs.tmux}/bin/tmux pipe-pane -t "$p" 2>/dev/null; done <"$1/.panes"; ${pkgs.coreutils}/bin/rm -rf "$1"' EXIT
     trap 'exit' HUP TERM
     lnav "$1"/*/*
   '';
 
-  # lnav lives in a detached per-pane session on the -L lnav server so the popup
-  # can be hidden (prefix+d) without losing filters; reopening re-attaches. The
-  # pane id is self-queried, not passed in: display-popup does not expand #{...}
-  # in its command, but display-message inside the popup sees the active pane.
+  # One detached lnav session per pane, so a hidden popup keeps its filters; display-popup doesn't expand #{...}, so the pane id is queried here.
   paneLnav = pkgs.writeShellScript "tmux-pane-lnav" ''
     tmux=${pkgs.tmux}/bin/tmux
     lt="$tmux -L lnav -f ${lnavServerConf}"
@@ -71,11 +50,7 @@
     exec ${pkgs.coreutils}/bin/env -u TMUX $lt new-session -A -s "$sess"
   '';
 
-  # Captures every service pane across the whole session (each service is its own
-  # window) and opens them merged in lnav: one timestamp-ordered view, labeled
-  # per window. The exclude list skips shells/editors/pagers/vcs/the AI pane; a
-  # pane idling at a prompt reports its shell, so it's skipped too. The session
-  # is self-queried (display-popup doesn't expand #{...} in its command).
+  # Opens every service pane in the session as one time-ordered lnav view; the case list skips shells, editors, pagers and the like.
   paneLnavMerge = pkgs.writeShellScript "tmux-pane-lnav-merge" ''
     tmux=${pkgs.tmux}/bin/tmux
     lt="$tmux -L lnav -f ${lnavServerConf}"

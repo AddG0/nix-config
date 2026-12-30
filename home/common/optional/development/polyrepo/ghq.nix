@@ -1,3 +1,4 @@
+# ghq (keeps git clones at <root>/<host>/<owner>/<repo>) layout, GitLab group cloning and the Alt-G repo jump.
 {
   config,
   lib,
@@ -10,8 +11,7 @@
     text = builtins.readFile ./scripts/ghq-gitlab-group.sh;
   };
 
-  # One long line per root: a multi-line Nix block interpolates with its own
-  # indent baseline and lands crooked in the generated .zshrc.
+  # One line per root: a multi-line block lands crooked in the generated .zshrc.
   extraRootLines =
     lib.concatMapStringsSep "\n        " (
       extra: let
@@ -25,10 +25,7 @@ in {
 
   programs.git.settings.ghq = {
     root = config.polyrepo.ghqRoot;
-    # ghq auto-detects the VCS for non-github.com hosts via a go-import HTTP
-    # probe that truncates GitLab *nested* subgroup paths to owner/repo (broke
-    # in ghq PR #378 / v1.6.0). Pin gitlab.com to plain git so `ghq get`
-    # preserves the full subgroup path. Matched via `git config --get-urlmatch`.
+    # ghq's go-import probe truncates GitLab nested subgroups (ghq PR #378, v1.6.0); naming the VCS skips it.
     "https://gitlab.com/".vcs = "git";
   };
 
@@ -49,11 +46,7 @@ in {
     ghqu = "ghq get -u";
   };
 
-  # Alt-G: fuzzy-jump to any ghq-managed repo, plus any polyrepo.extraSearchRoots.
-  # Ctrl-G is reserved by fzf-git-sh for in-repo chords.
-  #
-  # Lines are "<display>\t<absolute path>", fzf matching the display only:
-  # extra roots sit outside the ghq tree, so no single prefix rebuilds a path.
+  # Alt-G repo jump (Ctrl-G belongs to fzf-git-sh); extra roots sit outside ghq, so each line carries its full path.
   programs.zsh.initContent = ''
     ghq-fzf-widget() {
       local root selection target

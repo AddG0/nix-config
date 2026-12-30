@@ -1,11 +1,4 @@
-# Self-owned Autodesk Fusion 360 launcher for Wine. We do not run any upstream
-# installer script: the recipe (winetricks verbs, registry tweaks, DXVK) is
-# distilled into ./fusion360.sh. The only vendored assets are the DXVK
-# graphics-config XML and the app icon, both alongside this file.
-#
-# Fusion itself can't be baked into the store (proprietary, online-activated,
-# non-redistributable); the first run downloads Autodesk's installer and the
-# winetricks components into a mutable prefix under $HOME.
+# Autodesk Fusion 360 under Wine, set up by ./fusion360.sh; Fusion itself can't be in the store, so the first run installs it into a prefix under $HOME.
 {
   lib,
   stdenvNoCC,
@@ -26,16 +19,9 @@
   coreutils,
   findutils,
 }: let
-  # Wine 11.x is required on very new GPUs (RTX 5090): Fusion's Chromium UI client can't
-  # init its GPU command buffer under Wine 10.x and exits.
-  # X11 driver: normal look, and the 3D viewport runs on the GPU via DXVK/Vulkan. The
-  # embedded Chromium panels would black out (their gl backend asks Mesa for a GL context
-  # on the NVIDIA GPU and fails - the "dri2 screen" error), so launch forces GL to
-  # llvmpipe software (LIBGL_ALWAYS_SOFTWARE). That only touches OpenGL, not Vulkan, so
-  # the viewport stays GPU-accelerated while the panels render in software.
-  # WARNING: this WoW64 build segfaulted on Fusion's first-run installers, so a fresh
-  # --reinstall may fail; launching an already-deployed prefix is fine.
-  wine = wineWow64Packages.stable;
+  # Wine 11, as Fusion's Chromium UI can't init its GPU command buffer on 10.x with an RTX 5090. The launcher forces OpenGL to llvmpipe,
+  # or the Chromium panels go black; the 3D viewport stays on the GPU through DXVK (Direct3D on Vulkan).
+  wine = wineWow64Packages.stable; # WARNING: segfaulted on Fusion's first-run installers, so a fresh --reinstall may fail.
 
   runtimeDeps = [
     wine
@@ -74,6 +60,7 @@ in
 
     dontBuild = true;
 
+    # autodesk_fusion.svg is cryinkfly/Autodesk-Fusion-360-for-Linux's files/setup/resource/graphics/autodesk_fusion.svg.
     installPhase = ''
       runHook preInstall
 
@@ -95,7 +82,7 @@ in
       runHook postInstall
     '';
 
-    passthru.nixUpdate.version = "skip"; # pins a git rev, no release tags
+    passthru.nixUpdate.version = "skip"; # in-tree recipe, no upstream source to follow
 
     meta = {
       description = "Autodesk Fusion 360 on Linux via Wine (self-contained recipe)";

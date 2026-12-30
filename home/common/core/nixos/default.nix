@@ -1,3 +1,4 @@
+# Home core for Linux hosts: every module in this folder, plus bluetui.
 {
   lib,
   pkgs,
@@ -8,6 +9,6 @@
   ];
 
   home.packages = with pkgs; [
-    bluetui
+    bluetui # Bluetooth TUI
   ];
 }

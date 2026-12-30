@@ -1,5 +1,4 @@
-# gRPC Kotlin protoc plugin - generates Kotlin gRPC service stubs
-# Usage: protoc --plugin=protoc-gen-grpc-kotlin --grpc-kotlin_out=...
+# protoc plugin for Kotlin gRPC service stubs: protoc --plugin=protoc-gen-grpc-kotlin --grpc-kotlin_out=...
 {
   lib,
   stdenvNoCC,

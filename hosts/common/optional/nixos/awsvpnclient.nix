@@ -1,5 +1,4 @@
-# AWS VPN Client: privileged daemon only. The GUI is installed per-user by
-# home/common/optional/awsvpnclient.nix, where the stylix palette lives.
+# AWS VPN Client's privileged daemon; the GUI and its stylix palette are per-user in home/common/optional/awsvpnclient.nix.
 {inputs, ...}: {
   imports = [inputs.awsvpnclient-nix.nixosModules.default];
 

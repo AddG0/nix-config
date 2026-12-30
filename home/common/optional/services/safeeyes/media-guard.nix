@@ -1,3 +1,4 @@
+# Pauses Safe Eyes while a browser plays media.
 {
   lib,
   pkgs,
@@ -8,11 +9,7 @@
   description = "Disable Safe Eyes while a browser is playing media (heuristic: video)";
   runtimeInputs = with pkgs; [glib dbus];
 
-  # MPRIS players expose `org.mpris.MediaPlayer2.<player>` with a Player
-  # interface and a `PlaybackStatus` property. We restrict to browser players
-  # only (firefox, chromium-derived, etc.) — this catches video viewing
-  # (YouTube, etc.) without disabling Safe Eyes for music apps like Spotify.
-  # Caveat: browser audio (SoundCloud, internet radio) will also trigger.
+  # Browser MPRIS players only, so music apps don't count; browser audio still triggers.
   conditionFn = ''
     list_mpris_names() {
       # Pull org.mpris.MediaPlayer2.* names out of the bus's ListNames result.
@@ -43,10 +40,7 @@
     }
   '';
 
-  # Two D-Bus match rules, both narrow enough that we only wake on relevant
-  # events: PlaybackStatus property changes on MPRIS Player, and player bus
-  # names appearing/disappearing on the MPRIS namespace. Coalesce so the steady
-  # trickle of PropertiesChanged during playback doesn't reconcile per signal.
+  # Coalesced: PropertiesChanged trickles constantly during playback.
   eventLoop = ''
     reconcile
 

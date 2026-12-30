@@ -1,6 +1,5 @@
-# Bake a list of addons into a copy of the panel. Each addon's `install` runs
-# with the panel tree as CWD and its source at $src; `needsAssetBuild` triggers
-# a webpack rebuild (for addons that change front-end source, not prebuilt ones).
+# Bakes addons into a copy of the panel; each `install` runs in the panel tree with its source at $src.
+# `needsAssetBuild` triggers a webpack rebuild, for addons that change front-end source.
 {
   pkgs,
   lib,

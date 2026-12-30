@@ -1,6 +1,6 @@
 {pkgs, ...}: {
   home.packages = with pkgs; [
-    lens # preview kubernetes resources
-    kubelogin
+    lens # Kubernetes GUI
+    kubelogin # Azure sign-in for kubectl
   ];
 }

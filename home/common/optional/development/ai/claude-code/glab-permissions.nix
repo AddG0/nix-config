@@ -1,6 +1,4 @@
-# Read-only glab (GitLab CLI) subcommands are safe to auto-approve; anything
-# that mutates state (MRs, issues, labels, repos) always prompts, regardless
-# of auto-mode's classifier.
+# Read-only glab (GitLab CLI) subcommands auto-approve; anything mutating always prompts.
 {
   programs.claude-code-profiles.baseConfig.settings.permissions = {
     allow = [

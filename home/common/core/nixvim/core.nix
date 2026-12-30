@@ -1,17 +1,8 @@
+# What the rest of nvim builds on: the clipboard and the leader key.
 {
-  # Core editor settings shared by the home-manager module (default.nix) and the
-  # standalone build (packages.nvim). Prefix-less nixvim options so both the
-  # `programs.nixvim` submodule and `evalNixvim` can import it directly.
+  clipboard.register = "unnamedplus"; # yank and paste use the system clipboard
 
-  # Yank/delete/paste through the system clipboard (the `+` register) by
-  # default, so copy/paste works between nvim and other apps without `"+`.
-  clipboard.register = "unnamedplus";
-
-  # Over SSH (no wl-copy/xclip), nvim falls back to the OSC 52 provider. Its
-  # paste handler *reads* the terminal clipboard via an escape sequence, which
-  # makes Ghostty prompt/flash on every `+` register access. Keep OSC 52 for
-  # copy (yanks still reach the local clipboard) but serve paste from nvim's
-  # own unnamed register, so nothing ever queries the terminal.
+  # OSC 52 copies through the terminal, even over SSH; pasting with it makes Ghostty prompt, so paste from nvim's own register.
   extraConfigLua = ''
     local osc52 = require("vim.ui.clipboard.osc52")
     local function paste()
@@ -24,7 +15,6 @@
     }
   '';
 
-  # Leader key = space (prefix for all `<leader>…` maps). Set here, before
-  # the keymap modules load, since mapleader is read when a mapping is defined.
+  # mapleader is read when a mapping is defined, so set it before the keymap modules.
   globals.mapleader = " ";
 }

@@ -1,8 +1,6 @@
-# overlays/flake-module.nix - Nixpkgs overlays
+# Every overlay under overlays/, exported as overlays.default for this flake's hosts and for other flakes.
 {inputs, ...}: {
   flake = {
-    # Export overlays for external use
-    # Usage: import nixpkgs { overlays = [ inputs.yourflake.overlays.default ]; }
     overlays = import ./default.nix {inherit inputs;};
   };
 }

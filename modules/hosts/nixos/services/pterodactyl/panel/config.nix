@@ -1,3 +1,4 @@
+# The Pterodactyl panel's runtime: PHP-FPM, nginx, the queue worker and the setup units that seed its database.
 {
   config,
   lib,
@@ -75,9 +76,7 @@ in
       inherit (cfg) user;
       inherit (cfg) group;
       phpPackage = php;
-      # Load .env + storage from writable state, not the read-only store.
-      # variables_order must include E so $_ENV (read by bootstrap/app.php) is
-      # populated from these under FPM (CLI already defaults to it).
+      # .env and storage come from writable state; variables_order needs E so FPM populates $_ENV.
       phpEnv = {
         APP_ENV_PATH = "${cfg.stateDir}";
         APP_STORAGE_PATH = "${cfg.stateDir}/storage";
@@ -168,7 +167,6 @@ in
       };
     };
 
-    # Scheduler — the panel's cron entrypoint; must fire every minute.
     systemd.timers.pterodactyl-schedule = {
       wantedBy = ["timers.target"];
       timerConfig = {
@@ -176,6 +174,7 @@ in
         Unit = "pterodactyl-schedule.service";
       };
     };
+    # Scheduler: the panel's cron entrypoint; must fire every minute.
     systemd.services.pterodactyl-schedule = {
       description = "Pterodactyl Scheduler";
       after = ["pterodactyl-panel-setup.service"];
@@ -189,8 +188,7 @@ in
       };
     };
 
-    # nginx vhost lives here (not per-host) so every host serves the store
-    # package consistently; hosts only set hostName/acmeHost.
+    # Here, not per host, so every host serves the panel the same way; hosts set only hostName/acmeHost.
     services.nginx.virtualHosts = lib.optionalAttrs (cfg.hostName != null) {
       ${cfg.hostName} = {
         useACMEHost = cfg.acmeHost;

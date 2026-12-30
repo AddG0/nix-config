@@ -1,3 +1,4 @@
+# Obsidian with the notes vault, its settings, hotkeys and plugins declared.
 {
   config,
   customPkgs,
@@ -34,8 +35,8 @@
         };
 
         communityPlugins = with customPkgs.obsidian-plugins; [
-          kanban-bases-view
-          self-hosted-livesync
+          kanban-bases-view # kanban boards for Obsidian Bases
+          self-hosted-livesync # syncs vaults through our own server
         ];
 
         cssSnippets = [

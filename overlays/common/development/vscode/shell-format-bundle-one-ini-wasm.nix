@@ -1,7 +1,4 @@
-# Fix shell-format 7.2.8 missing @one-ini/wasm runtime. Without one_ini_bg.wasm
-# in dist/, the extension fails to register as a formatter and VSCode reports
-# "There is no formatter for shellscript".
-# Upstream bug: https://github.com/foxundermoon/vs-shell-format/issues/396
+# shell-format 7.2.8 ships without one_ini_bg.wasm, so VS Code says "There is no formatter for shellscript" (foxundermoon/vs-shell-format#396).
 _: _final: prev: {
   vscode-marketplace =
     prev.vscode-marketplace

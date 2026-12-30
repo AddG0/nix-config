@@ -1,11 +1,11 @@
-# checks/flake-module.nix - Quality assurance and validation checks
+# The flake checks behind `nix flake check`, one file per kind.
 {...}: {
   imports = [
-    ./formatting.nix # Code formatting validation (treefmt)
-    ./pre-commit-checks.nix # Pre-commit hooks and legacy checks
-    ./packages.nix # Package build validation
+    ./formatting.nix # treefmt
+    ./pre-commit-checks.nix
+    ./packages.nix
     ./tests.nix # Every tests/<kind>.nix under modules/, home/, lib/ and checks/, named <kind>:<area>[:<sub>]
-    ./devshells.nix # Development shell validation
+    ./devshells.nix
     ./nvim-darwin.nix # Eval-guard: standalone nvim must build on aarch64-darwin
     ./configurations.nix # Eval-guards: home/darwin configs, base extension, stock-lib importers
   ];

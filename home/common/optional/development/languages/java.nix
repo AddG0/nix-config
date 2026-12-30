@@ -1,3 +1,4 @@
+# Java and Gradle toolchain, with a reaper for idle Gradle daemons.
 {
   pkgs,
   inputs,
@@ -6,8 +7,7 @@
 }: let
   gradle = pkgs.gradle_9;
 
-  # Reap by age: per-worktree store paths defeat Gradle's compat dedup, and jdtls's auto-import polling defeats its idle timeout.
-  # Only IDLE daemons qualify (via `gradle --status`) so a daemon still hosting a live task (e.g. bootRun) is never killed underneath it.
+  # Idle daemons only: per-worktree store paths defeat Gradle's dedup and jdtls polling defeats its idle timeout.
   gradleDaemonReaper = pkgs.writeShellApplication {
     name = "gradle-daemon-reaper";
     runtimeInputs = [pkgs.procps gradle];
@@ -27,10 +27,8 @@
     '';
   };
 
-  # On the daemon JVM these make the errorprone plugin compile in-process instead of
-  # forking a compiler JVM per task; those forks are never reaped (JEP 396 needs them).
-  # See: https://github.com/tbroyer/gradle-errorprone-plugin (JDK 16+ / JPMS section)
-  # Flag list: https://errorprone.info/docs/installation
+  # Lets errorprone (javac bug checker) compile in the daemon; otherwise each task forks a compiler JVM that is never reaped.
+  # Flag list: https://errorprone.info/docs/installation; why: https://github.com/tbroyer/gradle-errorprone-plugin (JDK 16+).
   errorproneCompilerArgs = [
     "--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED"
     "--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED"

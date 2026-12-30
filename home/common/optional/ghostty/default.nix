@@ -1,3 +1,4 @@
+# Ghostty as the terminal on Linux and macOS, themed by Stylix.
 {
   lib,
   pkgs,
@@ -21,9 +22,7 @@
       # Nix owns the version; macOS-only key, ignored elsewhere.
       auto-update = "off";
 
-      # Snaps fg to black/white below the ratio, so keep it just under
-      # catppuccin's dimmest text (1.80:1) or comments blow out to white.
-      # 1.7 still catches pre-commit's bg-only green/red (1.03, 1.60).
+      # Text under this ratio snaps to black or white: below catppuccin's dimmest (1.80:1), above pre-commit's bg-only green/red (1.60).
       minimum-contrast = 1.7;
 
       # Monaspace puts its ligatures in stylistic sets; calt/liga alone give none.

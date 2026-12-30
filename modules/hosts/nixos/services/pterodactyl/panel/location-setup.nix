@@ -1,3 +1,4 @@
+# Makes the panel's locations table match the declared locations.
 {
   pkgs,
   lib,

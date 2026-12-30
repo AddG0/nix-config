@@ -1,3 +1,4 @@
+# The Sweet KDE Plasma theme from git.
 {
   lib,
   stdenvNoCC,

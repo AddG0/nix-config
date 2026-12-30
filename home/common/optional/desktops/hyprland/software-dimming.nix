@@ -1,3 +1,4 @@
+# Software brightness for Hyprland through hyprsunset gamma, dimmed on a night schedule.
 {
   config,
   pkgs,
@@ -59,8 +60,7 @@
     printf '%s\n' "$next" > "$state_file"
   '';
 in {
-  # Drives brightness via hyprsunset's CTM path, which (unlike a screen shader)
-  # is not captured by wlr-screencopy — so screenshots aren't dimmed.
+  # hyprsunset's CTM (colour matrix) path, unlike a shader, isn't captured by screencopy, so screenshots aren't dimmed.
   services.hyprsunset.enable = true;
 
   # Reload-recovery handled by autostart.nix's exec-once relauncher.

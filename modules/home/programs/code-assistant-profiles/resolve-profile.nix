@@ -1,3 +1,4 @@
+# Resolves a profile's extends and include chain over baseConfig, with one merge strategy per field.
 {
   cfg,
   frontmatter,

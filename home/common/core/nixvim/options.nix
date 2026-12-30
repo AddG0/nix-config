@@ -1,39 +1,34 @@
+# Editor options for nvim, LazyVim-style defaults; the leader key is in ./core.nix, colours come from stylix.
 {
   config,
   lib,
   ...
 }: {
-  # LazyVim-style editor defaults. Leader/clipboard live in ./default.nix;
-  # theming is handled by stylix (stylix.targets.nixvim), so no colorscheme is
-  # set here.
   globals.maplocalleader = "\\";
 
   opts = {
     autowrite = true;
     completeopt = "menu,menuone,noselect";
-    conceallevel = 2;
+    conceallevel = 2; # hide markup such as markdown's ** and link URLs
     confirm = true;
     cursorline = true;
     # 0.12 defaults + histogram (beats myers on moved blocks); linematch 40→60 for larger restructures.
     diffopt = "internal,filler,closeoff,indent-heuristic,inline:char,linematch:60,algorithm:histogram";
     expandtab = true;
-    # Folding is owned by nvim-origami (editor.nix): it sets foldexpr to LSP
-    # folds with a treesitter fallback and auto-collapses imports on open
-    # (IntelliJ-style — class at the top). foldlevel 99 = everything open by
-    # default, so only imports get folded.
+    # Everything open, so only nvim-origami's auto-collapsed imports (editor.nix) are folded.
     foldlevel = 99;
     foldlevelstart = 99;
-    formatoptions = "jcroqlnt";
+    formatoptions = "jcroqlnt"; # see :h fo-table
     grepformat = "%f:%l:%c:%m";
     grepprg = "rg --vimgrep";
     ignorecase = true;
     inccommand = "nosplit";
-    laststatus = 3;
+    laststatus = 3; # one status line for all windows
     list = true;
     mouse = "a";
     number = true;
     relativenumber = true;
-    pumblend = 10;
+    pumblend = 10; # completion menu transparency, in percent
     pumheight = 10;
     scrolloff = 4;
     sidescrolloff = 8;
@@ -45,10 +40,7 @@
     splitbelow = true;
     splitkeep = "screen";
     splitright = true;
-    # Drop `blank` (and `options`) from the default sessionoptions so restoring
-    # a session (persistence.nvim, <leader>ql) doesn't recreate empty plugin
-    # windows like the left-docked Snacks explorer — fixes the stray empty left
-    # window. Matches LazyVim's recommended set.
+    # Without `blank`, restoring a session doesn't recreate an empty explorer window.
     sessionoptions = "buffers,curdir,tabpages,winsize,help,globals,skiprtp,folds";
     tabstop = 2;
     termguicolors = true;
@@ -65,18 +57,13 @@
     wrap = false;
   };
 
-  # autoread (on by default) only reloads externally-changed files when a
-  # timestamp check runs, which Neovim doesn't do on its own. Run `:checktime`
-  # on focus/buffer-enter so files changed on disk (git checkout, formatters,
-  # another editor) reload automatically. Pairs with tmux `focus-events on`,
-  # which forwards FocusGained into nvim. (LazyVim ships the same autocmd.)
+  # autoread acts only when a timestamp check runs, which Neovim never starts on its own.
   autoCmd = [
     {
       event = ["FocusGained" "BufEnter" "TermClose" "TermLeave"];
       command = "checktime";
     }
-    # In a picker jump the modal swap prompt can't take input and aborts (E5108);
-    # resolve it non-interactively — open anyway, notify in case it's live elsewhere.
+    # In a picker jump the modal swap prompt can't take input and aborts (E5108), so edit anyway and notify.
     {
       event = ["SwapExists"];
       callback.__raw = ''
@@ -88,14 +75,12 @@
         end
       '';
     }
-    # Soft-wrap prose at word boundaries (code stays nowrap via the global opt).
     {
       event = ["FileType"];
       pattern = ["markdown" "text" "gitcommit"];
       command = "setlocal wrap linebreak";
     }
-    # Vim remembers window options per (window, buffer), falling back to the last
-    # closed window that showed the buffer (`:h local-options`).
+    # Vim reuses a closed window's options for the buffer (`:h local-options`).
     {
       event = ["BufWinEnter"];
       desc = "Restore window options a stripped-down window left on the buffer";

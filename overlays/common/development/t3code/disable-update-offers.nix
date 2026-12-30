@@ -1,7 +1,4 @@
-# Stops t3code offering updates for what Nix pins here: the app, servers and provider CLIs.
-# Drop each patch once a setting turns it off alone.
-#
-# Patched in `unwrapped`: see README.md.
+# No update offers for what Nix pins: the app, servers and provider CLIs; drop each patch once a setting covers it. Patched in `unwrapped`: see README.md.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 

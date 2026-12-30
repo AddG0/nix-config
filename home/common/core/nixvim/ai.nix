@@ -1,15 +1,9 @@
+# AI in nvim: sidekick drives the Claude Code CLI (subscription); codecompanion is chat and inline edits over the API (key from secrets/ai.nix).
 {
-  # AI assistance, two layers:
-  #   sidekick.nvim  — Claude Code CLI in-editor (reuses the subscription, no API
-  #                    tokens). NES stays off: it needs the Copilot LSP we don't
-  #                    run, and enabling it fails a build-time assertion.
-  #   codecompanion  — chat/inline over the Anthropic API, auth via the
-  #                    ANTHROPIC_API_KEY that secrets/ai.nix exports into zsh.
   plugins = {
     sidekick = {
       enable = true;
-      # nixvim exposes no `dependencies` option for sidekick (despite its docs);
-      # the claude-code CLI is already on PATH via home.packages.
+      # NES (next edit suggestions) needs the Copilot LSP, which isn't run; enabling it fails a build assertion.
       settings.nes.enabled = false;
     };
 
@@ -21,8 +15,6 @@
           inline.adapter = "anthropic";
           cmd.adapter = "anthropic";
         };
-        # Pin the current Claude model; the anthropic adapter reads
-        # ANTHROPIC_API_KEY from the environment on its own.
         adapters.anthropic.__raw = ''
           function()
             return require("codecompanion.adapters").extend("anthropic", {
@@ -35,7 +27,7 @@
   };
 
   keymaps = [
-    # ── sidekick: Claude Code CLI ──
+    # sidekick
     {
       mode = "n";
       key = "<leader>aa";
@@ -79,9 +71,7 @@
       options.desc = "Send selection to CLI";
     }
 
-    # ── codecompanion: in-editor chat/inline (grouped under <leader>ac, away
-    # from sidekick's flat <leader>a* leaves, so which-key shows them as a
-    # distinct submenu) ──
+    # codecompanion, under <leader>ac so which-key shows its own submenu
     {
       mode = ["n" "x"];
       key = "<leader>acc";

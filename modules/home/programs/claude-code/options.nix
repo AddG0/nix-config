@@ -1,3 +1,4 @@
+# The option schema for `programs.claude-code-profiles`.
 {
   baseDir,
   claudeSettingsHooks,

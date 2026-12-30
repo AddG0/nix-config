@@ -1,3 +1,4 @@
+# cssmodules-language-server from source with buildNpmPackage, for the editors' CSS Modules support.
 {
   lib,
   buildNpmPackage,

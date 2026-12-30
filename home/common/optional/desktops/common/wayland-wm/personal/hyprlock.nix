@@ -1,40 +1,21 @@
-# Hyprlock — Material Design 3 lock screen. Colors are set here rather than
-# left to stylix's hyprlock target, which can't reach the roles the layout
-# needs (primary while checking, error on a failed attempt).
-#
-# The wallpaper blurs behind the lock, as on Android.
-#
-# OLED gating: if any monitor on this host is OLED, the full rich lock is
-# swapped for a minimal one — just the pill input field with fade-on-empty.
-# A static clock/date/avatar at the same screen position every lock event
-# accumulates localized wear on OLED panels (~5-10 min per lock × many
-# locks/day). The minimal version keeps the screen pure black until the
-# user starts typing, mirroring iPhone/iPad OLED unlock behavior.
-#
-# The base `programs.hyprlock.enable = true` and the SUPER+escape bind live in
-# ../idle-lock. This file only adds styling.
+# Material Design 3 lock screen styling (enable and bind live in ../idle-lock); OLED hosts get a minimal lock so static elements don't burn in.
 {
   lib,
   config,
   ...
 }: let
   c = config.lib.stylix.colors;
-  # Catppuccin's containers are surface0/1 (base02/03) — base01 is darker than
-  # base00. base04 is 2.46:1 as text, hence the muted tone instead.
-  # Matches the window shadow weight in visuals.nix.
   shadowColor = "rgba(00000066)";
+  # Surfaces start at base02: base01 is darker than base00.
   surfaceContainer = c.base02;
   surfaceContainerHigh = c.base03;
   outline = c.base04;
-  onSurfaceVariant = lib.removePrefix "#" config.lib.palette.muted.text;
+  onSurfaceVariant = lib.removePrefix "#" config.lib.palette.muted.text; # base04 is 2.46:1, too dim for text
   sans = config.stylix.fonts.sansSerif.name;
   hostHasOled = lib.any (m: m.oled) config.display.monitors;
   enabledMonitors = lib.filter (m: m.enabled) config.display.monitors;
 
-  # Default: blurred screenshot of the last frame. Any module that needs
-  # to override a specific output's lock background writes into
-  # `programs.hyprlock.backgroundOverrides` (declared in ../idle-lock/hyprlock.nix)
-  # — that hook keeps this file agnostic about who's overriding what.
+  # Other modules override an output's background via `programs.hyprlock.backgroundOverrides`.
   overrides = config.programs.hyprlock.backgroundOverrides;
 
   defaultBg = m: {
@@ -48,10 +29,7 @@
     vibrancy_darkness = 0.0;
   };
 
-  # Overrides REPLACE the default block (rather than merging) — leaking
-  # `path = screenshot` next to `color = ...` would either confuse
-  # hyprlock or render both. `{ monitor = ...; } //` makes sure the
-  # override doesn't need to repeat the monitor name.
+  # Overrides replace the default block: `path` next to `color` would confuse hyprlock.
   bgForMonitor = m:
     if overrides ? ${m.output}
     then {monitor = m.output;} // overrides.${m.output}
@@ -59,14 +37,12 @@
 in {
   programs.hyprlock.settings = {
     general = {
-      ignore_empty_input = true; # Don't show fail state on bare Enter
+      ignore_empty_input = true;
       immediate_render = true; # No flash of unstyled lock at start
       hide_cursor = true; # Reveal on movement only
     };
 
-    # Hyprlock animation system (v0.7.0+); `inputFieldColors` supersedes the old
-    # `fail_transition`. The slow `fadeIn` is what keeps the lock from popping
-    # in; deliberately left at 500ms when the desktop dropped to 200.
+    # The slow fadeIn keeps the lock from popping in; deliberately 500ms (5 deciseconds), slower than the desktop's.
     animations = {
       enabled = true;
       bezier = [
@@ -83,18 +59,14 @@ in {
       ];
     };
 
-    # Fingerprint auth in parallel with password (hyprlock PR #514).
-    # Requires fprintd at the system level; if not configured/no reader,
-    # this is a silent no-op.
+    # Silent no-op without fprintd or a reader (hyprlock PR #514).
     auth.fingerprint = {
       enabled = true;
       ready_message = "Scan finger";
       present_message = "Scanning…";
     };
 
-    # Per-monitor backgrounds — see bgForMonitor above. mkForce overrides
-    # stylix's hyprlock target, which sets a single-attrset background.
-    # Fallback (no declared monitors) keeps the screenshot-blur behavior.
+    # mkForce: stylix's hyprlock target sets a single background.
     background = lib.mkForce (
       if enabledMonitors == []
       then [
@@ -111,8 +83,7 @@ in {
       else map bgForMonitor enabledMonitors
     );
 
-    # Card behind the avatar / greeting / input stack, shaped as an M3 dialog.
-    # zindex -1 keeps it behind labels & inputs.
+    # M3 dialog card behind the avatar, greeting and input.
     shape = lib.mkIf (!hostHasOled) [
       {
         size = "380, 264";
@@ -132,8 +103,7 @@ in {
 
     label = lib.mkIf (!hostHasOled) (
       [
-        # Light at 140px carries the same visual mass as a regular face at
-        # half the size.
+        # Light at 140px carries the visual mass of a regular face at half the size.
         {
           text = ''cmd[update:1000] date +"%I:%M"'';
           color = "rgba(${c.base05}ff)";
@@ -162,8 +132,7 @@ in {
           text = "Hi, $USER";
           color = "rgba(${c.base05}ff)";
           font_size = 16;
-          # Medium — the identity block needs a title weight against a 96px
-          # avatar, not body weight.
+          # Title weight to hold against the 96px avatar.
           font_family = "${sans} Medium";
           position = "0, -146";
           halign = "center";
@@ -181,8 +150,7 @@ in {
           valign = "center";
         }
       ]
-      # Battery indicator, bottom-right (laptop only). Reads BAT* so any
-      # battery naming works. 30s refresh — lock screen, not a meter.
+      # Laptop-only; globs BAT* so any battery naming works.
       ++ lib.optionals (config.hostSpec.hostType == "laptop") [
         {
           text = ''cmd[update:30000] echo "  $(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)%"'';
@@ -211,15 +179,11 @@ in {
       }
     ];
 
-    # Password input — pill-shaped, centered. On OLED hosts we strip the
-    # placeholder text and turn on fade_on_empty so the screen returns to
-    # pure black when the user stops typing — only lit pixels are the
-    # password dots while actively entering. On LCD we keep the richer
-    # variant with persistent placeholder text.
+    # OLED: no placeholder and fade_on_empty, so only the password dots light up.
     input-field = lib.mkForce [
       ({
           size = "320, 52";
-          outline_thickness = 2; # matches general.border_size in visuals.nix
+          outline_thickness = 2;
           dots_size = 0.22;
           dots_spacing = 0.4;
           dots_center = true;
@@ -229,7 +193,7 @@ in {
           font_color = "rgba(${c.base05}ff)";
           font_family = "${sans}";
           check_color = "rgba(${c.base0D}ff)"; # primary, while checking
-          fail_color = "rgba(${c.base08}ff)"; # error
+          fail_color = "rgba(${c.base08}ff)";
           fail_text = "$FAIL ($ATTEMPTS)";
           capslock_color = "rgba(${c.base0A}ff)"; # tertiary
           rounding = 26; # Half of height — M3 full shape, like a search bar

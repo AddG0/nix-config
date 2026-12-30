@@ -1,3 +1,4 @@
+# Darwin port of nixpkgs nixos/modules/services/databases/mysql.nix, run under launchd; enabled by hosts/common/optional/darwin/development/mysql.nix.
 {
   config,
   lib,
@@ -197,8 +198,6 @@ in {
       "port"
     ] "Use services.mysql.settings.mysqld.port instead.")
   ];
-
-  ###### interface
 
   options = {
     services.mysql = {
@@ -532,8 +531,6 @@ in {
       };
     };
   };
-
-  ###### implementation
 
   config = lib.mkIf cfg.enable {
     assertions =

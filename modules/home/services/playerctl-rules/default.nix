@@ -1,3 +1,4 @@
+# Option `services.playerctlRules`: skips, pauses or mutes MPRIS tracks whose metadata matches a pattern.
 {
   config,
   lib,
@@ -6,8 +7,7 @@
 }: let
   cfg = config.services.playerctlRules;
 
-  # Preset actions are passed straight through as playerctl subcommands;
-  # "mute" is special-cased because it is held for the match's duration.
+  # Passed straight to playerctl; "mute" is special-cased because it lasts the whole match.
   oneShotActions = ["next" "previous" "pause" "stop" "play-pause"];
   allActions = oneShotActions ++ ["mute"];
 

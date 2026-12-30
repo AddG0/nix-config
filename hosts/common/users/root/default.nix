@@ -9,7 +9,7 @@ in {
   users.users.root = {
     shell = pkgs.zsh;
     inherit (config.users.users.${hostSpec.primaryUsername}) hashedPasswordFile;
-    inherit (config.users.users.${hostSpec.primaryUsername}) hashedPassword; # This comes from hosts/common/optional/minimal.nix and gets overridden if sops is working
+    inherit (config.users.users.${hostSpec.primaryUsername}) hashedPassword;
     openssh.authorizedKeys.keys = config.users.users.${hostSpec.primaryUsername}.openssh.authorizedKeys.keys; # root's ssh keys are mainly used for remote deployment.
   };
 }

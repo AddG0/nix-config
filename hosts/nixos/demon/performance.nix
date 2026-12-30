@@ -3,13 +3,10 @@
   # LTO + znver4 march over the generic shared default (CachyOS groups Zen5 under zen4).
   boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-bore-lto-zen4;
 
-  # scx_lavd --performance cost Rocket League ~500 vs ~700 FPS against plain BORE (A/B tested).
+  # scx_lavd (a sched_ext CPU scheduler) with --performance cost Rocket League ~500 vs ~700 FPS against plain BORE (A/B tested).
   services.scx-loader.enable = false;
 
-  # V-cache is on only one CCD, but the driver defaults to `frequency` (biases the
-  # other, higher-clocking CCD); games want `cache`, and Linux does no automatic
-  # game-aware CCD parking. Oneshot not a udev rule: the driver binds before udevd
-  # coldplug, so a `bind`-action rule wouldn't fire.
+  # Games want the V-cache CCD but amd-x3d defaults to `frequency`, the other one; a oneshot, as the driver binds before udev coldplug.
   systemd.services.amd-x3d-cache-mode = {
     description = "Bias AMD 3D V-Cache scheduling to the cache CCD";
     wantedBy = ["multi-user.target"];

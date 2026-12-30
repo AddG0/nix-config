@@ -1,3 +1,4 @@
+# t3code theme and fonts derived from stylix.
 {
   config,
   lib,
@@ -16,8 +17,7 @@ in {
     fontFamilyTerminal = config.stylix.fonts.monospace.name;
   };
 
-  # base16 has no hue-tinted surfaces, so the *Surface roles land on base01
-  # rather than the canvas/accent blends t3code's own palettes use.
+  # base16 has no tinted surfaces, so *Surface roles land on base01.
   programs.t3code.theme = {
     enable = true;
     id = "stylix";

@@ -1,3 +1,4 @@
+# macOS update policy: check daily and take security updates automatically, leave OS upgrades to the user.
 _: {
   system.defaults = {
     CustomSystemPreferences = {

@@ -1,6 +1,4 @@
-# lnav (Logfile Navigator) module for Home Manager
-# Configuration file location: ~/.config/lnav/config.json
-# See: https://docs.lnav.org/en/stable/config.html
+# lnav, a terminal log file viewer, with its config at ~/.config/lnav/config.json; see https://docs.lnav.org/en/stable/config.html
 {
   config,
   lib,

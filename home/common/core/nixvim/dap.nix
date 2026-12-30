@@ -1,7 +1,5 @@
+# Debugging in nvim: the DAP (Debug Adapter Protocol) framework and keymaps; adapters live in their ./languages/<lang>.nix.
 {
-  # DAP FRAMEWORK + keymaps. The language adapters live with their language:
-  # rust (codelldb) in ./languages/rust.nix, go (delve) in go.nix, python
-  # (debugpy) in python.nix, and java via nvim-jdtls in java.nix.
   plugins = {
     dap.enable = true;
     dap-ui.enable = true;

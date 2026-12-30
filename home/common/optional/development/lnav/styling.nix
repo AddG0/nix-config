@@ -1,3 +1,4 @@
+# lnav (terminal log viewer) theme built from stylix colors.
 {config, ...}: let
   c = config.lib.stylix.colors.withHashtag;
   m = config.lib.palette.muted;

@@ -1,14 +1,5 @@
-# Generic: bake the Blueprint framework + extensions into a copy of the panel.
-#
-# Blueprint's installer wants a live DB and runs its own yarn — neither of which
-# belongs in a pure build. So yarn + `php artisan` are stubbed during the
-# blueprint run (it then only merges files); DB migrations are deferred to the
-# runtime setup service, and the front-end is rebuilt explicitly afterwards.
-#
-# NOTE: the `blueprint` package must be front-end compatible with this panel
-# version — Blueprint's webpack build runs ForkTsCheckerWebpackPlugin, so a
-# mismatch fails the asset build with TSxxxx errors. Each extension's `name`
-# must be its conf.yml identifier (what `blueprint.sh <id> -install` expects).
+# Bakes Blueprint, Pterodactyl's extension framework, into the panel with yarn and artisan stubbed (no DB in a pure build); migrations wait for the setup service.
+# `blueprint` must match this panel's front end or webpack fails with TSxxxx errors; an extension's `name` must be its conf.yml identifier.
 {
   pkgs,
   lib,
@@ -19,8 +10,7 @@
 }: let
   appRoot = "${panel}/share/php/pterodactyl-panel";
 
-  # Blueprint ships a pre-merged panel+blueprint yarn.lock (a superset of the
-  # panel's); the mirror must come from it since we merge Blueprint in first.
+  # Blueprint's yarn.lock is a superset of the panel's, so the offline mirror comes from it.
   offlineDeps = pkgs.fetchYarnDeps {
     yarnLock = "${blueprint}/libexec/blueprint/yarn.lock";
     hash = "sha256-J4U9Mcs+SIYku3AKbtMMjqugqMOVBHGMJ6nt3kSIg28=";

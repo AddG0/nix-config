@@ -1,3 +1,4 @@
+# zephy's ASUS laptop extras: keyboard lighting and fan curves through asusd, asusctl's daemon.
 {
   pkgs,
   lib,
@@ -15,9 +16,7 @@
     asusd = {
       enable = lib.mkDefault true;
 
-      # Aggressive fan curves for better cooling during gaming
-      # Prevents thermal throttling by ramping fans faster and hitting max at lower temps
-      # Format: (temp_celsius, pwm_0-255) - MUST have exactly 8 points
+      # Ramps fans early to stop thermal throttling while gaming; each curve is exactly 8 (°C, pwm 0-255) points.
       fanCurvesConfig = {
         text = ''
           (
@@ -82,10 +81,5 @@
         '';
       };
     };
-
-    # asus-numberpad-driver = {
-    #   enable = true;
-    #   layout = "gx551"; # Layout for Zephyrus Duo models
-    # };
   };
 }

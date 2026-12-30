@@ -1,3 +1,4 @@
+# Nitrox, the Subnautica multiplayer server, run from the Steam install's game files.
 {
   inputs,
   config,

@@ -1,3 +1,4 @@
+# Zen's search engines: Nix packages, NixOS and Home Manager options, ChatGPT and GitHub behind @aliases.
 {pkgs, ...}: {
   force = true;
   default = "google";

@@ -1,6 +1,4 @@
-# https://github.com/microsoft/vscode-gradle/issues/1589
-# Patch the VSCode Java extension to use the Nix-provided JDK instead of the
-# bundled dynamically-linked JRE.
+# The Java extension's bundled JRE is dynamically linked, so point it at the Nix JDK (microsoft/vscode-gradle#1589).
 _: _final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   vscode-marketplace-release =

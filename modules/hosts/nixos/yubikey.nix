@@ -1,33 +1,5 @@
-# Yubikey support: pcscd + udev rules + FIDO U2F PAM for sudo/login.
-# Optional behaviors gated per-host:
-#   - autoScreenActivate: wake the screen on insert (no auth bypass)
-#   - autoScreenUnlock:   bypass hyprlock on insert + tap (cryptographic)
-#   - autoScreenLock:     lock all sessions on removal
-#
-# ─── One-time setup per physical key (not managed by Nix) ──────────────────
-#
-# Disable the OTP application on USB. New yubikeys ship with slot 1 holding a
-# Yubico OTP credential; the touch contact is right where your fingers land
-# when inserting the key, so a brushed contact emits a string like
-# "cccccdfcuvjib..." into whatever has keyboard focus (terminal, login field,
-# anywhere). Yubico OTP is legacy — FIDO2/WebAuthn replaces it everywhere we
-# use the key. Disable per key:
-#
-#   ykman config usb --disable OTP
-#   ykman info   # confirm OTP is no longer listed under "Enabled USB interfaces"
-#
-# Set the FIDO2 PIN (required by 1Password to register the key as a 2FA factor):
-#
-#   ykman fido access change-pin
-#
-# ─── One-time setup per host (not managed by Nix) ──────────────────────────
-#
-# Enroll keys for PAM U2F so sudo/login prompt for a tap instead of a password:
-#
-#   yubikey-enroll   # see home/common/optional/helper-scripts/yubikey-enroll.sh
-#
-# Without the resulting ~/.config/Yubico/u2f_keys file, pam_u2f silently falls
-# through to password — sudo still works, just without the touch prompt.
+# Yubikey: pcscd, udev rules, FIDO U2F PAM. Per host run `yubikey-enroll`; without its u2f_keys file pam_u2f silently falls back to the password.
+# Per key run `ykman config usb --disable OTP` (a brushed contact types a code into the focused window) and `ykman fido access change-pin` (1Password needs a PIN).
 {
   config,
   lib,
@@ -36,11 +8,7 @@
 }: let
   cfg = config.yubikey;
 
-  # Activate every seat0 session. Hardcoding `loginctl activate 1` is unreliable
-  # because session IDs aren't deterministic (greetd respawn, suspend cycles,
-  # multi-tty login can all shift the user's session away from 1). Iterating
-  # over all seat0 sessions activates the foreground one (no-op for it) and
-  # silently skips closing/dead sessions.
+  # Session IDs shift (greetd respawn, suspend), so activate every seat0 session rather than `loginctl activate 1`.
   activateSeat0Sessions = pkgs.writeShellScript "yubikey-activate-seat0" ''
     set -eu
     ${pkgs.systemd}/bin/loginctl list-sessions --no-legend 2>/dev/null \
@@ -50,18 +18,7 @@
         done
   '';
 
-  # Cryptographic unlock-on-insert. Runs pamtester against the dedicated
-  # `yubikey-unlock` PAM service (pam_u2f only). pam_u2f issues a fresh
-  # challenge to the key, which signs it with a private key bound inside its
-  # secure element and requires a capacitive touch. On success the helper
-  # emits the logind Unlock signal that hypridle's unlock_cmd handles.
-  #
-  # Caveats:
-  #   - Touch proves user *intent*, not user *identity* — anyone holding the
-  #     key can tap it. Defends against spoofed USB devices, not bag theft.
-  #   - The `cue` prompt has no TTY to write to (we redirect stdin from
-  #     /dev/null and the unit runs detached), so the user sees the
-  #     yubikey's LED flashing as the only "please tap" indicator.
+  # Touch proves intent, not identity: anyone holding the key can unlock; the LED is the only tap prompt.
   unlockHelper = pkgs.writeShellApplication {
     name = "yubikey-unlock-helper";
     runtimeInputs = with pkgs; [coreutils gawk systemd util-linux pamtester];
@@ -155,14 +112,11 @@ in {
         login.u2fAuth = true;
         sudo.u2fAuth = true;
 
-        # Tap-to-auth at tuigreet
-        # Disabled for systems that have password login since I don't want to reenter the password on the use session to unlock the keyring
+        # Off at the greeter: a password login unlocks the keyring, a tap doesn't.
         greetd.u2fAuth = lib.mkIf config.services.greetd.enable false;
         sddm.u2fAuth = lib.mkIf config.services.displayManager.sddm.enable false;
 
-        # Dedicated PAM service used by the autoScreenUnlock helper. Contains
-        # only pam_u2f so pamtester can perform a tap-only credential check
-        # without dragging in the password / keyring stack.
+        # pam_u2f only, so the unlock helper's pamtester check skips the password/keyring stack.
         yubikey-unlock.text = lib.mkIf cfg.autoScreenUnlock ''
           auth required ${pkgs.pam_u2f}/lib/security/pam_u2f.so cue
           account required ${pkgs.linux-pam}/lib/security/pam_permit.so

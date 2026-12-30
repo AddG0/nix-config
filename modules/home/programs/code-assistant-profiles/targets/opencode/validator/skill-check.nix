@@ -1,5 +1,4 @@
-# `opencode-skill-check <opencode> <skills-dir>`: fails naming each skill file opencode skips.
-# opencode 2.x dropped `debug skill`; its server still loads skills and logs each one it skips.
+# `opencode-skill-check <opencode> <skills-dir>`: fails naming each skill file opencode's server skips (2.x has no `debug skill`).
 {pkgs}:
 pkgs.writeShellApplication {
   name = "opencode-skill-check";

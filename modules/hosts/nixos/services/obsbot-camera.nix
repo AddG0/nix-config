@@ -1,3 +1,4 @@
+# Option `services.obsbot-camera`: re-applies an OBSBOT webcam's format and PTZ (pan, tilt, zoom) settings whenever an app opens it.
 {
   config,
   lib,
@@ -134,8 +135,7 @@
     lib.concatStringsSep "\n      "
     (lib.mapAttrsToList (name: c: ''["${name}"]="${c.vendorId}:${c.productId}"'') cfg.cameras);
 
-  # Single source of truth for locating a camera's nodes — /dev/v4l/by-id paths
-  # encode the USB product string and index, so they break on firmware changes.
+  # The one place that locates a camera's nodes; /dev/v4l/by-id paths break on firmware changes.
   listNodes = pkgs.writeShellScript "obsbot-list-nodes.sh" ''
     set -eu
     declare -A CAM_IDS=(

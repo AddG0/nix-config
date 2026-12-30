@@ -1,7 +1,4 @@
-# RLBotGUI: the match-launching front-end (Wails v3, hence the WebKitGTK deps).
-#
-# It never spawns the server - it only dials RLBOT_SERVER_IP:RLBOT_SERVER_PORT
-# (127.0.0.1:23234), so something else has to be listening.
+# RLBotGUI, the match launcher for RLBot's Rocket League bots (Wails v3, hence WebKitGTK); it only dials the server at 127.0.0.1:23234, never starts one.
 {
   lib,
   stdenvNoCC,

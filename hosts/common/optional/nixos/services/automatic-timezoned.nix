@@ -1,10 +1,8 @@
+# Timezone from location, pushed into running user sessions so apps pick up a change without a relogin.
 {pkgs, ...}: {
   services.automatic-timezoned.enable = true;
 
-  # The "+" prefix runs ExecStartPost with full privileges, bypassing the
-  # service's `User=automatic-timezoned`. Without it, `systemctl set-environment`
-  # fails with "Access denied as the requested operation requires interactive
-  # authentication" and the per-user dbus updates can't escalate either.
+  # "+" runs it privileged despite User=automatic-timezoned, which set-environment and the per-user dbus updates need.
   systemd.services.automatic-timezoned.serviceConfig.ExecStartPost = "+${pkgs.writeShellScript "update-tz-env" ''
     set -u
     [ -L /etc/localtime ] || exit 0
@@ -32,8 +30,7 @@
     done
   ''}";
 
-  # NetworkManager dispatcher: re-run timezone detection when any non-loopback
-  # interface comes up, so reconnecting to wifi in a new region updates TZ.
+  # Re-detect the timezone when any non-loopback interface comes up, so wifi in a new region updates TZ.
   networking.networkmanager.dispatcherScripts = [
     {
       source = pkgs.writeText "update-timezone" ''
@@ -46,8 +43,7 @@
     }
   ];
 
-  # New login shells get TZ from /etc/localtime — covers SSH/tty sessions
-  # opened after a timezone change without going through the systemd dance.
+  # SSH and tty login shells opened after a timezone change read TZ from /etc/localtime.
   environment.loginShellInit = ''
     if [ -L /etc/localtime ]; then
       export TZ=$(readlink -f /etc/localtime | grep -oP '(?<=zoneinfo/).*' || echo "UTC")

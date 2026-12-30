@@ -1,6 +1,4 @@
-# Typed dev-service stacks layered on home-manager's tmuxinator module. Each
-# window runs its service's cmd (under otel-dev unless otel = false), generating
-# programs.tmux.tmuxinator.projects.
+# Typed dev-service stacks as tmuxinator projects (declared tmux sessions), one window per service, under otel-dev (tracing) unless otel = false.
 {
   config,
   lib,

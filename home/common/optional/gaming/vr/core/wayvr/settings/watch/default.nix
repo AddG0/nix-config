@@ -1,5 +1,5 @@
-# WayVR's wrist watch with only local time, a smaller clock, CPU use beside the batteries, and the keyboard and edit buttons; SteamVR's dashboard recenters and fixes the floor.
-# Preview it on the desktop: TESTBED=~/.config/wayvr/theme/gui/watch.xml PALETTE=Catppuccin nix shell nixpkgs#wayvr -c uidev
+# WayVR's (desktop overlay for VR) wrist watch, cut to local time, batteries, CPU use and the keyboard and edit buttons.
+# Preview on the desktop: TESTBED=~/.config/wayvr/theme/gui/watch.xml PALETTE=Catppuccin nix shell nixpkgs#wayvr -c uidev
 {
   lib,
   pkgs,
@@ -67,7 +67,7 @@
     </div>
   '';
 
-  # WayVR refills devices_root when devices change, so the CPU pill, shaped like its battery pills, sits beside it; the cpu source is overlays/common/gaming/vr/wayvr/add-cpu-label.nix.
+  # WayVR refills devices_root on device changes, so the CPU pill sits beside it; its source: wayvr/add-cpu-label.nix overlay.
   deviceListWithCpu = indent 6 ''
     <div interactable="0" gap="6" max_width="400" flex_direction="row" align_items="center">
       <div id="devices_root" interactable="0" gap="6" flex_direction="row" flex_wrap="wrap">

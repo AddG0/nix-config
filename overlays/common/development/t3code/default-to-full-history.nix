@@ -1,18 +1,12 @@
-# When a long Claude thread's prompt cache has gone cold, t3code's composer
-# shows a Compact chip that defaults on, so Enter sends `/compact` ahead of the
-# message and the agent continues from a summary. This makes the chip default to
-# Full: the set it keeps now holds the threads switched *to* Compact, and a send
-# clears the entry so each thread falls back to Full.
-#
-# Drop once upstream offers a default-to-full-history setting.
-#
-# Patched in `unwrapped`: see README.md.
+# Once a thread's prompt cache is cold the composer's Compact chip defaults on, so Enter sends `/compact` first; this defaults it to Full.
+# Drop once upstream has a setting. Patched in `unwrapped`: see README.md.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 
   file = "apps/web/src/components/ChatView.tsx";
   sendFile = "apps/web/src/components/chat/useComposerSend.ts";
 
+  # Inverts the set: it now holds the threads switched to Compact.
   readAnchor = "const keepFullHistory = fullHistoryThreadKeys.has(routeThreadKey);";
   readPatch = "const keepFullHistory = !fullHistoryThreadKeys.has(routeThreadKey);";
 

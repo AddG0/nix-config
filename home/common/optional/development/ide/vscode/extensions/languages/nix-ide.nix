@@ -1,3 +1,4 @@
+# VS Code fragment: Nix IDE backed by nixd (language server) and alejandra (formatter).
 {pkgs, ...}: {
   extensions = [
     pkgs.vscode-marketplace.jnoortheen.nix-ide

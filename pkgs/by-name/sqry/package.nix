@@ -1,3 +1,4 @@
+# sqry, structural code search over ASTs, and its MCP server sqry-mcp, from their static musl release binaries.
 {
   lib,
   stdenvNoCC,

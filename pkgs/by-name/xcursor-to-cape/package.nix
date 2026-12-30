@@ -1,3 +1,4 @@
+# Our in-tree converter (./*.py) from an XCursor theme to a .cape file for Mousecape, the macOS cursor manager.
 {
   lib,
   stdenvNoCC,

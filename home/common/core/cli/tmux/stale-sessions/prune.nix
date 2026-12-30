@@ -1,6 +1,4 @@
-# Staleness is measured from the saved last-used time, not session_created:
-# continuum restores every session with a fresh creation time on each boot, so a
-# session last used days ago has to keep the time written back then.
+# Kills tmux sessions idle at a shell prompt for three days, by their recorded last-used time.
 {
   writeShellApplication,
   coreutils,
@@ -9,6 +7,7 @@
 writeShellApplication {
   name = "tmux-prune-stale-sessions";
   runtimeInputs = [coreutils tmux];
+  # Ages from the saved last-used time: continuum gives every restored session a fresh session_created.
   text = ''
     now=$EPOCHSECONDS
     stale_after=$((3 * 24 * 60 * 60))

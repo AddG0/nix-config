@@ -1,6 +1,4 @@
-# OpenRGB day/night schedule, per-user: lights off overnight, "Primary" profile
-# by day. Runs in the logged-in user's session (at login + the schedule times),
-# so it uses that user's own ~/.config/OpenRGB/Primary.orp.
+# OpenRGB lights off overnight and the user's own "Primary" profile by day, run in the logged-in session.
 {
   config,
   pkgs,
@@ -13,8 +11,7 @@
   hhmm = t: builtins.replaceStrings [":"] [""] t; # "07:30" -> "0730" (10#… below dodges octal)
   calendar = t: "*-*-* ${t}:00";
 
-  # Plain local apply, NOT --client: an SDK-client `-p` load reports success
-  # but never pushes to the daemon's devices; only a local apply takes effect.
+  # Local apply, NOT --client: an SDK-client `-p` load reports success but never reaches the daemon's devices.
   openrgb = "${config.services.hardware.openrgb.package}/bin/openrgb";
   apply = pkgs.writeShellScript "openrgb-apply-schedule" ''
     now=$((10#$(${pkgs.coreutils}/bin/date +%H%M)))

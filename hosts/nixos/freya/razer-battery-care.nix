@@ -1,14 +1,4 @@
-#
-# Razer Blade 16 (2026) — battery charge cap, surfaced through UPower so that
-# noctalia's Control Center renders the toggle with no shell-side config.
-#
-# Whether the cap is on is deliberately not declared here: the EC keeps it
-# across reboots, and UPower owns the preference in /var/lib/upower.
-#
-# UPower latches charge-threshold support when the battery first appears, so it
-# must start after the driver attaches. Measured on freya: driver at ~10s,
-# upower at ~59s.
-#
+# Razer Blade battery charge cap through UPower, so noctalia's Control Center offers it; the EC and UPower keep whether it's on.
 {
   config,
   pkgs,
@@ -17,8 +7,7 @@
 }: let
   razer-battery-care = config.boot.kernelPackages.callPackage ../../../pkgs/razer-battery-care {};
 
-  # hid-generic claims the Blade first and the HID bus never rebinds on its own;
-  # openrazer does the same dance for its devices.
+  # hid-generic claims the Blade first and the HID bus never rebinds on its own; openrazer does the same.
   bind = pkgs.writeShellScript "razer-battery-care-bind" ''
     set -eu
     dev="$1"
@@ -38,6 +27,7 @@
   '';
 in {
   boot.extraModulePackages = [razer-battery-care];
+  # UPower latches threshold support when the battery appears, so it must start after the driver binds (driver ~10 s, upower ~59 s).
   boot.kernelModules = ["razer_battery_care"];
 
   # Instance suffixes (…02E0.0001) are allocation-ordered and shift per boot.
@@ -45,8 +35,7 @@ in {
     ACTION=="add", SUBSYSTEM=="hid", ENV{HID_ID}=="0003:00001532:000002E0", RUN+="${bind} $kernel"
   '';
 
-  # UPower guards this behind polkit, whose allow_active default needs a logind
-  # session; noctalia runs under user@.service and has none.
+  # UPower's polkit allow_active default needs a logind session; noctalia runs under user@.service and has none.
   security.polkit.extraConfig = ''
     polkit.addRule(function(action, subject) {
       if (action.id == "org.freedesktop.UPower.enable-charging-limit" &&

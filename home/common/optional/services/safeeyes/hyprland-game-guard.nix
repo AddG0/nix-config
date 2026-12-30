@@ -1,3 +1,4 @@
+# Pauses Safe Eyes while a Hyprland window tagged `game` is open.
 {
   config,
   lib,
@@ -11,8 +12,7 @@ lib.mkIf config.wayland.windowManager.hyprland.enable (lib.mkMerge [
     description = "Disable Safe Eyes while a window tagged `game` is open";
     runtimeInputs = [config.wayland.windowManager.hyprland.package pkgs.jq pkgs.socat];
 
-    # Complements the gamemode guard: catches games that never call
-    # gamemode_request_start, e.g. a Prism instance with Feral GameMode off.
+    # Catches games that never call gamemode_request_start.
     conditionFn = ''
       condition_active() {
         local count
@@ -23,9 +23,7 @@ lib.mkIf config.wayland.windowManager.hyprland.enable (lib.mkMerge [
       }
     '';
 
-    # windowtitle fires several times a second off any terminal with a live
-    # title, so wake only on the window lifecycle. Hyprland applies windowrules
-    # during map, so the tag is already set by the time openwindow arrives.
+    # windowtitle fires constantly; tags are set during map, before openwindow.
     eventLoop = ''
       reconcile
 

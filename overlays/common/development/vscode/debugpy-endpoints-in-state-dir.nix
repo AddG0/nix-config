@@ -1,5 +1,4 @@
-# Fix debug extensions writing .noConfigDebugAdapterEndpoints to the read-only
-# extension dir; redirect to XDG_STATE_HOME. Regex survives minified renames.
+# debugpy (Python debugger) writes .noConfigDebugAdapterEndpoints to its read-only extension dir; moved to XDG_STATE_HOME. Regex survives minified renames.
 _: _final: prev: {
   vscode-marketplace =
     prev.vscode-marketplace

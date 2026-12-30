@@ -1,3 +1,4 @@
+# VS Code fragment: direnv extension and .envrc handling.
 {pkgs, ...}: {
   extensions = [
     pkgs.vscode-marketplace.mkhl.direnv
@@ -6,8 +7,7 @@
     # Auto-restart terminal when direnv environment changes
     "direnv.restart.automatic" = true;
 
-    # Treat .envrc variants as shell files
-    # See direnv.nix in core for how these are used
+    # .envrc variants as shell files.
     "files.associations" = {
       ".envrc.local" = "shellscript";
       ".envrc.private" = "shellscript";

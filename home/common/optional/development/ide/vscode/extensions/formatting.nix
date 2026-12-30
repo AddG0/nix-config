@@ -1,3 +1,4 @@
+# VS Code fragment: Prettier and shell-format as per-language formatters.
 {pkgs, ...}: {
   extensions = [
     pkgs.vscode-marketplace.esbenp.prettier-vscode

@@ -1,3 +1,4 @@
+# Node, pnpm, bun and yarn, with npm registry config they all read.
 {
   config,
   pkgs,
@@ -11,7 +12,7 @@
   home.packages = with pkgs; [
     pnpm
     bun
-    yarn-berry
+    yarn-berry # yarn 2 and later
     customPkgs.yarn-berry-completions
     typescript
   ];
@@ -29,8 +30,7 @@
     };
   };
 
-  # pnpm errors on an undefined ${...}, and ${VAR:-default} is pnpm-only so the
-  # npmrc cannot self-default. The real PAT arrives per tree via directoryEnv.
+  # pnpm errors on an undefined ${...}; the real PAT arrives per tree via directoryEnv.
   programs.zsh.initContent = ''
     export GITLAB_NPM_TOKEN="''${GITLAB_NPM_TOKEN:-}"
   '';
@@ -38,10 +38,7 @@
   # bun reads $XDG_CONFIG_HOME/.npmrc only — no ~/.npmrc or NPM_CONFIG_USERCONFIG fallback.
   xdg.configFile.".npmrc".source = config.home.file."${config.xdg.configHome}/npm/npmrc".source;
 
-  # Berry-mode yarn aliases (mirrors oh-my-zsh's yarn plugin, berry=yes). The omz
-  # yarn plugin is intentionally omitted: its bundled `_yarn` is yarn-v1-shaped
-  # and would collide on fpath with the Berry-accurate `_yarn` from the
-  # yarn-berry-completions package. Defining the aliases here keeps them without that clash.
+  # omz's yarn plugin is omitted: its v1 `_yarn` collides with yarn-berry-completions.
   programs.zsh.shellAliases = {
     y = "yarn";
     ya = "yarn add";

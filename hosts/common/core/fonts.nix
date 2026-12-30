@@ -1,3 +1,4 @@
+# Fonts for every non-server host, with a fontconfig order that keeps CJK glyphs off Fira Code.
 {
   pkgs,
   lib,
@@ -6,27 +7,19 @@
 }: {
   fonts = lib.mkIf (config.hostSpec.hostType != "server") (
     {
-      # Append the already-declared Source Han CJK families to each generic
-      # fallback chain. Without this, fontconfig ranks Fira Code ahead of any
-      # real CJK font for codepoints like U+300C (「), so a glyph missing from
-      # the requested family (e.g. Inter, used by the noctalia bar's
-      # active-window title) renders as tofu boxes — window titles such as
-      # "「schema」 — Zen Browser" lose their brackets. Pango/Cairo apps fall
-      # back through the sans-serif chain, so adding it here fixes them all.
       packages = with pkgs;
         [
           # icon fonts
           material-design-icons
           font-awesome
-          # The Source Han font series is led by Adobe. The Chinese characters are called "Source Han Sans" and "Source Han Serif", developed jointly by Adobe and Google.
-          source-sans # Sans-serif font, does not contain Chinese characters. The font family is called Source Sans 3 and Source Sans Pro, with weight variants, including Source Sans 3 VF.
-          source-serif # Serif font, does not contain Chinese characters. The font family is called Source Code Pro, with weight variants.
-          source-han-sans # Source Han Sans
-          source-han-serif # Source Han Serif
-          # nerdfonts (individual packages)
-          julia-mono
+          # Adobe's families: Source Sans/Serif have no CJK glyphs, Source Han covers them.
+          source-sans
+          source-serif
+          source-han-sans
+          source-han-serif
+          julia-mono # monospace for scientific and technical computing
           dejavu_fonts
-          nerd-fonts.jetbrains-mono # JetBrains Mono - used in VS Code terminal
+          nerd-fonts.jetbrains-mono # VS Code's terminal font
         ]
         ++ (
           if pkgs.stdenv.hostPlatform.isDarwin
@@ -38,6 +31,7 @@
         );
     }
     // lib.optionalAttrs (!pkgs.stdenv.hostPlatform.isDarwin) {
+      # Source Han after each generic chain, else fontconfig ranks Fira Code first for CJK like 「 and those glyphs render as tofu.
       fontconfig.defaultFonts = {
         sansSerif = ["DejaVu Sans" "Source Han Sans"];
         serif = ["DejaVu Serif" "Source Han Serif"];

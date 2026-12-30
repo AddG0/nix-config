@@ -1,3 +1,4 @@
+# The primary user's Stylix theme on macOS.
 {
   inputs,
   pkgs,

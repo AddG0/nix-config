@@ -1,3 +1,4 @@
+# KWin effect that animates windows moved or resized by programs or scripts, from git, installed where KWin finds effects.
 {
   lib,
   stdenv,

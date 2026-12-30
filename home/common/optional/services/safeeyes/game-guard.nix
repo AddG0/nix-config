@@ -1,3 +1,4 @@
+# Pauses Safe Eyes while gamemoded has a game registered.
 {
   lib,
   pkgs,
@@ -26,8 +27,7 @@
     }
   '';
 
-  # Wake only on ClientCount PropertiesChanged (filtered at C speed), coalesced;
-  # otherwise idle — no polling.
+  # Wakes only on ClientCount PropertiesChanged, coalesced.
   eventLoop = ''
     # Handle a game that's already running at service start.
     reconcile

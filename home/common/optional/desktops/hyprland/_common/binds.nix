@@ -1,3 +1,4 @@
+# Hyprland keybinds, with the helper scripts they call (reload, pin-aware fullscreen).
 {
   config,
   lib,
@@ -6,8 +7,7 @@
 }: let
   wpctl = "${pkgs.wireplumber}/bin/wpctl";
 
-  # SUPER+SHIFT+R reload pipeline. `hyprctl reload` re-reads hyprland.conf,
-  # then `desktop.session.reload.commands` runs.
+  # SUPER+SHIFT+R: `hyprctl reload`, then `desktop.session.reload.commands`.
   reloadScript = pkgs.writeShellApplication {
     name = "hypr-reload";
     runtimeInputs = with pkgs; [hyprland];
@@ -18,9 +18,7 @@
       )}
     '';
   };
-  # Hyprland silently refuses fullscreen on pinned windows. This wrapper unpins
-  # before fullscreening and re-pins when fullscreen is exited, so SUPER+F /
-  # SUPER+SHIFT+F work on pinned floating windows like browser PiP.
+  # Hyprland silently refuses fullscreen on pinned windows, so unpin first and re-pin on exit.
   smart-fullscreen = pkgs.writeShellScriptBin "hypr-smart-fullscreen" ''
     set -eu
     target="''${1:?usage: hypr-smart-fullscreen <1|2>}"
@@ -57,17 +55,14 @@
   '';
 in {
   config.wayland.windowManager.hyprland.settings = {
-    # ── Mouse Binds ──
-    # SUPER+LMB            Drag to move window
-    # SUPER+RMB            Drag to resize window
-    # SUPER+CTRL+LMB       Trackpad-friendly resize (1-finger drag)
+    # Mouse
     bindm = [
-      "SUPER,mouse:272,movewindow"
-      "SUPER,mouse:273,resizewindow"
-      "SUPERCTRL,mouse:272,resizewindow"
+      "SUPER,mouse:272,movewindow" # left button
+      "SUPER,mouse:273,resizewindow" # right button
+      "SUPERCTRL,mouse:272,resizewindow" # one-finger resize on a trackpad
     ];
 
-    # ── Resize / Volume (hold to repeat) ──
+    # Resize / volume (hold to repeat)
     binde = [
       "Control_L&Shift_L&Alt_L,h,resizeactive,-15 0"
       "Control_L&Shift_L&Alt_L,j,resizeactive,0 15"
@@ -77,7 +72,7 @@ in {
       ",XF86AudioLowerVolume,exec,${wpctl} set-volume @DEFAULT_AUDIO_SINK@ 5%-"
     ];
 
-    # ── Mute (trigger on lid/lock too) ──
+    # Mute (bindl also works on the lock screen)
     bindl = [
       ",XF86AudioMute,exec,${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle"
       ",XF86AudioMicMute,exec,${wpctl} set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
@@ -97,21 +92,15 @@ in {
       ",XF86AudioNext,exec,playerctl --ignore-player=firefox,chromium,brave next"
       ",XF86AudioPrev,exec,playerctl --ignore-player=firefox,chromium,brave previous"
 
-      # ── Window Management ──
-      # SUPER+F             Maximize (keeps bar)
-      # SUPER+SHIFT+F       True fullscreen (hides bar)
-      # SUPER+B             Toggle floating
-      # SUPER+SHIFT+P       Pin window (stays on all workspaces)
-      "SUPER,f,exec,${smart-fullscreen}/bin/hypr-smart-fullscreen 1"
-      "SUPERSHIFT,F,exec,${smart-fullscreen}/bin/hypr-smart-fullscreen 2"
+      # Window management
+      "SUPER,f,exec,${smart-fullscreen}/bin/hypr-smart-fullscreen 1" # maximize, keeps the bar
+      "SUPERSHIFT,F,exec,${smart-fullscreen}/bin/hypr-smart-fullscreen 2" # true fullscreen
       "SUPER,b,togglefloating"
-      "SUPERSHIFT,p,pin,active"
+      "SUPERSHIFT,p,pin,active" # show on every workspace
 
-      # ── Window Groups ──
-      # SUPER+'              Next tab in group
-      # SUPER+SHIFT+'        Previous tab in group
-      "SUPER,apostrophe,changegroupactive,f"
-      "SUPERSHIFT,apostrophe,changegroupactive,b"
+      # Window groups
+      "SUPER,apostrophe,changegroupactive,f" # next tab
+      "SUPERSHIFT,apostrophe,changegroupactive,b" # previous tab
 
       # Workspace management
       "SUPER,0,workspace,10"
@@ -141,9 +130,7 @@ in {
       "SUPER,y,togglespecialworkspace"
       "SUPERSHIFT,y,movetoworkspace,special"
 
-      # ── Monitor Workspace Movement ──
-      # SUPER+CTRL+{h,j,k,l}    Move workspace to monitor left/down/up/right
-      # SUPER+CTRL+{arrows}      Move workspace to monitor left/down/up/right
+      # Move workspace to monitor
       "SUPERCTRL,left,movecurrentworkspacetomonitor,l"
       "SUPERCTRL,right,movecurrentworkspacetomonitor,r"
       "SUPERCTRL,up,movecurrentworkspacetomonitor,u"
@@ -153,17 +140,14 @@ in {
       "SUPERCTRL,k,movecurrentworkspacetomonitor,u"
       "SUPERCTRL,j,movecurrentworkspacetomonitor,d"
 
-      # System controls
-      # Deliberately awkward to reach — a finger-slip into logout is unrecoverable.
+      # Exit is deliberately awkward to reach: a finger-slip into logout is unrecoverable.
       "SUPERCTRLSHIFTALT,delete,exit,"
       "SUPERSHIFT,r,exec,${lib.getExe reloadScript}"
 
-      # ── Monitor Focus ──
-      # SUPER+,/.            Focus monitor left/right
+      # Monitor focus
       "SUPER,comma,focusmonitor,l"
       "SUPER,period,focusmonitor,r"
 
-      # ── Screenshots ──
       # Screenshot binds live in ./screenshots, beside the script they run.
     ];
   };

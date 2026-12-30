@@ -1,5 +1,4 @@
-# Steam's default compat tool: GE-Proton behind game-defaults, so a Proton game with no launch options still gets the listed-game chain.
-# A drop-in GE-Proton tree with only `proton` replaced, so tools that read a Proton install (protontricks, RLBot, BakkesMod) still can.
+# Default compat tool: GE-Proton with only `proton` swapped for game-defaults, so tools reading the install still work.
 {
   pkgs,
   gameDefaults,

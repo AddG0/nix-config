@@ -1,3 +1,4 @@
+# Self-hosted LiveSync, an Obsidian plugin that syncs vaults through your own server: its release files for a vault's plugins dir, held on 0.25.x.
 {
   lib,
   mkPlugin,
@@ -5,8 +6,7 @@
 mkPlugin {
   pname = "obsidian-self-hosted-livesync";
 
-  # Held behind 1.0.30 until the vault's other devices leave 0.25.x — LiveSync
-  # replicates between matching majors only.
+  # Held behind 1.0.30 until the vault's other devices leave 0.25.x: LiveSync replicates only between matching majors.
   version = "0.25.65";
   repo = "vrtmrz/obsidian-livesync";
   manifestId = "obsidian-livesync";

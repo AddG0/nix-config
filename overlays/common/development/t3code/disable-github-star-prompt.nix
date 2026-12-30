@@ -1,10 +1,4 @@
-# After the sixth sent prompt, t3code asks once per session for a GitHub star
-# until dismissed, and the dismissal lives in each client's localStorage. Dropping
-# the composer's call stops it on every client this server serves.
-#
-# Drop once upstream offers a setting to turn the star prompt off.
-#
-# Patched in `unwrapped`: see README.md.
+# Drops the per-session GitHub star prompt every client would otherwise dismiss on its own; drop once upstream has a setting. Patched in `unwrapped`: see README.md.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 

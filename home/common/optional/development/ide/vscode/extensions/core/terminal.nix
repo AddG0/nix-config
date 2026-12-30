@@ -1,3 +1,4 @@
+# VS Code fragment: integrated terminal shells and behaviour.
 _: {
   extensions = [];
   userSettings = {
@@ -20,8 +21,7 @@ _: {
     "terminal.integrated.scrollback" = 10000;
     "terminal.integrated.initialHint" = false;
   };
-  # Free Ctrl+G in the terminal so it reaches the shell (fzf-git uses it as a prefix),
-  # and expose Go to Recent Directory on Ctrl+G everywhere else.
+  # Ctrl+G reaches the shell for fzf-git; Go to Recent Directory everywhere else.
   keybindings = [
     {
       key = "ctrl+g";

@@ -1,3 +1,4 @@
+# Skills taken from mattpocock/skills, with their scripts shipped as resources.
 {
   inputs,
   lib,

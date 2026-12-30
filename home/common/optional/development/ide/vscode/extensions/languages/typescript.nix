@@ -1,3 +1,4 @@
+# VS Code fragment: ESLint, Jest and Vitest for TypeScript.
 {pkgs, ...}: {
   extensions = [
     pkgs.vscode-marketplace.dbaeumer.vscode-eslint

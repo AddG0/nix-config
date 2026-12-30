@@ -1,3 +1,4 @@
+# Architecture addon: DDD and system-architect agents plus design skills.
 {
   pkgs,
   lib,

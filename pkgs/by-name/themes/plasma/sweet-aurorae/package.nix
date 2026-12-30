@@ -1,3 +1,4 @@
+# Sweet's Aurorae window decorations from the frozen dark-plasma-6 branch.
 {
   lib,
   stdenvNoCC,
@@ -29,8 +30,7 @@ stdenvNoCC.mkDerivation rec {
     runHook postInstall
   '';
 
-  # skip: aurorae themes live only on the frozen dark-plasma-6 branch. "branch"
-  # follows the default branch (master), which dropped them and breaks the build.
+  # skip: aurorae themes live only on the frozen dark-plasma-6 branch; "branch" follows master, which dropped them.
   passthru.nixUpdate.version = "skip";
 
   meta = with lib; {

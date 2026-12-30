@@ -1,9 +1,4 @@
-# Output sinks with their correction baked in. Pick an output and you pick its
-# EQ; the Hugo stays selectable for an uncorrected feed.
-#
-# Both feed the same DAC because the Hugo drives its headphone jacks and its
-# XLR/RCA outputs from one stage — it exposes a single stereo PCM with no jack
-# detection, so nothing can switch the correction automatically.
+# Output sinks with their EQ baked in, all on the Hugo TT2 DAC, whose single stereo PCM can't tell headphones from speakers; pick the Hugo itself for no EQ.
 _: let
   hugo = "alsa_output.usb-Chord_Electronics_Ltd_HugoTT2_413-001-01.analog-stereo";
 in {
@@ -19,16 +14,8 @@ in {
     # Cut-only, so no preamp is needed.
     preampMult = 1.0;
 
-    # Least-squares fit against four swept measurements at different mic
-    # positions. Two bands is the whole story: a third buys 0.04 dB, and the
-    # ~3 dB residual is position variance no filter reaches.
-    #
-    # Left alone on purpose: 1600 Hz (-3.8 dB) is destructive interference, so
-    # boosting spends headroom without filling it; 3150/6300 Hz read high only
-    # because that is the SM7B's presence rise, not the speaker.
-    #
-    # Re-measure if the speaker or the room moves — 160 Hz swung 2.2-12.3 dB
-    # across positions and is by far the most placement-sensitive band.
+    # Least-squares fit to four mic positions. Left alone: 1600 Hz is interference a boost can't fill, 3150/6300 Hz the measuring SM7B's own presence rise.
+    # Re-measure if speaker or room moves: 160 Hz swung 2.2-12.3 dB across positions.
     bands = [
       {
         freq = 140.0;

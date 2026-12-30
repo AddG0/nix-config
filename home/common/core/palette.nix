@@ -1,9 +1,9 @@
+# Tones derived from the stylix scheme, shared as config.lib.palette.
 {
   config,
   lib,
   ...
 }: {
-  # Shared rather than living in the one program that first needed it, so every
-  # target resolves the same tone.
+  # Shared so every target resolves the same muted tone.
   lib.palette.muted = lib.custom.colors.muted config.lib.stylix.colors.withHashtag;
 }

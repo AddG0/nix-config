@@ -1,3 +1,4 @@
+# freya's hybrid graphics: the panel on the Intel iGPU, the NVIDIA dGPU by PRIME offload.
 {
   inputs,
   config,
@@ -8,12 +9,9 @@
     "${inputs.hardware}/common/gpu/nvidia/blackwell"
   ];
 
-  # Early KMS for the iGPU (Panther Lake = xe) so Plymouth renders the themed
-  # splash instead of the grey fallback spinner. The panel is wired to the iGPU.
-  # simpledrm comes up first but doesn't satisfy the theme; costs ~1.4s initrd.
+  # Early KMS on the iGPU the panel hangs off, or Plymouth falls back to its grey spinner; costs ~1.4 s of initrd.
   boot.initrd.kernelModules = ["xe"];
 
-  # Enable OpenGL
   hardware.graphics = {
     enable = true;
     enable32Bit = true;
@@ -22,11 +20,9 @@
   hardware.nvidia = {
     package = config.boot.kernelPackages.nvidiaPackages.stable;
 
-    # Save/restore GPU state across suspend/resume to prevent post-resume
-    # flip timeout crashes (seen after long suspends with s2idle).
+    # Saving GPU state over suspend stops the flip timeouts after long s2idle sleeps.
     powerManagement.enable = true;
-    # Allow NVIDIA GPU to fully power down at runtime when idle.
-    # Requires modesetting (already set via nvidia-drm.modeset=1).
+    # The dGPU powers off at runtime when idle.
     powerManagement.finegrained = true;
 
     prime = {
@@ -42,11 +38,7 @@
   # Offload-mode host: apps default to the iGPU, so let GPU-heavy apps opt into the dGPU.
   hostSpec.gpu.offload = "nvidia";
 
-  # Specialisation: iGPU-only battery saver mode.
-  # Completely removes the NVIDIA dGPU at boot — no modules loaded,
-  # PCI device removed via udev, Hyprland uses Intel xe only.
-  # Boot into "battery-saver" from the bootloader to activate.
-  # Reboot back to default to restore NVIDIA.
+  # Boot "battery-saver" from the boot menu for an iGPU-only system: the dGPU's modules never load and udev removes its PCI devices.
   specialisation.battery-saver.configuration = {
     system.nixos.tags = ["battery-saver" "integrated-only"];
 
@@ -60,7 +52,6 @@
     services.displayManager.noctalia-greeter.settings = lib.mkForce config.services.displayManager.noctalia-greeter.settings;
     fonts.packages = lib.mkForce config.fonts.packages;
 
-    # Blacklist all NVIDIA kernel modules
     boot.blacklistedKernelModules = [
       "nouveau"
       "nvidia"
@@ -69,7 +60,7 @@
       "nvidia_uvm"
     ];
 
-    # Remove NVIDIA PCI devices at boot via udev — actually powers off the GPU
+    # Removing the PCI devices is what actually powers the dGPU off.
     services.udev.extraRules = ''
       # Remove NVIDIA USB xHCI Host Controller
       ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x0c0330", ATTR{power/control}="auto", ATTR{remove}="1"
@@ -81,7 +72,6 @@
       ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x03[0-9]*", ATTR{power/control}="auto", ATTR{remove}="1"
     '';
 
-    # Disable NVIDIA power management hooks (not needed without the GPU)
     hardware.nvidia.powerManagement.enable = lib.mkForce false;
     hardware.nvidia.powerManagement.finegrained = lib.mkForce false;
 

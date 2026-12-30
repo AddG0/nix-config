@@ -1,9 +1,11 @@
+# zsh: its history location, plugins, completion, highlighting and interactive init.
 {
   config,
   lib,
   pkgs,
   ...
 }: let
+  # Run `profile-zsh` to see which functions slow down .zshrc.
   profile-zsh = pkgs.writeShellScriptBin "profile-zsh" ''
     zsh -c 'zmodload zsh/zprof; source ~/.zshrc; zprof' 2>/dev/null | head -40
   '';
@@ -18,26 +20,19 @@ in {
     };
 
     plugins = [
-      # Loads completions from nix shell / nix develop / direnv packages, via
-      # the PATH-scan enabled below. Patched in overlays/development — 0.4.0's
-      # PATH-scan is broken on a shell's first run.
+      # Completions for nix shell / direnv packages; 0.4.0's first-run PATH-scan is patched in overlays/development.
       {
         name = "zsh-completion-sync";
         src = pkgs.zsh-completion-sync;
         file = "share/zsh-completion-sync/zsh-completion-sync.plugin.zsh";
       }
-      # {
-      #   name = "vi-mode";
-      #   src = pkgs.zsh-vi-mode;
-      #   file = "share/zsh-vi-mode/zsh-vi-mode.plugin.zsh";
-      # }
     ];
 
     oh-my-zsh = {
       enable = true;
       theme = "agnoster";
       plugins = [
-        "last-working-dir"
+        "last-working-dir" # new shells open in the last used directory
       ];
     };
 
@@ -113,7 +108,7 @@ in {
       profile-zsh
     ];
 
-    # TODO: delete after 2026-12-01, once every host has switched and moved its ~/.zsh_history.
+    # TODO: delete once `test -e ~/.local/state/zsh/history` holds for every user on every host.
     activation.zshHistoryToXdg = lib.hm.dag.entryAfter ["writeBoundary"] (let
       old = "${config.home.homeDirectory}/.zsh_history";
       new = config.programs.zsh.history.path;

@@ -1,3 +1,4 @@
+# Sol as the macOS launcher on Option, started by a launchd agent.
 {
   config,
   lib,

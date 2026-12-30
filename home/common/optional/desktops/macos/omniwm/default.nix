@@ -1,3 +1,4 @@
+# OmniWM tiling on macOS, bound and coloured to match Hyprland.
 {
   config,
   lib,

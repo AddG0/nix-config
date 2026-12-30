@@ -1,15 +1,11 @@
-# tmux-agent-sidebar: agent-monitoring sidebar pane, themed to match Stylix
-# (catppuccin-mocha). Split out to keep default.nix lean. State is fed by Claude
-# Code hooks (../../../optional/development/ai/claude-code/tmux-agent-sidebar.nix).
+# Agent-monitoring sidebar pane, fed by ../../../optional/development/ai/claude-code/tmux-agent-sidebar.nix.
 {
   config,
   lib,
   customPkgs,
   ...
 }: let
-  # The binary ships xterm-256 defaults that clash with the theme; map its
-  # semantic color options onto Stylix base16 roles. Read raw (`tmux show -g`),
-  # so they must be literal hex — @thm_ references would not expand.
+  # Replaces xterm-256 defaults that clash with the theme; read raw (`tmux show -g`), so literal hex: @thm_ references would not expand.
   c = config.lib.stylix.colors.withHashtag;
   m = config.lib.palette.muted;
   colors = {

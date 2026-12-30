@@ -1,12 +1,5 @@
+# neotest (runs tests and shows results in the editor) and its <leader>t* keymaps; each ./languages/<lang>.nix enables its adapter, each project brings its test tool.
 {
-  # In-editor test runner FRAMEWORK (neotest). Mirrors lsp.nix: this module owns
-  # only the language-agnostic plugin + `<leader>t*` keymaps (grouped as "test"
-  # in which-key, ui.nix). Each language wires its own adapter in
-  # ./languages/<lang>.nix (e.g. neotest.adapters.python.enable), the same way
-  # it owns its LSP server / formatter / linter / DAP.
-  #
-  # Results show inline next to each test and in the summary panel. The actual
-  # test tools (pytest, cargo, gradle, …) come from each project, not from here.
   plugins.neotest.enable = true;
 
   keymaps = [

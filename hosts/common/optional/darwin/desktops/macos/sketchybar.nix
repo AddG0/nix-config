@@ -1,5 +1,4 @@
 {lib, ...}: {
-  # Hide the macOS menu bar (sketchybar replaces it)
-  # Requires logout/reboot to take effect on macOS 15+
+  # sketchybar, a scriptable status bar, replaces the menu bar; on macOS 15+ this applies only after logout or reboot.
   system.defaults.NSGlobalDomain._HIHideMenuBar = lib.mkForce true;
 }

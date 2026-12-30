@@ -1,11 +1,4 @@
-# Everything that talks to Steam's CEF debugger hardcodes CEF's default 8080,
-# so each one has to be retargeted to the port gaming/steam.nix launches with.
-# Decky itself is patched in gaming/decky: Jovian's overlay, applied after
-# this one, supplies the jovianPackages.decky-loader its service runs.
-#
-# `--replace-fail` on purpose: a future release that renames or moves one of
-# these URLs breaks the build rather than silently reverting to a dead port,
-# which is invisible at runtime (CSS Loader simply injects nothing).
+# Points CSS Loader (Decky plugin that themes Steam) at steam.nix's CEF debugger port, not the default 8080; Decky's is in gaming/decky, as Jovian's later overlay supplies it.
 _: _final: prev: let
   port = "21379";
 in {
@@ -13,6 +6,7 @@ in {
     decky = aprev.decky.overrideScope (_: nprev: {
       # Health-checks the debugger and injects nothing at all while it fails.
       css-loader = nprev.css-loader.overrideAttrs (o: {
+        # --replace-fail: a moved URL must break the build, not CSS Loader silently.
         postInstall =
           (o.postInstall or "")
           + ''

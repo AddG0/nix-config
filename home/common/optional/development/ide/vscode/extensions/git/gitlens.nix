@@ -1,3 +1,4 @@
+# VS Code fragment: GitLens blame and code lens.
 {pkgs, ...}: {
   extensions = [
     pkgs.vscode-marketplace-release.eamodio.gitlens

@@ -1,3 +1,4 @@
+# Option `services.hassAgent`: go-hass-agent, Home Assistant's agent for desktops, as a user service with buttons Home Assistant can press.
 {
   config,
   lib,

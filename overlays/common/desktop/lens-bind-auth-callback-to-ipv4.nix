@@ -1,12 +1,5 @@
-# Lens needs a fix applied inside the AppImage, so this rebuilds the
-# wrapper rather than using `overrideAttrs`: the extracted contents are patched
-# first, then re-wrapped. Mirrors nixpkgs' pkgs/by-name/le/lens/linux.nix —
-# re-check that file on version bumps.
-#
-# app.asar: the Lens Cloud auth callback server binds `listen(0,
-# "localhost")` but hands the browser the *name* `localhost`, so the two
-# resolve independently. Here it binds ::1 while a v4-only browser dials
-# 127.0.0.1 and gets connection refused. See the .py for the mechanics.
+# Lens (a Kubernetes IDE): its cloud auth callback binds ::1 while a v4-only browser dials 127.0.0.1; see the .py.
+# The fix is inside the AppImage, so this rebuilds the wrapper like nixpkgs' le/lens/linux.nix; re-check that file on bumps.
 _: _final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   lens = let

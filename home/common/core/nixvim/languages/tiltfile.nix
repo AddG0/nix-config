@@ -1,3 +1,4 @@
+# Tiltfile support in nvim; Tilt runs local Kubernetes dev environments, configured in Starlark.
 {
   config,
   lib,
@@ -5,10 +6,7 @@
   ...
 }:
 lib.mkIf config.languages.tiltfile.enable {
-  # Tiltfile is Starlark, but nvim ships no detection for it. Map the filename to
-  # the `tiltfile` ft (what tilt_ls expects), alias the starlark TS parser to it
-  # for highlighting, and start treesitter on open (nixvim's highlight autocmd
-  # only fires for filetypes it knows a parser for).
+  # nvim has no Tiltfile detection; highlight it as Starlark, started by hand because nixvim's highlight autocmd skips filetypes it has no parser for.
   extraConfigLua = ''
     vim.filetype.add({
       extension = { tilt = "tiltfile" },

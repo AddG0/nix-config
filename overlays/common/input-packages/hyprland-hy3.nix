@@ -1,8 +1,4 @@
-# Pin Hyprland and hy3 in lockstep from the hy3 flake. nixpkgs ships hyprland
-# and hyprlandPlugins.hy3 out of sync (e.g. hyprland 0.55.2 vs hy3 0.55.0), so
-# the plugin refuses to load with a version-mismatch error. hy3 builds against
-# the exact Hyprland commit it pins, so sourcing pkgs.hyprland from hy3's own
-# hyprland input — rather than the other way round — guarantees they match.
+# Hyprland from the input of hy3 (i3-like tiling plugin), so they always match; nixpkgs ships them out of sync and the plugin then refuses to load.
 {inputs, ...}: final: prev: let
   inherit (final.stdenv.hostPlatform) system;
 in

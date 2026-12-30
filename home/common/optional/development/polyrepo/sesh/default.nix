@@ -1,3 +1,4 @@
+# sesh, the tmux session picker, with a tmuxinator shim that lists projects without Ruby.
 {pkgs, ...}: {
   programs.sesh = {
     enable = true;
@@ -16,8 +17,7 @@
     settings = {};
   };
 
-  # Alt-S: the sesh picker from a bare shell (Prefix+T only works inside tmux).
-  # Shadows the default spell-word bind.
+  # Alt-S sesh picker from a bare shell; shadows the spell-word bind.
   programs.zsh.initContent = ''
     sesh-fzf-widget() {
       local target

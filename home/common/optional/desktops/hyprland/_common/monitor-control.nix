@@ -45,12 +45,7 @@
 in {
   home.packages = [monitor];
 
-  # Safety keybind: re-apply the declared monitor layout if runtime state
-  # is wedged (crashed sunshine session, hot-plug glitch, etc).
-  # Owns SUPERSHIFT+S — sunshine.nix's bind for the same key was removed
-  # so the two don't clobber each other. `sunshine-disconnect` is still
-  # invoked by Sunshine's own service hook on normal disconnects, and
-  # remains runnable from a shell for headless/noctalia cleanup.
+  # Re-applies the declared layout when a hot-plug or crashed Sunshine stream wedges it; ./binds.nix reloads Hyprland on the same keys.
   wayland.windowManager.hyprland.settings.bind = [
     "SUPERSHIFT,r,exec,${lib.getExe monitor} recover"
   ];

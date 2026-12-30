@@ -1,6 +1,4 @@
-# Real-time agent-monitoring sidebar. One store path serves three roles — tmux
-# rtp, `claude --plugin-dir` root, and where hook.sh finds bin/ — so the plugin's
-# own hooks/hooks.json drives state (Claude side wired in the claude-code module).
+# tmux sidebar monitoring AI coding agents; one store path is the tmux rtp, the `claude --plugin-dir` root and hook.sh's bin/.
 {
   lib,
   rustPlatform,
@@ -32,8 +30,7 @@
       "--skip=group::tests::worktree_and_main_share_same_repo_root"
     ];
   };
-  # mkTmuxPlugin's default omits --flake, so it looks for a default.nix this
-  # repo doesn't have. --subpackage keeps bin's cargoHash in step with the bump.
+  # mkTmuxPlugin's default omits --flake, wanting a default.nix this repo lacks; --subpackage keeps bin's cargoHash in step.
   extraPassthru = {
     inherit bin;
     updateScript = ["nix-update" "--flake" "tmux-plugins-tmux-agent-sidebar" "--subpackage" "bin"];
@@ -46,8 +43,7 @@
 
     nativeBuildInputs = [makeWrapper];
 
-    # .tmux and hook.sh both look for bin/tmux-agent-sidebar. Wrap only .tmux
-    # (needs bash/tmux/sed/awk); hook.sh calls the absolute binary, so no PATH.
+    # .tmux and hook.sh both want bin/tmux-agent-sidebar; only .tmux needs a PATH (bash/tmux/sed/awk), hook.sh calls the binary absolutely.
     postInstall = ''
       mkdir -p "$target/bin"
       ln -s ${bin}/bin/tmux-agent-sidebar "$target/bin/tmux-agent-sidebar"
@@ -64,6 +60,5 @@
     };
   };
 in
-  # mkTmuxPlugin shallow-merges its own `passthru` over the attrs it is given,
-  # dropping ours, so re-attach them to the result instead.
+  # mkTmuxPlugin shallow-merges its own `passthru` over ours, dropping them, so re-attach them to the result.
   plugin // extraPassthru // {passthru = plugin.passthru // extraPassthru;}

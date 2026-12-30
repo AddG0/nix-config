@@ -1,3 +1,4 @@
+# MOZA racing wheel: boxflat (its settings app), its udev rules and the force-feedback module.
 {
   config,
   pkgs,

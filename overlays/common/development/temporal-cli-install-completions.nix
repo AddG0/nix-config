@@ -1,6 +1,4 @@
-# temporal-cli ships completion via `temporal completion <shell>` but doesn't
-# install the scripts into the package, so shells never autoload them. Generate
-# and place them in the standard locations home-manager/NixOS picks up.
+# temporal-cli (the Temporal workflow engine's CLI) prints its completions on demand but installs none, so shells never autoload them.
 _: _final: prev: {
   temporal-cli = prev.temporal-cli.overrideAttrs (old: {
     nativeBuildInputs = (old.nativeBuildInputs or []) ++ [prev.installShellFiles];

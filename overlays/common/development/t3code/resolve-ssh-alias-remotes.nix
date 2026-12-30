@@ -1,14 +1,4 @@
-# A remote pointing at an ssh alias (`git@gitlab-work:owner/repo`, resolved by
-# ~/.ssh/config) carries a host only ssh knows, so no provider is detected and the
-# repository identity matches no change-request link — pasting one in chat leaves
-# an ordinary link with no way to link it to the thread. `ssh -G` answers with the
-# hostname ssh itself would dial. Drop once t3code resolves aliases.
-#
-# Two sites read the host: RepositoryIdentityResolver for change-request links,
-# GitVcsDriver.listRemotes for the provider registry, which otherwise settles on
-# the `unknown` provider and fails every MR lookup.
-#
-# Patched in `unwrapped`: see README.md.
+# Resolves ssh-alias remotes with `ssh -G` so MR links and the provider registry see the real host; drop once t3code does. Patched in `unwrapped`: see README.md.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 

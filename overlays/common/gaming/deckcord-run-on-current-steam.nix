@@ -1,10 +1,5 @@
-# Workarounds for upstream Deckcord bugs on current Steam (drop when fixed):
-#   - deckcord-retry-init.patch: survive loading before Steam's CEF is ready.
-#   - postPatch: patchMenu()'s "Discord" Steam-menu item no longer injects (its
-#     MainNavMenuContainer React-tree walk stopped matching), and the logged-out
-#     QAM panel only points there — a first-login dead end. Add an Open-Discord
-#     button to that panel so the /discord route stays reachable.
-#   - main.py: the voice backend's dbus/pipewire paths hardcode SteamOS's uid 1000.
+# Deckcord (Discord as a Decky plugin) on current Steam, drop when fixed upstream: retry init before CEF is up, no hardcoded uid 1000,
+# and an Open Discord button in the quick access panel, since the Steam menu item no longer injects and first login had no way in.
 _: _final: prev: {
   addg = prev.addg.overrideScope (_: aprev: {
     decky = aprev.decky.overrideScope (_: nprev: {

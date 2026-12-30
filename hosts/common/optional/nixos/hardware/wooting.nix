@@ -1,3 +1,4 @@
+# Wooting keyboards: the Wootility settings app and its background service.
 {
   pkgs,
   customPkgs,
@@ -10,8 +11,7 @@
 
   hardware.wooting.enable = true;
 
-  # Keeps Light Indicator feeding the keyboard with Wootility closed. App linking
-  # stays dead on wlroots: its window watcher (x-win) reads focus only on X11 or GNOME Shell.
+  # Feeds Light Indicator with Wootility closed; app linking stays dead on wlroots, as x-win reads focus only on X11 or GNOME Shell.
   systemd.user.services.wooting-bg-service = {
     description = "Wooting Background Service";
     after = ["graphical-session.target"];

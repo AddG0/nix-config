@@ -1,7 +1,4 @@
-# vscode-langservers-extracted 4.10.0 bundles mix CJS require() with ESM
-# `createRequire(import.meta.url)`, so Node >=22 loads them as ESM and the
-# top-level require() dies ("require is not defined in ES module scope").
-# Rewrite import.meta.{url,dirname} to __filename/__dirname → pure CJS again.
+# VS Code's HTML/CSS/JSON/ESLint language servers: 4.10.0 mixes require() with import.meta, so Node >= 22 loads it as ESM and require() dies; rewrite it back to plain CJS.
 _: _final: prev: {
   vscode-langservers-extracted = prev.vscode-langservers-extracted.overrideAttrs (old: {
     postInstall =

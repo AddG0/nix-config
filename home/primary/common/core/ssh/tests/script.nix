@@ -1,5 +1,4 @@
-# My ssh policy over the shared transport, through a fixture hostSpec: hostsAddr
-# entries become reachable hosts, and every pinned key is materialized.
+# My ssh policy through a fixture hostSpec: hostsAddr entries become hosts, pinned keys get materialized.
 {
   harness,
   pkgs,

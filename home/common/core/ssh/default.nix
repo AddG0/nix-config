@@ -1,3 +1,4 @@
+# SSH client transport defaults and agent socket plumbing into zsh and tmux.
 {
   config,
   lib,
@@ -29,8 +30,7 @@ in {
       # Transport mechanics; which keys a host may use is each user's own policy.
       settings."*" = {
         ControlMaster = "auto";
-        # %n (alias as typed) instead of %h (resolved hostname) so two
-        # match blocks that share HostName get distinct mux sockets.
+        # %n, not %h: two aliases sharing a HostName get distinct mux sockets.
         ControlPath = "~/.ssh/sockets/S.%r@%n:%p";
         ControlPersist = "10m";
         ServerAliveInterval = 60;
@@ -47,12 +47,10 @@ in {
       lib.optional cfg.enableTraditionalAgent "ssh-agent"
       ++ ["ssh"];
 
-    # Enable agent-forwarding before oh-my-zsh loads (respects forwarded agents)
     programs.zsh.oh-my-zsh.extraConfig = lib.mkIf cfg.enableTraditionalAgent ''
       zstyle :omz:plugins:ssh-agent agent-forwarding yes
     '';
 
-    # programs.tmux.extraConfig merges with the core tmux module.
     # update-environment refreshes the session env before client-attached fires.
     programs.tmux.extraConfig = import ./hooks.nix sshAuthSockLink;
 
@@ -63,8 +61,7 @@ in {
           unset SSH_AUTH_SOCK
         fi
       '')
-      # mkAfter so a locally started agent is what gets linked when none was forwarded.
-      # Exported even while dangling; a refused link is left alone, as re-seeding would fall back.
+      # mkAfter links a locally started agent; a refused link is left alone, as re-seeding would fall back.
       (lib.mkAfter ''
         if [[ -n "$TMUX" ]]; then
           if [[ ! -S "$HOME/.ssh/ssh_auth_sock" && -S "$SSH_AUTH_SOCK" &&

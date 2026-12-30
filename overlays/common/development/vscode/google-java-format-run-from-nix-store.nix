@@ -1,9 +1,4 @@
-# Fix google-java-format-for-vs-code on read-only Nix store:
-# 1. Cache lives under context.extensionUri (read-only) → redirect to
-#    context.globalStorageUri which VSCode guarantees is writable.
-# 2. enableExecutionPermission() unconditionally runs `chmod +x` on the binary
-#    path; nixpkgs binaries are already +x and the path is read-only, so
-#    neutralize the call. Both substitutions are unique in the bundle.
+# The extension caches under its read-only extensionUri and chmods its binary; redirect to globalStorageUri and drop the chmod, as nixpkgs' is already +x.
 _: _final: prev: {
   vscode-marketplace =
     prev.vscode-marketplace

@@ -1,7 +1,8 @@
+# VS Code fragment: Copilot chat, instructions and terminal auto-approve rules.
 {pkgs, ...}: {
   extensions = [
     # We need to leave these on release to make sure the version is compatible with the vscode package
-    pkgs.vscode-marketplace-release.github.copilot # Provides inline coding suggestions as you type.
+    pkgs.vscode-marketplace-release.github.copilot
     pkgs.vscode-marketplace-release.github.copilot-chat
   ];
   userSettings = {

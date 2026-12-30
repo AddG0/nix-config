@@ -1,9 +1,5 @@
-# Serve my keys from the 1Password agent instead of a local ssh-agent. Only
-# the workstations holding the vault import this; everywhere else the same keys
-# arrive over a forwarded agent, which needs no config of its own.
-#
-# Needs, outside of nix: the 1Password GUI (hosts/common/optional/1password.nix),
-# Settings → Developer → "Use the SSH Agent" enabled, and the keys in the vault.
+# Keys from the 1Password agent; needs its GUI with Settings → Developer → "Use the SSH Agent" on.
+# Only for workstations holding the vault; elsewhere the same keys arrive over a forwarded agent.
 {
   config,
   lib,
@@ -18,12 +14,9 @@ in {
   programs.ssh = {
     includes = ["~/.ssh/1Password/config"];
 
-    # tmux does not propagate SSH_TTY, so panes look local — and IdentityAgent
-    # would then override their forwarded SSH_AUTH_SOCK. The link is persistent,
-    # so match on its value, not its existence.
+    # tmux drops SSH_TTY, so also check the persistent link's value or IdentityAgent overrides a forwarded agent.
     settings."1password-agent" = {
-      # Stable attr name for ordering; the literal Match header carries the
-      # actual condition.
+      # The attr name only orders it; the header carries the condition.
       header = ''Match host * exec "test -z $SSH_TTY && test x$SSH_AUTH_SOCK != x$HOME/.ssh/ssh_auth_sock"'';
       IdentityAgent = ''"${agentPath}"'';
     };
@@ -31,8 +24,7 @@ in {
     enableTraditionalAgent = false;
   };
 
-  # An SSH'd-in shell keeps a forwarded agent, and falls back to this one without;
-  # inside tmux, ssh.nix owns SSH_AUTH_SOCK.
+  # A forwarded agent wins over this one; inside tmux, ssh.nix owns SSH_AUTH_SOCK.
   programs.zsh.initContent = lib.mkBefore ''
     if [[ -z "$TMUX" && ( -z "$SSH_CONNECTION" || -z "$SSH_AUTH_SOCK" ) ]]; then
       export SSH_AUTH_SOCK="${agentPath}"

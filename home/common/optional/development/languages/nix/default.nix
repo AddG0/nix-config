@@ -1,3 +1,4 @@
+# Nix development tools and the nix-search package picker.
 {
   pkgs,
   inputs,
@@ -20,15 +21,15 @@ in {
   programs.nix-index.enable = true;
 
   home.packages = with pkgs; [
-    nix-search # Better nix search
-    fh # The official nix flake hub
-    nix-melt # A TUI flake.lock viewer
-    nix-init # generate nix derivation from url
-    hydra-check # check hydra(nix's build farm) for the build status of a package
-    nix-output-monitor # it provides the command `nom` works just like `nix with more details log output
-    nix-tree # nix package tree viewer
-    nix-search-tv # nix search tool with TUI
-    alejandra # nix formatter
+    nix-search # the picker above, not nixpkgs' nix-search
+    fh # FlakeHub CLI
+    nix-melt # TUI flake.lock viewer
+    nix-init # generates a package from a URL
+    hydra-check # a package's build status on Hydra, the nixpkgs build farm
+    nix-output-monitor # provides `nom`, nix with a readable build log
+    nix-tree # browses a store path's dependencies
+    nix-search-tv # package search source for fuzzy finders
+    alejandra # Nix formatter
   ];
 
   home.shellAliases = {

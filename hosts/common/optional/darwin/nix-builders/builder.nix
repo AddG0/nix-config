@@ -30,8 +30,7 @@ in {
     home = "/var/lib/builder";
     createHome = true;
 
-    # /etc/zshenv is sourced for non-interactive `zsh -c` too, which is how the
-    # nix daemon's PATH gets `nix-daemon`; bash isn't built with SSH_SOURCE_BASHRC.
+    # /etc/zshenv runs for non-interactive `zsh -c` too, which puts `nix-daemon` on the nix daemon's PATH; bash lacks SSH_SOURCE_BASHRC.
     shell = pkgs.zsh;
 
     openssh.authorizedKeys.keys = [publicKey];
@@ -39,9 +38,7 @@ in {
 
   nix.settings.trusted-users = ["builder"];
 
-  # sshd runs `account required pam_sacl.so sacl_service=ssh`, and this host's
-  # com.apple.access_ssh ACL only nests admin — builder is rejected before its
-  # key is ever consulted.
+  # sshd's pam_sacl checks com.apple.access_ssh, which only nests admin, so builder is rejected before its key is read.
   system.activationScripts.postActivation.text = ''
     if ! dseditgroup -o checkmember -m builder com.apple.access_ssh | grep -q '^yes'; then
       echo "adding builder to the com.apple.access_ssh ACL" >&2

@@ -1,3 +1,4 @@
+# What zephy's impermanence keeps across reboots, for both users.
 {config, ...}: let
   # Both users' files, wallets, browsers and games.
   everyUser = [
@@ -20,7 +21,7 @@
     ".local/share/PrismLauncher"
     ".config/Epic"
     ".local/share/com.epicgames.eglv2"
-    ".config/r2modman"
+    ".config/r2modman" # Thunderstore game mod manager
     ".config/r2modmanPlus-local"
     ".local/share/Steam"
     # Each user's Proton prefixes for the shared library: saves and settings of those games.
@@ -38,7 +39,7 @@ in {
       "/var/lib/fwupd"
       "/var/lib/NetworkManager"
       "/var/lib/power-profiles-daemon"
-      "/var/lib/sbctl"
+      "/var/lib/sbctl" # Secure Boot keys
       "/var/lib/sddm"
       "/var/lib/steam-library-files"
       "/var/lib/tailscale"
@@ -85,10 +86,10 @@ in {
           mode = "0700";
         }
         ".config/1Password"
-        ".config/op"
+        ".config/op" # 1Password CLI
         ".config/sops-nix"
         ".config/Yubico"
-        ".pki"
+        ".pki" # NSS certificate store
 
         # Chat and phone
         ".config/discord"

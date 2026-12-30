@@ -1,3 +1,4 @@
+# Local PostgreSQL for development: the chatbot database and its users.
 {pkgs, ...}: {
   services.postgresql = {
     enable = true;
@@ -30,15 +31,4 @@
       work_mem = "4MB";
     };
   };
-
-  # Open PostgreSQL port in firewall (optional, only if you need external access)
-  # networking.firewall.allowedTCPPorts = [ 5432 ];
-
-  # Backup configuration (optional)
-  # services.postgresqlBackup = {
-  #   enable = true;
-  #   databases = [ "mydatabase" ];
-  #   location = "/var/backup/postgresql";
-  #   startAt = "*-*-* 03:00:00";
-  # };
 }

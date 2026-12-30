@@ -13,8 +13,7 @@
       drive-export-formats = "docx,xlsx,pptx";
     };
 in {
-  # Mounts only - config is managed by rclone itself
-  # Run `just setup-rclone` to configure new remotes
+  # Google Drive as a folder. Mounts only; remotes live in rclone's own config (`just setup rclone`).
   services.rcloneMounts = {
     enable = true;
     remotes = {
@@ -22,14 +21,6 @@ in {
         mountPoint = "${homeDir}/cloud/AddG";
         options = driveOptions;
       };
-      # Work.mounts."" = {
-      #   mountPoint = "${homeDir}/cloud/Work";
-      #   options = driveOptions;
-      # };
-      # Dropbox.mounts."" = {
-      #   mountPoint = "${homeDir}/cloud/Dropbox";
-      #   options = commonOptions;
-      # };
     };
   };
 }

@@ -1,4 +1,4 @@
-# Runs the REAL policy on each backend (../hyprland.sh, ../niri.sh) against a fake compositor CLI, and the REAL KWin script in node against a fake KWin; cases in the .bats files, which replay docs/work/game-windows/research.md.
+# Runs the real Hyprland/niri policies against a fake compositor CLI and the real KWin script against a fake KWin.
 {
   harness,
   pkgs,

@@ -1,6 +1,5 @@
-# Upstream's PATH-scan (`zstyle ':completion-sync:path' enabled true`) has four
-# bugs; each patch header describes the ones it fixes. Drop when fixed upstream
-# (BronzeDeer/zsh-completion-sync).
+# zsh-completion-sync loads completions as PATH changes (`zstyle ':completion-sync:path' enabled true`); that scan has four bugs, described in the patch headers.
+# Drop once fixed in BronzeDeer/zsh-completion-sync.
 _: _final: prev: {
   zsh-completion-sync = prev.zsh-completion-sync.overrideAttrs (old: {
     patches =

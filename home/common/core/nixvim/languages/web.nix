@@ -1,3 +1,4 @@
+# Web support in nvim: HTML, CSS and TypeScript servers, formatters and linters.
 {
   config,
   customPkgs,
@@ -5,7 +6,6 @@
   ...
 }:
 lib.mkIf config.languages.web.enable {
-  # TypeScript / JavaScript.
   plugins = {
     lsp.servers.html.enable = true;
     lsp.servers.cssls.enable = true;
@@ -16,8 +16,7 @@ lib.mkIf config.languages.web.enable {
 
     lsp.servers.ts_ls = {
       enable = true;
-      # vim.lsp.inlay_hint.enable only renders hints; ts_ls sends none until these
-      # preferences are set (all default off). Mirror both language keys.
+      # ts_ls sends no inlay hints until these preferences are set.
       settings = let
         inlayHints = {
           includeInlayParameterNameHints = "all";
@@ -29,18 +28,17 @@ lib.mkIf config.languages.web.enable {
         javascript = {inherit inlayHints;};
       };
     };
-    neotest.adapters.jest.enable = true; # jest test runner (framework: ../testing.nix)
+    neotest.adapters.jest.enable = true;
 
     conform-nvim.settings.formatters_by_ft = {
-      typescript = ["prettierd"];
+      typescript = ["prettierd"]; # prettier as a daemon
       javascript = ["prettierd"];
       typescriptreact = ["prettierd"];
       javascriptreact = ["prettierd"];
     };
   };
 
-  # ts_ls races documentHighlight before its didOpen ("document should be opened
-  # first"); drop the capability so illuminate highlights TS via treesitter.
+  # ts_ls races documentHighlight before didOpen and errors; without it illuminate (highlights the word under the cursor) falls back to treesitter.
   autoCmd = [
     {
       event = "LspAttach";

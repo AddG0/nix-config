@@ -1,5 +1,4 @@
-# Behavioural tests for codeq against small fixture projects: ./codeq.bats. The
-# fixtures are no git repos, so these also cover the `find` fallback in source_files.
+# codeq against non-git fixture projects, covering the `find` fallback; cases in ./codeq.bats.
 {
   harness,
   pkgs,
