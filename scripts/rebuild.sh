@@ -110,7 +110,7 @@ rebuild_darwin() {
       return 1
     fi
     log_debug "Using nh darwin command for rebuild (host: ${HOST})"
-    local nom_args=(--no-nom)
+    local nom_args=(--no-rom)
     [ "${NOM:-false}" = "true" ] && nom_args=()
     nh darwin ${MODE} . --hostname "${HOST}" ${nom_args[@]+"${nom_args[@]}"} -- $TRACE_FLAG ${EXTRA_NIX_ARGS[@]+"${EXTRA_NIX_ARGS[@]}"}
   elif command_exists darwin-rebuild; then

@@ -67,6 +67,15 @@ in
           note = "line one\nline two";
         };
       };
+      testABlockScalarThatStripsItsTrailingNewlineIsRead = {
+        expr = attrsOf ["description: >-" "  Use when" "  drawing." "note: |-" "  line one" "  line two" "" "license: MIT"];
+        expected = {
+          description = "Use when drawing.";
+          note = "line one\nline two";
+          license = "MIT";
+        };
+      };
+      testABlockScalarThatKeepsItsTrailingNewlinesThrows = refuses ["note: |+" "  line"] "the YAML block indicator in 'note: \\|\\+' is not supported";
       testSpaceSeparatedBracketPlaceholdersReadAsAString = {
         expr = [(attrsOf ["argument-hint: [path] [--new]"]).argument-hint (typedOf ["argument-hint: [pr-number] [priority] # note"]).argument-hint];
         expected = ["[path] [--new]" "[pr-number] [priority]"];

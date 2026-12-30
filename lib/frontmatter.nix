@@ -295,7 +295,8 @@
           nestedIndent = indent;
         };
       existing = state.attrs.${state.pending};
-      blockStyle = scalar: lib.elem (scalar.plain or null) [">" "|"];
+      # `-` drops the trailing newlines, which flushBlockScalar does to every block.
+      blockStyle = scalar: lib.elem (scalar.plain or null) [">" "|" ">-" "|-"];
     in
       if state.blockScalar != null
       then
@@ -336,9 +337,9 @@
           if scalar.plain or null == ""
           then setPending key null
           else if blockStyle scalar
-          then enterBlock key scalar.plain
+          then enterBlock key (builtins.substring 0 1 scalar.plain)
           else if builtins.match ''[>|][-+0-9].*'' (scalar.plain or "") != null
-          then fail "YAML chomping/indent indicators in '${key}: ${scalar.plain}' are not supported; use plain '>' or '|', or inline the value"
+          then fail "the YAML block indicator in '${key}: ${scalar.plain}' is not supported; use '>', '|', '>-' or '|-', or inline the value"
           else setScalar key (convert scalar)
       else if state.pending == null
       then fail "an indented line continues nothing: only a `key:` with no value on its line opens a list or map, and a multi-line plain scalar is not read"
