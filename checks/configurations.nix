@@ -113,6 +113,16 @@
       };
     }
   ];
+
+  # nix-darwin runs only its fixed script names; a script under any other name is silently dropped.
+  activationScriptsAllRun = name: c: let
+    scripts = c.config.system.activationScripts;
+    full = builtins.unsafeDiscardStringContext scripts.script.text;
+    # replaceStrings, not hasInfix: regex matching overflows the stack on a script this long.
+    inScript = s: builtins.replaceStrings [(builtins.unsafeDiscardStringContext s.text)] [""] full != full;
+    dropped = lib.attrNames (lib.filterAttrs (n: s: n != "script" && s.text != "" && !(inScript s)) scripts);
+  in
+    lib.throwIf (dropped != []) "darwin ${name}: nix-darwin never runs system.activationScripts.{${lib.concatStringsSep "," dropped}}; move the text into preActivation, extraActivation or postActivation" c.config.system.build.toplevel;
 in {
   perSystem = {pkgs, ...}: let
     guard = name: drv: pkgs.runCommandLocal name {forced = builtins.seq drv.drvPath "ok";} "touch $out";
@@ -120,7 +130,7 @@ in {
   in {
     checks =
       guards "home" (c: c.activationPackage) self.homeConfigurations
-      // guards "darwin" (c: c.config.system.build.toplevel) self.darwinConfigurations
+      // lib.mapAttrs' (n: c: lib.nameValuePair "darwin-${n}-evals" (guard "darwin-${n}-evals" (activationScriptsAllRun n c))) self.darwinConfigurations
       // {
         base-extension-evals = guard "base-extension-evals" baseExtended.config.system.build.toplevel;
         exported-modules-stock-lib-evals = guard "exported-modules-stock-lib-evals" stockLibImporter.config.system.build.toplevel;

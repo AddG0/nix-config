@@ -40,19 +40,16 @@
             -e 'tell application "System Events" to set require password to wake of security preferences to true' \
             || echo "warning: failed to set screen lock to immediate for ${config.system.primaryUser}" >&2
         fi
+
+        # Apply the double-click title bar behavior (fill, zoom, or minimize)
+        sudo -u ${config.system.primaryUser} defaults write -g AppleActionOnDoubleClick -string "fill" \
+          || echo "warning: failed to set AppleActionOnDoubleClick for ${config.system.primaryUser}" >&2
+
+        # activateSettings -u will reload the settings from the database and apply them to the current session,
+        # so we do not need to logout and login again to make the changes take effect.
+        sudo -u ${config.system.primaryUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u \
+          || echo "warning: activateSettings -u failed for ${config.system.primaryUser}" >&2
       '';
-
-      applyUserSettings = {
-        enable = true;
-        text = ''
-          # Apply the double-click title bar behavior (fill, zoom, or minimize)
-          sudo -u ${config.system.primaryUser} defaults write -g AppleActionOnDoubleClick -string "fill"
-
-          # activateSettings -u will reload the settings from the database and apply them to the current session,
-          # so we do not need to logout and login again to make the changes take effect.
-          sudo -u ${config.system.primaryUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
-        '';
-      };
 
       # Create aliases for system applications
       applications.text = let
