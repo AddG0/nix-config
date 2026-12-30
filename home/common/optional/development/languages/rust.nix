@@ -11,13 +11,13 @@
     (rust-bin.stable.latest.default.override {
       extensions = ["rust-src" "rust-analyzer"];
     })
-    cargo-watch # Watch for changes and re-run cargo commands
-    cargo-edit # Add/remove/upgrade dependencies from the CLI
-    cargo-nextest # Faster test runner
-    cargo-llvm-cov # Source-based code coverage via LLVM
-    cargo-expand # Expand macros for debugging
-    cargo-audit # Audit dependencies for security vulnerabilities
-    cargo-flamegraph # Generate flamegraphs from cargo benchmarks
-    bacon # Background code checker (like cargo-watch with a TUI)
+    cargo-watch # reruns a cargo command on file changes
+    cargo-edit # `cargo upgrade` and `cargo set-version`
+    cargo-nextest # faster test runner
+    cargo-llvm-cov # code coverage
+    cargo-expand # shows macro-expanded code
+    cargo-audit # checks Cargo.lock for known vulnerabilities
+    cargo-flamegraph # profiles a binary, test or bench into a flamegraph
+    bacon # background checker with a TUI
   ];
 }

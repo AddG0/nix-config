@@ -1,11 +1,4 @@
-# See .config/copyq/
-/*
-❯ ls ~/.config/copyq
- copyq-commands.ini   copyq.conf  󰷖 copyq.pub            copyq_no_session.ini             copyq_tabs.ini
- copyq-filter.ini     copyq.lock   copyq_geometry.ini   copyq_tab_JmNsaXBib2FyZA==.dat   themes
-
-See how to find all the defaults for the config and auto-generate nix options?
-*/
+# CopyQ, a clipboard manager, with its copyq.conf written from Nix.
 {
   config,
   lib,
@@ -15,9 +8,7 @@ See how to find all the defaults for the config and auto-generate nix options?
   cfg = config.programs.copyq;
   configDir =
     if (pkgs.stdenv.hostPlatform.isDarwin && !config.xdg.enable)
-    then
-      # TODO: Someone on Darwin can confirm this
-      "Library/Preferences/copyq"
+    then "Library/Preferences/copyq" # unconfirmed on a real Mac
     else "${config.xdg.configHome}/copyq";
 in {
   options.programs.copyq = {

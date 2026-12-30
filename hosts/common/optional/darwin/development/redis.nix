@@ -1,3 +1,4 @@
+# Local Redis for development on a Mac: localhost-only, in-memory, no persistence.
 {pkgs, ...}: {
   # Redis with high-performance configuration
   services.redis = {

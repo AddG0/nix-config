@@ -1,3 +1,4 @@
+# VS Code fragment: editor behaviour shared by every profile.
 {lib, ...}: {
   extensions = [];
   userSettings = {
@@ -21,8 +22,6 @@
     "workbench.list.smoothScrolling" = true;
     "workbench.list.fastScrollSensitivity" = 5;
 
-    # GPU acceleration (WebGPU not supported on Linux/NVIDIA yet)
-    # "editor.experimentalGpuAcceleration" = "on";
     "terminal.integrated.gpuAcceleration" = "on";
 
     # Line numbers (relative like Neovim - current line shows absolute, others show distance)

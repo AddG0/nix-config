@@ -1,3 +1,4 @@
+# music-monitor and soundboard, the commands that drive demon's PipeWire music and soundboard routing.
 {pkgs, ...}: {
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "music-monitor" ''

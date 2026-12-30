@@ -1,13 +1,9 @@
-# FLAKE-UPDATE: delete this folder and its line in ../steam.nix once NVIDIA's GLX offers
-# GLX_EXT_texture_from_pixmap under gamescope's Xwayland: Steam's webhelper.txt then logs "mode: OpenGL window"
-# on NVIDIA without the library. Without it Steam's menus slide in over black (gamescope #2171).
-#
-# EGPU Buddy's library supplies that extension inside Steam's interface process only, and drops itself from
-# LD_PRELOAD before a game starts. A plain function: steam.nix runs preBwrapCmds before Steam's sandbox.
+# EGPU Buddy's library supplies GLX_EXT_texture_from_pixmap inside Steam's interface process only, so its menus stop sliding in over black (gamescope #2171).
 {
   pkgs,
   procRoot ? "/proc",
 }: let
+  # FLAKE-UPDATE: delete this folder and its line in ../steam.nix once NVIDIA's GLX offers GLX_EXT_texture_from_pixmap under gamescope's Xwayland (webhelper.txt logs "mode: OpenGL window").
   library = pkgs.stdenv.mkDerivation {
     pname = "egpu-steam-ui";
     version = "0-unstable-2026-11-27";

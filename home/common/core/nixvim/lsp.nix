@@ -1,46 +1,33 @@
+# Cross-cutting LSP, completion, format and lint setup; each ./languages/<lang>.nix owns its own servers and tools.
 {
-  # LSP + completion + formatting/linting FRAMEWORK. The individual language
-  # servers, formatters, and linters live in ./languages/<lang>.nix — each file
-  # owns its full stack so a language is added/removed in one place. This module
-  # holds only the cross-cutting setup and the language-agnostic keymaps.
-
   # Inline diagnostics — Neovim shows only signs + underline by default.
   diagnostic.settings.virtual_text = true;
 
   plugins = {
-    # Crowd-sourced JSON/YAML schema catalog. jsonls/yamlls (in ./languages)
-    # auto-wire their `schemas` to it when it's present.
+    # Catalog of JSON/YAML schemas (GitLab CI, k8s, GitHub Actions); jsonls and yamlls pick it up on their own.
     schemastore.enable = true;
 
     lsp.enable = true;
 
+    # Completion menu.
     blink-cmp = {
       enable = true;
       settings = {
-        # super-tab: <Tab> accepts the completion (and jumps snippets);
-        # <S-Tab> goes back. <C-n>/<C-p>/arrows still navigate the menu.
-        keymap.preset = "super-tab";
+        keymap.preset = "super-tab"; # <Tab> accepts and jumps through a snippet, <S-Tab> goes back
         sources.default = ["lsp" "path" "snippets" "buffer"];
         completion.documentation.auto_show = true;
       };
     };
 
-    # Community snippet library (VSCode format). blink's `snippets` source
-    # above discovers it on the runtimepath automatically; this just supplies
-    # the snippet content.
-    friendly-snippets.enable = true;
+    friendly-snippets.enable = true; # snippet collection, found by blink's `snippets` source
 
-    # Linter framework. autoInstall adds each linter package by name (like the
-    # LSP servers), so ./languages files only declare lintersByFt — no manual
-    # extraPackages. nixvim sets up the lint-on-write autocmd by default.
+    # nvim-lint: autoInstall adds each linter package by name, so ./languages files only declare lintersByFt.
     lint = {
       enable = true;
       autoInstall.enable = true;
     };
 
-    # Formatter framework. autoInstall adds each formatter package by name (like
-    # lint above), so ./languages files only declare formatters_by_ft — no manual
-    # extraPackages. This sets the always-on fallback + format-on-save behaviour.
+    # conform, the formatter runner: autoInstall adds each formatter package by name, so ./languages files only declare formatters_by_ft.
     conform-nvim = {
       enable = true;
       autoInstall.enable = true;
@@ -186,10 +173,7 @@
       action = "<cmd>lua Snacks.picker.lsp_definitions()<cr>";
       options.desc = "Goto definition";
     }
-    # Use Neovim 0.11's native `gr*` keys (better ecosystem support, no bare-`gr`
-    # timeoutlen delay) but route them to Snacks pickers for the nicer UI. These
-    # override the builtin grr/gri/grt; grn (rename) + gra (code action) keep
-    # their defaults (also bound to <leader>cr / <leader>ca below).
+    # Native `gr*` keys routed to Snacks pickers; grn and gra keep their defaults.
     {
       mode = "n";
       key = "grr";
@@ -220,9 +204,7 @@
       action.__raw = "vim.lsp.buf.rename";
       options.desc = "Rename";
     }
-    # Generic organize-imports via the standard LSP code action. Works for any
-    # server that implements it (gopls, ruff, ts_ls). On Java buffers the
-    # buffer-local nvim-jdtls map (languages/java.nix) overrides this.
+    # On Java buffers nvim-jdtls' buffer-local map (languages/java.nix) overrides this.
     {
       mode = "n";
       key = "<leader>co";
@@ -239,9 +221,7 @@
       action.__raw = "vim.lsp.buf.hover";
       options.desc = "Hover";
     }
-    # `:LspRestart` misses jdtls (nvim-jdtls bypasses lspconfig) — and jdtls is
-    # the one that wedges. Re-fire FileType to re-attach without a buffer reload,
-    # so unsaved edits survive.
+    # `:LspRestart` misses jdtls, the one that wedges, as it bypasses lspconfig; re-firing FileType re-attaches it and keeps unsaved edits.
     {
       mode = "n";
       key = "<leader>cR";
@@ -282,8 +262,7 @@
       '';
       options.desc = "Restart LSP";
     }
-    # IntelliJ-style Type Hierarchy: walk up to supertypes / down to subtypes.
-    # LspTypeHierarchy (extraConfigLua above), results in the quickfix list (<leader>xq).
+    # Type hierarchy into the quickfix list, via LspTypeHierarchy (extraConfigLua above).
     {
       mode = "n";
       key = "<leader>ch";

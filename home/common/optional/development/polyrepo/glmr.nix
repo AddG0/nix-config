@@ -1,12 +1,11 @@
+# glmr:// links that open a GitLab MR's review in nvim.
 {
   config,
   lib,
   pkgs,
   ...
 }: let
-  # Opens a GitLab MR for review in nvim. Only needs ghq (path resolution) and
-  # ghostty (to open the terminal); the terminal runs a login shell, so
-  # gwadd/ghq/nvim resolve from the interactive PATH.
+  # The terminal runs a login shell, so gwadd/ghq/nvim resolve from the interactive PATH.
   glmr-open = pkgs.writeShellApplication {
     name = "glmr-open";
     runtimeInputs = [pkgs.ghq pkgs.ghostty pkgs.bash pkgs.coreutils pkgs.yad];

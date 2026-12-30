@@ -1,3 +1,4 @@
+# The Kanban Bases view Obsidian plugin's release files (main.js, manifest.json, styles.css) for a vault's plugins dir.
 {
   lib,
   mkPlugin,

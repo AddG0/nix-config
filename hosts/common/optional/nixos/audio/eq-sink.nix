@@ -1,14 +1,4 @@
-# A PipeWire sink that runs a biquad cascade and forwards to a real device, so
-# choosing an output also chooses its correction.
-#
-# Not `audioconvert.filter-graph` on the device node: set through WirePlumber's
-# monitor rules that property lands on the node and is never read, so the graph
-# silently never instantiates. It is honoured only as adapter construction args,
-# i.e. on a `context.objects` node (freya's laptop speakers) — which a
-# hot-plugged USB DAC that WirePlumber owns is not.
-#
-# `pw-cli enum-params <id> PropInfo` tells the two apart: a live graph lists
-# every band as `<band>:Freq`/`:Q`/`:Gain`; an empty list means silent failure.
+# A PipeWire sink running a chain of biquad EQ filters into a real device, so picking an output picks its correction.
 {
   config,
   lib,
@@ -71,31 +61,33 @@ in {
   };
 
   config = lib.mkIf (cfg != {}) {
-    services.pipewire.extraConfig.pipewire = lib.mapAttrs' (nodeName: sink:
-      lib.nameValuePair "99-eq-sink-${nodeName}" {
-        "context.modules" = [
-          {
-            name = "libpipewire-module-filter-chain";
-            args = {
-              "node.description" = sink.displayName;
-              "media.name" = sink.displayName;
-              "filter.graph" = lib.custom.mkEqFilterGraph {inherit (sink) bands preampMult;};
-              "audio.channels" = 2;
-              "audio.position" = ["FL" "FR"];
-              "capture.props" = {
-                "node.name" = nodeName;
-                "media.class" = "Audio/Sink";
+    services.pipewire.extraConfig.pipewire =
+      lib.mapAttrs' (nodeName: sink:
+        lib.nameValuePair "99-eq-sink-${nodeName}" {
+          "context.modules" = [
+            {
+              # Not audioconvert.filter-graph on the device node: set by WirePlumber it's never read, silently. `pw-cli enum-params <id> PropInfo` lists a live graph's bands, nothing means it failed.
+              name = "libpipewire-module-filter-chain";
+              args = {
+                "node.description" = sink.displayName;
+                "media.name" = sink.displayName;
+                "filter.graph" = lib.custom.mkEqFilterGraph {inherit (sink) bands preampMult;};
+                "audio.channels" = 2;
+                "audio.position" = ["FL" "FR"];
+                "capture.props" = {
+                  "node.name" = nodeName;
+                  "media.class" = "Audio/Sink";
+                };
+                # Passive: nothing runs until something plays into the sink.
+                "playback.props" = {
+                  "node.name" = "${nodeName}_out";
+                  "node.passive" = true;
+                  "target.object" = sink.target;
+                };
               };
-              # Passive: nothing runs until something plays into the sink.
-              "playback.props" = {
-                "node.name" = "${nodeName}_out";
-                "node.passive" = true;
-                "target.object" = sink.target;
-              };
-            };
-          }
-        ];
-      })
-    cfg;
+            }
+          ];
+        })
+      cfg;
   };
 }

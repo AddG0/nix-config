@@ -1,3 +1,4 @@
+# Kubernetes CLI tooling: wrapped kubectl with plugins, kind and cloud-shell helpers.
 {pkgs, ...}: let
   # kubectl-cloud-shell script and completions
   kubectl-cloud-shell-script = pkgs.writeShellApplication {
@@ -83,21 +84,14 @@
     ];
   };
 
-  # kubectl-btop: attaches btop to any container via an ephemeral debug container.
-  # The binary is named `kubectl-<x>` so kubectl auto-discovers it as a plugin
-  # (invoke as `kubectl btop`). It's intentionally NOT in home.packages — instead,
-  # kubectl is wrapped below with this bin directory prefixed onto its PATH,
-  # so `kubectl btop` works but the plain `kubectl-btop` binary doesn't leak
-  # into the user's PATH.
+  # `kubectl btop`: btop on any container through a debug container. Named kubectl-* for plugin discovery, only on wrapped kubectl's PATH to keep it off the user's.
   kubectl-btop = pkgs.writeShellApplication {
     name = "kubectl-btop";
     runtimeInputs = [pkgs.kubectl];
     text = builtins.readFile ./scripts/kubectl-btop.sh;
   };
 
-  # Plugin shell-completion helper, invoked by kubectl's completion machinery
-  # (kubectl ≥ 1.26) when the user tabs after `kubectl btop`. Lives on the
-  # wrapped-kubectl's PATH so kubectl can locate it; not exposed to user PATH.
+  # kubectl ≥ 1.26 calls this to complete `kubectl btop`.
   kubectl-complete-btop = pkgs.writeShellApplication {
     name = "kubectl_complete-btop";
     runtimeInputs = [pkgs.kubectl];
@@ -120,10 +114,7 @@ in {
   home.packages = with pkgs; [
     kubectl-wrapped
     kustomize_4
-    # kubectx
-    # kubebuilder
-    # kubevpn
-    helmfile
+    helmfile # declares Helm releases in one file
     (pkgs.symlinkJoin {
       name = "kubernetes-helm-wrapped";
       paths = [pkgs.kubernetes-helm];
@@ -133,24 +124,17 @@ in {
           --set HELM_PLUGINS "${pkgs.kubernetes-helmPlugins.helm-unittest}"
       '';
     })
-    kubie
+    kubie # per-shell kubectl context and namespace
 
-    istioctl
-    # clusterctl # for kubernetes cluster-api
-    # kubevirt # virtctl
-    # fluxcd
-    argocd
-    # telepresence2 # Local development against remote Kubernetes cluster
-    # mirrord # Debug Kubernetes applications locally
-    # kubefwd
+    istioctl # Istio service mesh CLI
+    argocd # Argo CD (GitOps deploys) CLI
 
-    # minikube # local kubernetes
-    kind
+    kind # local clusters in Docker
 
     stern # multi-pod log tailing
 
     # Custom scripts
-    kubectl-cloud-shell
+    kubectl-cloud-shell # shell in a temporary Nix pod on the cluster
     kind-start
     kind-stop
     klnav
@@ -159,8 +143,6 @@ in {
   programs.zsh.oh-my-zsh.plugins = [
     "helm"
     "kubectl"
-    #  "microk8s"
-    # "minikube"
   ];
 
   home.shellAliases = {
@@ -176,9 +158,7 @@ in {
     source ${kind-stop}/share/nushell/vendor/autoload/kind-stop.nu
   '';
 
-  # Kind gives its nodes a restart policy, so docker revives whole clusters at
-  # boot. A user unit cannot depend on docker.service, so the socket appearing is
-  # the only handle it has.
+  # Kind's restart policy revives clusters at boot; a user unit can't depend on docker.service, so watch its socket.
   systemd.user.paths.kind-disable-autostart = {
     Unit.Description = "Wait for docker to disable Kind container auto-start";
     Path.PathExists = "/run/docker.sock";
@@ -188,8 +168,7 @@ in {
   systemd.user.services.kind-disable-autostart = {
     Unit.Description = "Disable Kind container auto-start";
     Service = {
-      # The socket never goes away, so without RemainAfterExit the .path
-      # retriggers this the instant it exits, until the start limit kills both.
+      # The socket never goes away, so without RemainAfterExit the .path retriggers until the start limit.
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = pkgs.writeShellScript "kind-disable-autostart" ''

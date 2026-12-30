@@ -1,3 +1,4 @@
+# Assertions rejecting malformed, mistyped or colliding profile entries.
 {lib}: let
   inherit (import ./options/profile.nix {inherit lib;}) entryTypes;
   skillResources = import ./skill-resources.nix {inherit lib;};
@@ -24,8 +25,8 @@
       )
       entryKinds;
     claims = lib.zipAttrs (lib.imap0 (index: addon:
-      lib.genAttrs (keysOf addon) (_: "include[${toString index}]"))
-    profile.include);
+        lib.genAttrs (keysOf addon) (_: "include[${toString index}]"))
+      profile.include);
   in
     lib.filterAttrs (_: claimants: lib.length claimants > 1) claims;
 
@@ -89,16 +90,16 @@
   # Names what an option set rejects in `value`, key by key: nested option groups, declared options, then the freeform type.
   optionSetProblems = options: freeformType: path: value:
     lib.concatLists (lib.mapAttrsToList (key: field: let
-      at = path ++ [key];
-    in
-      if lib.isOption (options.${key} or null)
-      then typeProblems options.${key}.type at field
-      else if options ? ${key} && lib.isAttrs options.${key} && lib.isAttrs field
-      then optionSetProblems options.${key} null at field
-      else if freeformType != null
-      then typeProblems (freeformType.nestedTypes.elemType or freeformType) at field
-      else ["sets `${lib.removePrefix "." (showPath at)}`, which is not an option"])
-    value);
+        at = path ++ [key];
+      in
+        if lib.isOption (options.${key} or null)
+        then typeProblems options.${key}.type at field
+        else if options ? ${key} && lib.isAttrs options.${key} && lib.isAttrs field
+        then optionSetProblems options.${key} null at field
+        else if freeformType != null
+        then typeProblems (freeformType.nestedTypes.elemType or freeformType) at field
+        else ["sets `${lib.removePrefix "." (showPath at)}`, which is not an option"])
+      value);
 
   submoduleProblems = type: path: value: let
     # Unknown keys are reported below, by name, rather than thrown.
@@ -148,10 +149,10 @@
   # Checks every entry of an untyped layer (a merged profile, an addon, baseConfig) against its option type, naming the entry.
   fieldTypeProblems = scope: sharedConfig:
     lib.concatLists (lib.mapAttrsToList (kind: label:
-      lib.concatLists (lib.mapAttrsToList (name: entry:
-        map (problem: "${scope} ${label} '${name}' ${problem}") (typeProblems entryTypes.${kind} [] entry))
-      sharedConfig.${kind}))
-    entryLabels);
+        lib.concatLists (lib.mapAttrsToList (name: entry:
+            map (problem: "${scope} ${label} '${name}' ${problem}") (typeProblems entryTypes.${kind} [] entry))
+          sharedConfig.${kind}))
+      entryLabels);
 
   # The typed profile (`resolved`) already holds each entry's verdict, so only one whose entries throw is checked entry by entry to name them.
   profileTypeProblems = scope: typed: merged:

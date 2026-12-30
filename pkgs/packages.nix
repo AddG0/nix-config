@@ -1,5 +1,4 @@
-# Our package scope, built from pkgs/by-name (nixpkgs by-name layout: <name>/package.nix or <name>.nix; other dirs nest).
-# Exposed as pkgs.addg by overlays/packages.nix.
+# Our package scope pkgs.addg (exposed by overlays/packages.nix), from pkgs/by-name: <name>/package.nix or <name>.nix; other dirs nest.
 pkgs:
 pkgs.lib.packagesFromDirectoryRecursive {
   inherit (pkgs) callPackage newScope;

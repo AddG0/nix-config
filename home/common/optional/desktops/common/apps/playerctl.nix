@@ -1,3 +1,4 @@
+# playerctl controls media players over MPRIS (media keys); playerctld points it at the most recently active one.
 {
   lib,
   pkgs,
@@ -8,8 +9,7 @@
     enable = true;
   };
 
-  # default.target is also reached at boot on lingering hosts, where MPRIS has
-  # no session and no players to proxy.
+  # Not default.target: lingering hosts reach it at boot with no session or players.
   systemd.user.services.playerctld = {
     Unit = {
       After = ["graphical-session.target"];

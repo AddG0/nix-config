@@ -1,9 +1,4 @@
-# Installs a declarative theme into t3code, which has no config-file setting for
-# one — the library and selected id live only in browser localStorage — so the
-# palette ships as a boot script patched into the client bundle.
-#
-# Patched into `unwrapped`: stdenv skips fixupPhase when `buildCommand` is set,
-# so postFixup on the `t3code` symlinkJoin is a silent no-op.
+# t3code (a GUI for coding agents) keeps themes only in localStorage, so the palette ships as a boot script patched into `unwrapped` (symlinkJoin skips fixup).
 {
   config,
   lib,
@@ -16,8 +11,7 @@
     lib.types.strMatching
     "#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})";
 
-  # Channel sum rather than true luminance; t3code only wants light-or-dark. A
-  # missing canvas falls through to the contract check, which names the role.
+  # Channel sum, not luminance: t3code only needs light or dark. The contract check reports a missing canvas.
   canvas = lib.removePrefix "#" (cfg.colors.canvas or "#000000");
   channel = offset: (builtins.fromTOML "v = 0x${builtins.substring offset 2 canvas}").v;
   canvasBrightness = channel 0 + channel 2 + channel 4;
@@ -28,8 +22,7 @@
 
   bootScript = import ./boot-script.nix {inherit pkgs theme;};
 
-  # What the boot script assumes about t3code's internals, checked against the
-  # built client so a rename upstream fails the build rather than unthemes it.
+  # t3code internals the boot script assumes, checked against the built client so an upstream rename fails the build.
   themeContract = pkgs.writeText "t3code-theme-contract.json" (builtins.toJSON {
     storageKeys = [
       "t3code:themes:v1"

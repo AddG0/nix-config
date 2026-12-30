@@ -1,3 +1,4 @@
+# Plymouth boot splash, with a silent boot so no console text shows around it.
 {
   lib,
   pkgs,
@@ -12,18 +13,15 @@
       ];
     };
 
-    # Enable "Silent boot"
     consoleLogLevel = 3;
     kernelParams = [
       "quiet"
       "splash"
-      "boot.shell_on_fail"
+      "boot.shell_on_fail" # offers a root shell if stage 1 fails
       "udev.log_priority=3"
       "rd.systemd.show_status=auto"
     ];
-    # Hide the OS choice for bootloaders.
-    # It's still possible to open the bootloader list by pressing any key
-    # It will just not appear on screen unless a key is pressed
+    # Hides the boot menu; any key still opens it.
     loader.timeout = 0;
     loader.systemd-boot.consoleMode = "max";
   };

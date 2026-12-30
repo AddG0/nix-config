@@ -1,3 +1,4 @@
+# VS Code fragment: git settings derived from programs.git.
 {
   config,
   lib,

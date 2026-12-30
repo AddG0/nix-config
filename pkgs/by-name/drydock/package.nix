@@ -1,3 +1,4 @@
+# drydock, a TUI of uncommitted, unpushed and unreleased work across git repos, from source; it shells out to git at runtime.
 {
   lib,
   rustPlatform,

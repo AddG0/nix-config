@@ -1,5 +1,4 @@
-# This command will pull the update home assistant to the latest version
-# sudo podman pull ghcr.io/home-assistant/home-assistant:stable && sudo systemctl restart podman-homeassistant.service
+# Home Assistant in podman; update with `sudo podman pull ghcr.io/home-assistant/home-assistant:stable && sudo systemctl restart podman-homeassistant.service`.
 {
   config,
   lib,

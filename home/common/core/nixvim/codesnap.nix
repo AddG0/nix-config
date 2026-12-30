@@ -1,10 +1,4 @@
-# Code screenshots — the nvim analog of VSCode's CodeSnap (adpyke.codesnap, same
-# family) and JetBrains' Easy Code Screenshots. Rust-rendered rounded window with
-# a gradient background. nixpkgs ships the prebuilt generator binary.
-#
-# Usage: select code in visual mode, then
-#   <leader>cy → copy a styled PNG to the system clipboard
-#   <leader>cY → save it to save_path
+# Styled code screenshots of a visual selection: <leader>cy to clipboard, <leader>cY to a file.
 {
   pkgs,
   lib,
@@ -13,21 +7,14 @@
 }: {
   extraPlugins = [pkgs.vimPlugins.codesnap-nvim];
 
-  # codesnap appends its generator lib dir to package.cpath as a catch-all, which
-  # shadows other C modules — it makes blink.cmp's `require('blink_cmp_fuzzy')`
-  # load codesnap's libgenerator.so (no matching symbol), so blink's Rust fuzzy
-  # matcher silently falls back to the slow Lua one. Preload blink's fuzzy lib
-  # here — extraConfigLuaPre runs before codesnap.setup touches cpath — so it's
-  # cached correctly before the collision.
+  # codesnap's catch-all cpath entry would shadow blink's Rust fuzzy lib, silently dropping blink to its slow Lua matcher; load it before setup.
   extraConfigLuaPre = ''
     pcall(require, "blink.cmp.fuzzy.rust")
   '';
 
-  # The generator copies the PNG to the clipboard; on Wayland that needs
-  # wl-clipboard. Linux-only so the aarch64-darwin standalone build still evals.
+  # Linux-only so the aarch64-darwin standalone build still evals.
   extraPackages = lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.wl-clipboard];
 
-  # setup() deep-merges over the defaults, so this only overrides what we want.
   extraConfigLua = ''
     require("codesnap").setup({
       show_workspace = false,
@@ -81,9 +68,7 @@
       options.desc = "Code screenshot → clipboard";
     }
     {
-      # :CodeSnapSave requires an explicit .png path (it doesn't read a config
-      # default), so build a timestamped file in codesnap's default pictures dir
-      # ($XDG_PICTURES_DIR / ~/Pictures), creating it if needed.
+      # :CodeSnapSave ignores the configured default and needs an explicit .png path.
       mode = "x";
       key = "<leader>cY";
       action.__raw = ''

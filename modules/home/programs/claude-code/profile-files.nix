@@ -1,3 +1,4 @@
+# Renders a resolved Claude Code profile into home.file entries: settings, agents, skills, rules.
 {
   claudeSettingsHooks,
   lib,

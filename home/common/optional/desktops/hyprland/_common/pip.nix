@@ -1,3 +1,4 @@
+# Pins browser picture-in-picture windows to a corner of the monitor on Hyprland, with a toggle.
 {
   pkgs,
   lib,
@@ -6,12 +7,7 @@
 }: let
   cfg = config.modules.hyprland.pip;
 
-  # Width/height tokens used in the move expression. When `respectSourceSize`
-  # is true we don't enforce a size, so move must reference the live window
-  # dimensions (window_w/window_h) — that way placement stays correct for
-  # any aspect ratio the browser hands us. Otherwise use the literal sizes
-  # to dodge the timing race where `window_w` resolves to the browser's
-  # initial PiP request before our `size` rule applies.
+  # With a size enforced, use the literals: `window_w` can resolve to the browser's initial PiP request before `size` applies.
   moveWidth =
     if cfg.respectSourceSize
     then "window_w"
@@ -21,8 +17,7 @@
     then "window_h"
     else toString cfg.size.height;
 
-  # Hyprland `move` expression for the configured corner. Uses
-  # monitor_w/monitor_h variables so the rule re-resolves per-monitor.
+  # monitor_w/monitor_h make the rule re-resolve per monitor.
   moveExpr =
     if cfg.corner == "top-right"
     then "(monitor_w-${moveWidth}-${toString cfg.margin}) ${toString cfg.margin}"
@@ -32,8 +27,7 @@
     then "(monitor_w-${moveWidth}-${toString cfg.margin}) (monitor_h-${moveHeight}-${toString cfg.margin})"
     else "${toString cfg.margin} (monitor_h-${moveHeight}-${toString cfg.margin})";
 
-  # Absolute coords for the toggle's `movewindowpixel exact`, over the
-  # work-area wx/wy/ww/wh the script reads.
+  # Absolute coords for the toggle's `movewindowpixel exact`, over the work area the script reads.
   scriptX =
     if cfg.corner == "top-right" || cfg.corner == "bottom-right"
     then "$((wx+ww-${toString cfg.size.width}-${toString cfg.margin}))"
@@ -43,9 +37,7 @@
     then "$((wy+${toString cfg.margin}))"
     else "$((wy+wh-${toString cfg.size.height}-${toString cfg.margin}))";
 
-  # `opacity FOCUSED UNFOCUSED [override]`. `override` bypasses the global
-  # inactive_opacity setting — necessary if you want video to stay fully
-  # opaque while unfocused.
+  # `override` bypasses inactive_opacity so video stays opaque while unfocused.
   overrideKw = lib.optionalString cfg.opacity.override " override";
   opacityRule = "opacity ${toString cfg.opacity.focused}${overrideKw} ${toString cfg.opacity.unfocused}${overrideKw}";
 
@@ -97,10 +89,8 @@
     fi
   '';
 
-  # Temporarily hide every PiP overlay; a second press restores them. "PiP" =
-  # any pinned floating window plus title-matched browser PiP. Each is stashed
-  # on a hidden special workspace, unpinned first since pinned windows can't
-  # change workspace — so the stash set is tracked by workspace, not by pin.
+  # Hides every PiP and pinned floating window; a second press restores them.
+  # Pinned windows can't change workspace, so the stash unpins and is tracked by workspace, not pin.
   pip-hide = pkgs.writeShellScriptBin "hypr-pip-hide" ''
     set -eu
     PATH="${pkgs.hyprland}/bin:${pkgs.jq}/bin:$PATH"
@@ -274,27 +264,14 @@ in {
     };
   };
 
-  # Picture-in-Picture: float, optionally pin across workspaces, park in the
-  # configured corner. Title-matched rules apply automatically to browser PiP
-  # windows. The toggle bind invokes the same treatment on any active window
-  # via pip-toggle, and a second press restores the saved state.
+  # Title rules catch browser PiP; the toggle bind applies the same treatment to any window via pip-toggle.
   config.wayland.windowManager.hyprland.settings = {
     windowrule =
       [
         "float on, ${matchTitle}"
-        # `move` resolves monitor_w/monitor_h per-monitor. With size enforced,
-        # the move math uses the literal width/height to dodge the race where
-        # `window_w` resolves to the browser's initial request before `size`
-        # applies. With respectSourceSize=true the move math instead reads
-        # `window_w`/`window_h` directly so placement stays correct for any
-        # aspect ratio.
         "move ${moveExpr}, ${matchTitle}"
         "${opacityRule}, ${matchTitle}"
-        # Browsers tear down and recreate the PiP surface on video transitions
-        # (auto-play next, source switch). Each recreate is a new-window
-        # event that can pull focus away from a fullscreen window (e.g.
-        # Minecraft) and cause Hyprland to drop its fullscreen state. Block
-        # initial focus and any later activate/fullscreen requests from PiP.
+        # Browsers recreate the PiP surface on video transitions, which can steal focus and drop a game's fullscreen.
         "no_initial_focus on, ${matchTitle}"
         "suppress_event activate activatefocus fullscreen maximize fullscreenoutput, ${matchTitle}"
       ]

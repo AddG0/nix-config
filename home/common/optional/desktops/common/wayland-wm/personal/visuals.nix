@@ -1,25 +1,11 @@
-# Hyprland visual config — Material Design 3 with Apple's Liquid Glass.
-#
-# Design pillars:
-#   1. Depth from a heavy shadow and a light top rim; app backgrounds are clear glass over a darkened blur.
-#   2. Concentric corners: an inner radius is its parent's minus the padding between them.
-#   3. State is carried by the primary accent, not a neutral tint.
-#   4. Enter decelerates, exit accelerates. The asymmetry is the spec.
-#
-# mkForce calls below override two upstream sources:
-#   - hyprland/_common/settings.nix sets gaps_in / gaps_out to 5/10
-#   - stylix's hyprland target auto-themes col.active_border,
-#     col.inactive_border, decoration.shadow.color, and background_color
-#     from base16; the roles we want don't match its base0D/base03/base00 picks.
+# Hyprland visuals: Material Design 3 with Liquid Glass; mkForce beats _common/settings.nix gaps and stylix's base16 colour picks.
 {
   lib,
   config,
   ...
 }: let
   c = config.lib.stylix.colors;
-  # M3 colour roles on base16, bare hex for hyprland's rgba(). Catppuccin's
-  # ramp is base02/03/04 (surface0/1/2) — base01 is `mantle`, darker than
-  # base00. Check a new scheme ramps upward before reusing these.
+  # Bare hex for hyprland's rgba(); assumes the scheme ramps upward base02→04 (base01 is darker than base00).
   surfaceContainer = c.base02;
   outline = c.base04;
   outlineVariant = c.base03;
@@ -29,14 +15,12 @@
   error = c.base08;
   tertiary = c.base0A;
   sans = config.stylix.fonts.sansSerif.name;
-  # Stylix-driven desktop text size — same value the bar and notifications use,
-  # so hy3 tab labels match the rest of the system chrome.
+  # Same stylix size as the bar, so hy3 tab labels match the system chrome.
   desktopFontSize = config.stylix.fonts.sizes.desktop;
   windowRounding = 14;
   barRadius = 20;
   barPadding = 8;
-  # Deciseconds (Hyprland's unit), a step under M3's 200/300/400 scale: the
-  # spec targets touch, where longer reads as considered rather than as lag.
+  # Deciseconds, a step under M3's touch-oriented 200/300/400 scale so motion doesn't read as lag.
   short = 1; # 100ms
   medium = 1; # 100ms
   long = 3; # 300ms
@@ -95,17 +79,8 @@ in {
       "border_color rgba(${primary}cc) rgba(${primary}33) 90deg rgba(${primary}66) rgba(${primary}1a) 90deg, match:workspace s[true]"
     ];
 
-    # hy3 tab-group styling (Super+G toggles a tabbed group), shaped as an M3
-    # segmented button.
-    #
-    # Color-key syntax is version-dependent. For hy3 <= 0.54.x (current), the
-    # canonical keys are flat dotted at the tabs level:
-    #   col.active        col.active.border        col.active.text
-    # Master branch moved them under a `colors { ... }` subsection with
-    # snake_case names — that syntax is silently ignored on 0.54.x. If you bump
-    # hy3 past the rename, swap the keys back to `colors.*`. Verify with
-    # `hyprctl getoption plugin:hy3:tabs:col.active.border` — `set: true` means
-    # it bound.
+    # hy3's tabbed groups. hy3 0.55 renamed the flat `col.*` colour keys to `colors.*` (`colors.active_border`) and ignores the old ones;
+    # `hyprctl getoption plugin:hy3:tabs:colors:active` shows whether one is set.
     plugin.hy3.tabs = {
       # radius == height/2 gives M3 "full" shape.
       height = 32;
@@ -119,8 +94,7 @@ in {
       text_height = desktopFontSize;
       # text_padding is left-padding only (no-op with text_center = true).
 
-      # Slide in from above the window — reads as a header attached to the
-      # group rather than a popup rising from below the content.
+      # Reads as a header attached to the group, not a popup.
       from_top = true;
 
       blur = false;
@@ -155,45 +129,27 @@ in {
     };
 
     misc = {
-      # Animate resize but not drag. Dragging feels native when snappy;
-      # resizing benefits from a smooth interpolation.
       animate_manual_resizes = true;
       animate_mouse_windowdragging = false;
-      # Terminal hides when it launches a GUI app (e.g. `firefox &` from
-      # ghostty hides ghostty until firefox closes). Disable if you launch
-      # GUIs from tmux and find this jarring.
+      # Hides the terminal while a GUI app it launched is open.
       enable_swallow = true;
       swallow_regex = "^(ghostty|kitty|Alacritty|foot|wezterm)$";
-      # On focus request while fullscreen: un-fullscreen, then focus. Stacking
-      # behavior (default 0) feels broken here.
-      # (Renamed from new_window_takes_over_fullscreen in Hyprland 0.50+.)
+      # Un-fullscreen then focus; the default stacking feels broken.
       on_focus_under_fullscreen = 2;
-      # Apps stop yanking focus when they want attention — they get an
-      # urgency hint instead. Major quality-of-life win.
+      # Attention requests become an urgency hint instead of stealing focus.
       focus_on_activate = false;
-      # Solid dark color behind windows. Eliminates the brief flash before
-      # wpaperd loads the wallpaper. Tracks stylix base00 so it stays in
-      # sync with theme changes — stylix's hyprland target also sets this
-      # to rgb(base00), but home-manager flags any redefinition as a
-      # conflict, so we mkForce.
+      # Hides the flash before wpaperd loads; mkForce because stylix sets the same value.
       background_color = lib.mkForce "0xff${c.base00}";
     };
 
-    # Three-finger swipe between workspaces. Only triggers if a touchpad is
-    # present, so safe to define globally.
-    #
-    # Hyprland 0.50+ split this into two parts:
-    #   - `gesture = N, direction, dispatcher` enables it (replaces the old
-    #     `workspace_swipe = true` + `workspace_swipe_fingers = N`).
-    #   - `gestures { ... }` block holds the live-swipe tuning knobs.
+    # Three-finger workspace swipe; inert without a touchpad.
     gesture = [
       "3, horizontal, workspace"
     ];
     gestures = {
       # ~400px feels right; 300 is too sensitive, 500+ is sluggish.
       workspace_swipe_distance = 400;
-      # Assumes natural-scroll touchpads. If a host disables natural scroll
-      # system-wide, swipes will feel inverted — override per-host in that case.
+      # Assumes natural scroll; a host without it should override this.
       workspace_swipe_invert = true;
       # Lower = flicks more reliable; 30 (default) is sluggish.
       workspace_swipe_min_speed_to_force = 15;
@@ -203,15 +159,13 @@ in {
       # Keep swiping past first workspace without snapping.
       workspace_swipe_forever = true;
       workspace_swipe_direction_lock = true;
-      # Use real workspace indices so 1->2->3 feels linear (the
-      # underrated knob — dispatcher order can be non-monotonic).
+      # Dispatcher order can be non-monotonic; real indices keep 1→2→3 linear.
       workspace_swipe_use_r = true;
     };
 
     animations = {
       enabled = true;
-      # M3 easing tokens. The enter/exit split is what reads as Material
-      # rather than as generically smooth motion.
+      # M3's enter/exit easing split is what reads as Material.
       bezier = [
         "emphasized, 0.2, 0, 0, 1"
         "emphasizedDecelerate, 0.05, 0.7, 0.1, 1"
@@ -263,7 +217,7 @@ in {
       capsule = true;
       capsule_fill = "surface_container"; # Distinct from the bar so groups read as islands.
       capsule_opacity = 0.6;
-      capsule_radius = barRadius - barPadding;
+      capsule_radius = barRadius - barPadding; # concentric with the bar's corners
       border_width = 0; # Elevation does the framing, not a border.
       # Tinted glass: noctalia blurs via ext-background-effect.
       background_opacity = config.stylix.opacity.desktop;

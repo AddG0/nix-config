@@ -1,6 +1,4 @@
-# otel-dev: run any dev command with OpenTelemetry zero-code auto-instrumentation
-# (Node + JVM + Python), pointed at the local collector. The wrapper logic lives
-# in otel-dev.sh; this derivation injects the Nix store paths it needs on top.
+# otel-dev: runs a Node, JVM or Python dev command with OpenTelemetry auto-instrumentation to the local collector; logic in otel-dev.sh.
 {
   lib,
   runCommand,
@@ -15,18 +13,13 @@
   opentelemetry-method-args,
   writeShellApplication,
 }: let
-  # Derives OTEL_INSTRUMENTATION_METHODS_INCLUDE from a JVM project's compiled
-  # classes so the Java agent spans the app's own business methods, no app code.
-  # javap comes from the project's JDK on the inherited PATH (skips if absent).
+  # Derives OTEL_INSTRUMENTATION_METHODS_INCLUDE from compiled classes so the app's own methods get spans; javap comes from the project's JDK.
   otelJavaMethods = writeShellApplication {
     name = "otel-java-methods";
     runtimeInputs = [coreutils gnugrep gnused gawk findutils];
     text = builtins.readFile ./otel-java-methods.sh;
   };
-  # OTel auto-instrumentation bundle for Python. distro + OTLP/HTTP exporter (the
-  # gRPC path pulls compiled grpcio, which breaks across interpreter versions)
-  # plus the common instrumentors. Drives zero-code tracing via PYTHONPATH,
-  # mirroring the Node bundle and Java agent.
+  # OTLP/HTTP, not gRPC: compiled grpcio breaks across interpreter versions.
   otelPython = python3.withPackages (ps:
     with ps; [
       opentelemetry-distro
@@ -46,20 +39,11 @@
       opentelemetry-instrumentation-sqlite3
       opentelemetry-instrumentation-urllib3
       opentelemetry-instrumentation-celery
-      # system-metrics dropped: needs psutil, a compiled module with no pure
-      # fallback, which fails to import on any app CPython != this nixpkgs one.
-      # Pure chardet so the kept requests (exporter dep) finds a char detector
-      # without the compiled charset-normalizer it would otherwise pull in.
+      # No system-metrics (compiled psutil); pure chardet spares requests the compiled charset-normalizer.
       chardet
     ]);
   otelPythonSite = "${otelPython}/${python3.sitePackages}";
-  # Exposing the whole env on PYTHONPATH shadows the app's own flask/django/
-  # requests/pydantic/... (PYTHONPATH outranks the app venv), pinning wrong
-  # versions and — worse — loading cp-locked .so files that break under a
-  # different app interpreter. So expose ONLY opentelemetry + its pure support
-  # deps and let the app provide the libs the instrumentors patch. Allowlist by
-  # prefix (not blocklist) so a new instrumentor auto-excludes its target lib.
-  # requests is kept because the OTLP/HTTP exporter imports it directly.
+  # Allowlist: PYTHONPATH outranks the app venv, so anything else would shadow the app's own libs.
   otelPythonKeep = [
     "opentelemetry"
     "sitecustomize.py"
@@ -79,7 +63,7 @@
     "pkg_resources"
     "_distutils_hack"
     "_sysconfigdata"
-    "requests"
+    "requests" # imported by the OTLP/HTTP exporter
     "urllib3"
     "certifi"
     "idna"

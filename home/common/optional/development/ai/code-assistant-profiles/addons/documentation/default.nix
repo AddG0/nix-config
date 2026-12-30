@@ -1,3 +1,4 @@
+# Documentation addon: doc reviewer and writing skills.
 {
   pkgs,
   lib,

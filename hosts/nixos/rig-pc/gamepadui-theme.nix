@@ -14,10 +14,7 @@
     inject."bigpicture.css" = ["Steam Big Picture Mode"];
   });
 
-  # gamepadui gets a 598px viewport here, and the 505px hero art leaves the
-  # Play button at 575-623 — straddling the page the UI scrolls by, so paging
-  # clips it at the bottom, then at the top. 460 lands it at 578. Matched on
-  # the image URL because every class in that subtree is a Steam build hash.
+  # In gamepadui's 598 px viewport 505 px hero art leaves Play straddling a page; 460 doesn't. Matched by image URL as classes are build hashes.
   css = pkgs.writeText "bigpicture.css" ''
     div:has(> div > div > img[src*="library_hero.jpg"]) {
       height: 460px !important;

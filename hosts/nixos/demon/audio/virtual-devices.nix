@@ -1,11 +1,9 @@
+# Mic → noise gate → mixer ← soundboard; music sink → music_input + Hugo TT2; mixer → main_input for Discord.
 {pkgs, ...}: let
   # Device identifiers - update these if your hardware changes
   micDevice = "alsa_input.usb-Focusrite_Scarlett_Solo_4th_Gen_S1YE3VE3790E29-00.HiFi__Mic2__source";
 
-  # Patch cable from `source` into `sink`, for fan-out: a stream can name only one
-  # target. Not passive — the mic must reach the mixer even when nothing listens.
-  # node.dont-fallback here and in mkTap stops a missing target from silently
-  # landing on some other device.
+  # A stream names one target, so fan-out takes patch cables; not passive so the mic reaches the mixer, dont-fallback so a missing target isn't replaced.
   mkPatchModule = {
     name,
     description,
@@ -30,8 +28,7 @@
     };
   };
 
-  # Pulls from `source` and re-exposes it as `name`. Passive: nothing runs until
-  # something consumes `name`.
+  # Re-exposes `source` as `name`; passive, so nothing runs until something consumes `name`.
   mkTap = {
     name,
     description,
@@ -60,28 +57,12 @@
     ];
   };
 in {
-  # Virtual Audio Devices
-  # Creates the audio routing pipeline:
-  #   Physical Mic → Noise Gate → Main Input Mixer
-  #   Soundboard → Main Input Mixer
-  #   Music Sink → music_input + Hugo TT2 (Spotify/Zen → own mic + speakers)
-  #   Main Input Mixer → main_input (use this in Discord/apps)
-  #
-  # Every link here is declared on the node that wants it (target.object), so the
-  # session manager makes and remakes them. Deliberately no pw-link service — a
-  # one-shot link at boot races the USB probe and stays unmade when it loses.
-  #
-  # A node feeding both the mixer and the DAC merges them into one driver group,
-  # making the Scarlett follow the DAC clock — safe only while both are pinned to
-  # the same rate (core.nix). Anything heard *and* sent to Discord plays two streams.
-
+  # Feeding both mixer and DAC makes the Scarlett follow the DAC clock, safe only while core.nix pins both to one rate.
   services.pipewire = {
+    # Links live on the nodes (target.object) so the session manager remakes them; a boot-time pw-link races the USB probe.
     extraConfig.pipewire = {
       # Microphone → Discord
-
-      # Noise Gate: Removes cable static and background noise below -60dB
-      # Uses ZamGate LADSPA plugin with 2.3dB makeup gain to boost volume to 1.3x
-      # Output: gate_source (use this if you only want gated mic without soundboard)
+      # ZamGate, a LADSPA noise gate, mutes cable static below the threshold; gate_source is the gated mic alone.
       "99-noise-gate.conf" = {
         "context.modules" = [
           {
@@ -98,8 +79,8 @@ in {
                     label = "ZamGate";
                     control = {
                       # Was -62, Needs testing at lower levels
-                      "Threshold" = -55.0; # Audio below this level is muted
-                      "Makeup" = 2.8; # Boost because my mic is quiet (≈1.3x volume)
+                      "Threshold" = -55.0; # dB; audio below this level is muted
+                      "Makeup" = 2.8; # dB; boost because my mic is quiet (≈1.4x volume)
                     };
                   }
                 ];
@@ -119,18 +100,14 @@ in {
         ];
       };
 
-      # Soundboard: Virtual device for playing audio clips
-      # Use with: soundboard /path/to/audio.mp3
-      # Plays audio to soundboard_sink, which becomes available as soundboard_source
+      # `soundboard /path/to/clip.mp3` plays into soundboard_sink, heard as soundboard_source.
       "99-soundboard.conf" = {
         "context.modules" = [
           {
             name = "libpipewire-module-loopback";
             args = {
               "node.description" = "Soundboard";
-              # Only ever feeds the MONO mixer — what you hear is a separate stream
-              # the script plays to the default device. The sink downmixes, so
-              # neither channel is lost.
+              # Feeds only the MONO mixer; what you hear is a separate stream to the default device.
               "audio.position" = ["MONO"];
               "capture.props" = {
                 "media.class" = "Audio/Sink";
@@ -145,9 +122,7 @@ in {
         ];
       };
 
-      # Combines gate_source + soundboard_source into the mic you pick in Discord.
-      # A summing point has to be a real sink, since a stream can target only one
-      # object — which is why the two producers arrive as patch cables below.
+      # The mic Discord picks; a summing point must be a real sink, since a stream targets only one object.
       "99-main-input.conf" = {
         "context.modules" = [
           {
@@ -192,8 +167,7 @@ in {
         ];
       };
 
-      # The mic feed on a node that mic-mute doesn't touch (it mutes main_input),
-      # for apps that should keep capturing while the mic is muted for everyone else.
+      # The mic on a node mic-mute leaves alone (it mutes main_input), for apps that keep capturing while muted.
       "99-direct-input.conf" = mkTap {
         name = "direct_input";
         description = "Direct Input";
@@ -202,10 +176,7 @@ in {
       };
 
       # Music → Discord + speakers
-
-      # Music Sink: Route Spotify/Zen here to send audio to speakers + its own mic
-      # Set Spotify/Zen output to "Music Sink" in pavucontrol
-      # Select "Music Input" as the mic in a Discord music bot account
+      # Spotify and Zen are routed to "Music Sink" below; pick "Music Input" as a Discord music bot's mic.
       "99-music-sink.conf" = {
         "context.modules" = [
           {
@@ -225,8 +196,6 @@ in {
         ];
       };
 
-      # Music Input: Dedicated mic source for music audio
-      # Select this as mic input in Discord for the music bot
       "99-music-input.conf" = mkTap {
         name = "music_input";
         description = "Music Input";
@@ -234,10 +203,7 @@ in {
         position = ["FL" "FR"];
       };
 
-      # Music Monitor: Adjusts the music you HEAR on the Hugo TT2 (see "Mult" below)
-      # WITHOUT touching the music_input feed sent to Discord.
-      # Path: music_source → capture.music_monitor → [linear gain] → music_monitor → Hugo
-      # The builtin "linear" plugin applies new = old * Mult + Add per sample.
+      # Sets the music you hear on the Hugo ("Mult" below) without touching music_input's feed to Discord.
       "99-music-monitor.conf" = {
         "context.modules" = [
           {
@@ -270,12 +236,7 @@ in {
                 "node.name" = "music_monitor";
                 "media.class" = "Stream/Output/Audio";
                 "audio.position" = ["FL" "FR"];
-                # Unpinned on purpose: follows the default sink, so choosing an
-                # output (eq.nix) also chooses its correction for music. A
-                # target.object here silently bypasses the EQ sinks, and
-                # node.dont-fallback would block the default routing that
-                # replaces it. Reconnect stays on (not dont-reconnect, which
-                # would destroy the node) so it reattaches when the DAC returns.
+                # No target.object or node.dont-fallback: either stops it following the default sink and so skips eq.nix's correction. Reconnect stays on for when the DAC returns.
               };
             };
           }

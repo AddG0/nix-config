@@ -1,6 +1,4 @@
-# Makes Slack's main window transparent on Linux, as Slack already does for Windows 11 acrylic, so a theme with alpha shows the blur behind it.
-#
-# Drop once Slack offers a transparent window on Linux.
+# A transparent main window on Linux, as Slack does for Windows 11 acrylic, so a theme with alpha shows the blur behind it; drop once Slack offers one.
 _: _final: prev: let
   inherit (prev.lib) concatMapStringsSep escapeShellArg;
 

@@ -1,3 +1,4 @@
+# Option `services.rcloneMounts`: rclone remotes mounted over FUSE as user services.
 {
   config,
   lib,

@@ -1,8 +1,4 @@
-#############################################################
-#
-#  Apache Kafka - Distributed Event Streaming (KRaft mode)
-#
-###############################################################
+# Apache Kafka in KRaft mode, the event stream Druid ingests from.
 {customPkgs, ...}: {
   services.apache-kafka = {
     enable = true;

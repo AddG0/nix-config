@@ -1,3 +1,4 @@
+# rig-pc's RTX 4080, patched so gamescope can scan out HDR at 5120x1440.
 {
   inputs,
   config,
@@ -15,8 +16,7 @@ in {
   };
 
   hardware.nvidia = {
-    # FLAKE-UPDATE: drop the patch once NVIDIA/open-gpu-kernel-modules#1305 ships in the pinned driver;
-    # without it RMDisableNoncontigAlloc is ignored on PMA-managed VRAM, i.e. on every modern GPU.
+    # FLAKE-UPDATE: drop the patch once NVIDIA/open-gpu-kernel-modules#1305 ships; until then PMA VRAM ignores RMDisableNoncontigAlloc.
     package =
       nvidia
       // {
@@ -27,8 +27,7 @@ in {
   };
 
   boot = {
-    # The 7900X's Raphael iGPU is a second DRM card the session's gamescope can pick
-    # over the 4080; no display is wired to it.
+    # The 7900X's unwired iGPU is a second DRM card gamescope can pick over the 4080.
     kernelParams = ["module_blacklist=amdgpu,amdxcp,snd_hda_codec_atihdmi"];
     # NVIDIA can't scan out scattered VRAM, garbling gamescope at 5120x1440 HDR (gamescope#1593); as Bazzite does.
     extraModprobeConfig = "options nvidia NVreg_RegistryDwords=RMDisableNoncontigAlloc=1";

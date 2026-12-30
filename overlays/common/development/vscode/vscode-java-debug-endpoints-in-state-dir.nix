@@ -1,5 +1,4 @@
-# Fix debug extensions writing .noConfigDebugAdapterEndpoints to the read-only
-# extension dir; redirect to XDG_STATE_HOME. Regex survives minified renames.
+# The Java debugger writes .noConfigDebugAdapterEndpoints to its read-only extension dir; moved to XDG_STATE_HOME. Regex survives minified renames.
 _: _final: prev: {
   vscode-marketplace-release =
     prev.vscode-marketplace-release

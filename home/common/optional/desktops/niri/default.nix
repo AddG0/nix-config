@@ -1,3 +1,4 @@
+# Home half of niri (scrollable-tiling compositor): outputs from display.monitors, session wiring and settings.
 {
   config,
   lib,
@@ -43,11 +44,8 @@ in {
     on = "${niri} msg action power-on-monitors";
   };
 
-  # Niri compositor
   programs.niri.settings = {
-    #
-    # ---- Outputs (from config.display.monitors) ----
-    #
+    # Outputs
     outputs = builtins.listToAttrs (
       map (m: {
         name = m.output;
@@ -55,8 +53,7 @@ in {
           if !m.enabled
           then {enable = false;}
           else {
-            # niri matches refresh to the millihertz (144 misses a 143.997 mode), so let it take
-            # the highest rate at this size; pin `mode.refresh` from `niri msg outputs` to go lower.
+            # niri matches refresh to the millihertz (144 misses 143.997), so take the highest rate; pin `mode.refresh` to go lower.
             mode = {
               inherit (m) width height;
               refresh = null;
@@ -72,9 +69,6 @@ in {
       config.display.monitors
     );
 
-    #
-    # ---- Input ----
-    #
     input.keyboard.xkb = {
       layout = "us";
       options = "caps:escape";
@@ -84,8 +78,7 @@ in {
       accel-profile = "flat"; # no acceleration
     };
 
-    # Like Hyprland's follow_mouse = 1. 0% never scrolls the view, so brushing a column
-    # half off-screen doesn't slide the whole strip under the cursor.
+    # 0% never scrolls the view, so brushing a half-visible column doesn't slide the strip.
     input.focus-follows-mouse = {
       enable = true;
       max-scroll-amount = "0%";
@@ -105,16 +98,12 @@ in {
 
     xwayland-satellite.path = lib.getExe pkgs.xwayland-satellite;
 
-    #
-    # ---- Environment ----
-    #
+    # Environment
     environment = {
       "ELECTRON_OZONE_PLATFORM_HINT" = "wayland"; # Electron apps (Slack, Discord, VS Code) use native Wayland
     };
 
-    #
-    # ---- Layout ----
-    #
+    # Layout
     layout = {
       gaps = 8;
 
@@ -138,9 +127,6 @@ in {
       border.enable = false;
     };
 
-    #
-    # ---- Window rules ----
-    #
     # Rounded corners for Noctalia
     window-rules = [
       {

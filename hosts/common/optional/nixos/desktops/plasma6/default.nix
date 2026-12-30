@@ -1,3 +1,4 @@
+# Plasma 6 as a desktop session: SDDM unless greetd is in charge, and KWallet unlocked at login.
 {
   config,
   lib,
@@ -11,7 +12,6 @@
     displayManager.sddm.enable = !config.services.greetd.enable;
 
     displayManager.sddm.wayland.enable = true;
-    # xserver.enable = true;
   };
 
   desktops.sessions.plasma = {
@@ -38,27 +38,26 @@
   ];
 
   environment.systemPackages = with pkgs; [
-    # Fix for "Could not register app ID: App info not found for 'org.kde.kioclient'"
-    # See: https://bugs.kde.org/show_bug.cgi?id=512650
+    # Fixes "Could not register app ID: App info not found for 'org.kde.kioclient'" (https://bugs.kde.org/show_bug.cgi?id=512650).
     (makeDesktopItem {
       name = "org.kde.kioclient";
       desktopName = "KDE Kioclient (compat)";
       exec = "kioclient %u";
       noDisplay = true;
     })
-    kdePackages.kcalc # Calculator
-    kdePackages.kcharselect # Tool to select and copy special characters from all installed fonts
-    kdePackages.kcolorchooser # A small utility to select a color
-    kdePackages.kolourpaint # Easy-to-use paint program
-    kdePackages.ksystemlog # KDE SystemLog Application
-    kdePackages.sddm-kcm # Configuration module for SDDM
-    kdiff3 # Compares and merges 2 or 3 files or directories
-    kdePackages.isoimagewriter # Optional: Program to write hybrid ISO files onto USB disks
-    kdePackages.partitionmanager # Optional Manage the disk devices, partitions and file systems on your computer
-    hardinfo2 # System information and benchmarks for Linux systems
-    wayland-utils # Wayland utilities
-    wl-clipboard # Command-line copy/paste utilities for Wayland
-    kdePackages.spectacle # Screenshot tool
-    kdePackages.plasma-nm # NetworkManager integration for Plasma (includes captive portal handler)
+    kdePackages.kcalc # calculator
+    kdePackages.kcharselect # special character picker
+    kdePackages.kcolorchooser # color picker
+    kdePackages.kolourpaint # paint program
+    kdePackages.ksystemlog # system log viewer
+    kdePackages.sddm-kcm # SDDM's page in System Settings
+    kdiff3 # compares and merges files or directories
+    kdePackages.isoimagewriter # writes ISOs to USB sticks
+    kdePackages.partitionmanager # disks, partitions and file systems
+    hardinfo2 # system information and benchmarks
+    wayland-utils # wayland-info
+    wl-clipboard # wl-copy and wl-paste
+    kdePackages.spectacle # screenshots
+    kdePackages.plasma-nm # network applet, also the captive portal handler
   ];
 }

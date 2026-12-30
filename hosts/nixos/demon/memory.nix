@@ -21,8 +21,7 @@
   # Swappiness 180 swapped out half of Rocket League mid-match; reclaim nix builds and Ollama first.
   systemd.slices.user.sliceConfig.MemoryLow = "64G";
 
-  # No cleanOnBoot: wiping an on-disk /tmp blocked sysinit for up to 2 min.
-  # Agent runs leave GBs of scratch dirs a day; systemd's stock /tmp age is 10d.
+  # 3d, not systemd's stock 10d: agent runs leave GBs a day. No cleanOnBoot: wiping on-disk /tmp blocked sysinit up to 2 min.
   environment.etc."tmpfiles.d/tmp.conf".text = ''
     Q /tmp 1777 root root 3d
     q /var/tmp 1777 root root 30d

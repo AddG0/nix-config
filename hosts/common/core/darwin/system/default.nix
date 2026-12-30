@@ -1,36 +1,19 @@
+# macOS system settings: Touch ID sudo, screen lock, Nix app aliases and `defaults`.
+# By hand, no option here: turn off ctrl+arrow space switching (Keyboard Shortcuts > Mission Control), it conflicts with neovim.
 {
   pkgs,
   config,
   lib,
   ...
-}:
-###################################################################################
-#
-#  macOS's System configuration
-#
-#  All the configuration options are documented here:
-#    https://daiderd.com/nix-darwin/manual/index.html#sec-options
-#  Incomplete list of macOS `defaults` commands :
-#    https://github.com/yannbertrand/macos-defaults
-#
-#
-# NOTE: Some options are not supported by nix-darwin directly, manually set them:
-#   1. To avoid conflicts with neovim, disable ctrl + up/down/left/right to switch spaces in:
-#     [System Preferences] -> [Keyboard] -> [Keyboard Shortcuts] -> [Mission Control]
-#   2. Disable use Caps Lock as 中/英 switch in:
-#     [System Preferences] -> [Keyboard] -> [Input Sources] -> [Edit] -> [Use 中/英 key to switch ] -> [Disable]
-###################################################################################
-{
+}: {
   imports = lib.custom.scanPaths ./.;
 
-  # Add ability to used TouchID for sudo authentication
   security.pam.services.sudo_local = {
     touchIdAuth = true;
     watchIdAuth = true;
   };
 
   system = {
-    # activationScripts are executed every time you boot the system or run `nixos-rebuild` / `darwin-rebuild`.
     activationScripts = {
       # Lock on display sleep; macOS ignores `defaults` for this since Ventura, but System Events can set it.
       postActivation.text = ''
@@ -51,7 +34,7 @@
           || echo "warning: activateSettings -u failed for ${config.system.primaryUser}" >&2
       '';
 
-      # Create aliases for system applications
+      # Finder aliases, not symlinks: Spotlight and Launchpad skip symlinked apps.
       applications.text = let
         env = pkgs.buildEnv {
           name = "system-applications";
@@ -73,70 +56,62 @@
     };
 
     defaults = {
-      menuExtraClock.Show24Hour = false; # show 24 hour clock
+      menuExtraClock.Show24Hour = false;
 
-      # customize macOS
       NSGlobalDomain = {
-        # `defaults read NSGlobalDomain "xxx"`
-        "com.apple.swipescrolldirection" = true; # enable natural scrolling (default to true)
-        "com.apple.sound.beep.feedback" = 0; # disable beep sound when pressing volume up/down key
+        "com.apple.swipescrolldirection" = true; # natural scrolling
+        # No beep on the volume keys.
+        "com.apple.sound.beep.feedback" = 0;
 
-        # Appearance
-        AppleInterfaceStyle = "Dark"; # dark mode
+        AppleInterfaceStyle = "Dark";
 
-        AppleKeyboardUIMode = 3; # Mode 3 enables full keyboard control.
-        ApplePressAndHoldEnabled = true; # enable press and hold
+        # Full keyboard control: Tab reaches every control.
+        AppleKeyboardUIMode = 3;
+        ApplePressAndHoldEnabled = true; # holding a letter offers accents instead of repeating it
 
-        # If you press and hold certain keyboard keys when in a text area, the key's character begins to repeat.
-        # This is very useful for vim users, they use `hjkl` to move cursor.
-        # sets how long it takes before it starts repeating.
-        InitialKeyRepeat = 15; # normal minimum is 15 (225 ms), maximum is 120 (1800 ms)
-        # sets how fast it repeats once it starts.
-        KeyRepeat = 3; # normal minimum is 2 (30 ms), maximum is 120 (1800 ms)
+        # Units of 15 ms; 15 and 2 are the fastest the Settings sliders reach.
+        InitialKeyRepeat = 15;
+        KeyRepeat = 3;
 
-        NSAutomaticCapitalizationEnabled = true; # auto capitalization
-        NSAutomaticDashSubstitutionEnabled = true; # auto dash substitution
-        NSAutomaticPeriodSubstitutionEnabled = true; # auto period substitution
-        NSAutomaticQuoteSubstitutionEnabled = true; # auto quote substitution
-        NSAutomaticSpellingCorrectionEnabled = true; # auto spelling correction
-        NSNavPanelExpandedStateForSaveMode = true; # expand save panel by default
+        NSAutomaticCapitalizationEnabled = true;
+        NSAutomaticDashSubstitutionEnabled = true;
+        NSAutomaticPeriodSubstitutionEnabled = true;
+        NSAutomaticQuoteSubstitutionEnabled = true;
+        NSAutomaticSpellingCorrectionEnabled = true;
+        NSNavPanelExpandedStateForSaveMode = true;
         NSNavPanelExpandedStateForSaveMode2 = true;
 
-        # Hide the menu bar
         _HIHideMenuBar = lib.mkDefault false;
 
-        # Allow dragging windows on cmd + ctrl + left click
+        # Drag a window from anywhere with cmd + ctrl + click.
         NSWindowShouldDragOnGesture = true;
       };
 
-      # customize settings that not supported by nix-darwin directly
-      # Incomplete list of macOS `defaults` commands :
-      #   https://github.com/yannbertrand/macos-defaults
+      # `defaults` nix-darwin has no option for; see https://github.com/yannbertrand/macos-defaults.
       CustomUserPreferences = {
         ".GlobalPreferences" = {
-          # automatically switch to a new space when switching to the application
+          # Switching to an app moves to a space holding one of its windows.
           AppleSpacesSwitchOnActivate = true;
         };
         NSGlobalDomain = {
-          # Add a context menu item for showing the Web Inspector in web views
+          # Web Inspector in web views' context menus.
           WebKitDeveloperExtras = true;
-          "com.apple.mouse.linear" = true;
+          "com.apple.mouse.linear" = true; # no pointer acceleration
         };
+        # No .DS_Store files on network or USB volumes.
         "com.apple.desktopservices" = {
-          # Avoid creating .DS_Store files on network or USB volumes
           DSDontWriteNetworkStores = true;
           DSDontWriteUSBStores = true;
         };
         "com.apple.spaces" = {
-          # Display have separate spaces
-          #   true => disable this feature
-          #   false => enable this feature
+          # false gives each display its own spaces.
           "spans-displays" = false;
         };
+        # Keep desktop items and widgets visible, and don't reveal the desktop on a wallpaper click.
         "com.apple.WindowManager" = {
-          EnableStandardClickToShowDesktop = 0; # Click wallpaper to reveal desktop
-          StandardHideDesktopIcons = 0; # Show items on desktop
-          HideDesktop = 0; # Do not hide items on desktop & stage manager
+          EnableStandardClickToShowDesktop = 0;
+          StandardHideDesktopIcons = 0;
+          HideDesktop = 0;
           StageManagerHideWidgets = 0;
           StandardHideWidgets = 0;
         };
@@ -147,45 +122,17 @@
         "com.apple.AdLib" = {
           allowApplePersonalizedAdvertising = false;
         };
-        # Prevent Photos from opening automatically when devices are plugged in
+        # Photos stays closed when a device is plugged in.
         "com.apple.ImageCapture".disableHotPlug = true;
-        # "com.apple.Safari" = {
-        #   # Privacy: don't send search queries to Apple
-        #   UniversalSearchEnabled = false;
-        #   SuppressSearchSuggestions = true;
-        #   # Press Tab to highlight each item on a web page
-        #   WebKitTabToLinksPreferenceKey = true;
-        #   ShowFullURLInSmartSearchField = true;
-        #   # Prevent Safari from opening 'safe' files automatically after downloading
-        #   AutoOpenSafeDownloads = false;
-        #   ShowFavoritesBar = false;
-        #   IncludeInternalDebugMenu = true;
-        #   IncludeDevelopMenu = true;
-        #   WebKitDeveloperExtrasEnabledPreferenceKey = true;
-        #   WebContinuousSpellCheckingEnabled = true;
-        #   WebAutomaticSpellingCorrectionEnabled = false;
-        #   AutoFillFromAddressBook = false;
-        #   AutoFillCreditCardData = false;
-        #   AutoFillMiscellaneousForms = false;
-        #   WarnAboutFraudulentWebsites = true;
-        #   WebKitJavaEnabled = false;
-        #   WebKitJavaScriptCanOpenWindowsAutomatically = false;
-        #   "com.apple.Safari.ContentPageGroupIdentifier.WebKit2TabsToLinks" = true;
-        #   "com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled" = true;
-        #   "com.apple.Safari.ContentPageGroupIdentifier.WebKit2BackspaceKeyNavigationEnabled" = false;
-        #   "com.apple.Safari.ContentPageGroupIdentifier.WebKit2JavaEnabled" = false;
-        #   "com.apple.Safari.ContentPageGroupIdentifier.WebKit2JavaEnabledForLocalFiles" = false;
-        #   "com.apple.Safari.ContentPageGroupIdentifier.WebKit2JavaScriptCanOpenWindowsAutomatically" = false;
-        # };
         "com.apple.print.PrintingPrefs" = {
-          # Automatically quit printer app once the print jobs complete
+          # The printer app quits once its jobs finish.
           "Quit When Finished" = true;
         };
       };
 
       loginwindow = {
-        GuestEnabled = false; # disable guest user
-        SHOWFULLNAME = true; # show full name in login window
+        GuestEnabled = false;
+        SHOWFULLNAME = true;
       };
     };
   };

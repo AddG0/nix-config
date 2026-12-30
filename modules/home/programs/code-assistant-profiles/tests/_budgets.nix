@@ -1,4 +1,4 @@
-# Context budgets.
+# Tests that a profile over its context budget is reported, per limit and per target.
 {
   budgets,
   emptySpec,

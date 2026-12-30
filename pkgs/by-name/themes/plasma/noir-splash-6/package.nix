@@ -1,3 +1,4 @@
+# The Noir Plasma 6 splash screen from L4ki's Breeze-Noir-Dark repo.
 {
   lib,
   stdenvNoCC,

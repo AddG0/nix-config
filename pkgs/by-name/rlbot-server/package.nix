@@ -1,9 +1,5 @@
-# RLBotServer: the v5 framework's match server.
-#
-# Framework-dependent .NET build, so the binary is just the apphost and needs
-# DOTNET_ROOT. It also starts Rocket League with a bare `proton run`, outside
-# Steam's pressure-vessel container; every Proton build is generic-linux, so that
-# exec needs an FHS. steam-run supplies one and child processes inherit it.
+# RLBotServer, RLBot v5's match server for Rocket League bots: a framework-dependent .NET apphost, so it needs DOTNET_ROOT.
+# It starts the game with a bare `proton run` outside Steam's container, and Proton is generic-linux, so steam-run supplies the FHS.
 {
   lib,
   stdenvNoCC,

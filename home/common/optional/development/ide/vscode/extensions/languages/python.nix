@@ -1,3 +1,4 @@
+# VS Code fragment: Python with Pylance (language server), debugpy (debugger) and ruff (linter and formatter).
 {pkgs, ...}: {
   extensions = [
     pkgs.vscode-marketplace.ms-python.python

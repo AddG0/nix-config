@@ -1,3 +1,4 @@
+# archify skill: diagrams as interactive HTML, with its CLI on PATH.
 {
   inputs,
   lib,
@@ -6,8 +7,7 @@
 }: let
   source = "${inputs.archify}/archify";
 
-  # The CLI finds its own package root, so the prompt never needs a cwd inside
-  # the read-only skill dir.
+  # The CLI finds its own package root, so no cwd inside the read-only skill dir.
   archify = pkgs.writeShellScriptBin "archify" ''
     exec ${lib.getExe pkgs.nodejs} ${source}/bin/archify.mjs "$@"
   '';
@@ -26,8 +26,7 @@
   ];
 
   retarget = body:
-  # Backticks in the patterns keep `schemas/` off `schemas/common.schema.json`,
-  # which replaceStrings would otherwise match first.
+    # Backticks stop `schemas/` matching inside `schemas/common.schema.json`.
     lib.replaceStrings
     (["node bin/archify.mjs"] ++ map (p: "`${p}`") relativePaths)
     (["archify"] ++ map (p: "`\${SKILL_DIR}/${p}`") relativePaths)

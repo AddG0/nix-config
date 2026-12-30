@@ -1,18 +1,4 @@
-# GitLab Runner using Docker executor with host Nix store mounted read-only.
-#
-# How it works:
-#   - Each CI job runs in a fresh Docker container (default: alpine:latest)
-#   - The host's /nix/store, DB, and daemon socket are bind-mounted into the container
-#   - A preBuildScript bootstraps the Nix directory structure and installs nix + essential tools
-#   - Jobs can then use `nix build`, `nix develop`, `nix print-dev-env`, etc.
-#
-# Security:
-#   - The host Nix store is exposed read-only — only use with trusted repos
-#   - The daemon socket allows triggering builds on the host, so limit to trusted CI jobs
-#
-# Image compatibility:
-#   - Nix images should not be used here since we mount the host's Nix store and that would overrite it, nix is included by this runner so no need to use a nix image anyway
-#   - Kaniko is auto-detected and skips the nix setup entirely
+# GitLab Runner with a Docker executor that mounts the host's Nix store and daemon, so only run trusted repos; don't use Nix images, the mount hides theirs.
 {
   config,
   lib,
@@ -72,10 +58,7 @@
     settings.listen_address = "127.0.0.1:9252";
 
     services.nix = {
-      # How many long-poll requests this runner may have in flight at once.
-      # Default is 1, which bottlenecks job pickup against GitLab's long-poll
-      # timeout — the runner warns about this at startup. 4 matches GitLab's
-      # recommended range (2–4) for a single-runner setup.
+      # The default 1 bottlenecks job pickup against GitLab's long-poll; 2-4 is GitLab's advice for one runner.
       requestConcurrency = 4;
 
       # A hand-placed token unless the host wires one from sops.
@@ -84,36 +67,21 @@
       # Alpine is used as a minimal base
       dockerImage = "alpine:latest";
 
-      # Mount the host's Nix store, database, and daemon socket into every container.
-      # This lets CI jobs run nix commands via the host's nix-daemon without a full
-      # nix installation in the image. The store and DB are read-only; the daemon
-      # socket allows building derivations on the host.
+      # Jobs build through the host's nix-daemon; the store and DB are read-only.
       dockerVolumes = [
         "/nix/store:/nix/store:ro"
         "/nix/var/nix/db:/nix/var/nix/db:ro"
         "/nix/var/nix/daemon-socket:/nix/var/nix/daemon-socket:ro"
         "/etc/gitlab-runner/job-nix.conf:/etc/nix/nix.conf:ro"
-        # Persistent cache directory — survives container restarts so gradle,
-        # npm, etc. caches are reused across jobs
+        # Survives container restarts so gradle, npm etc. caches are reused across jobs.
         "/srv/gitlab-runner/cache:/cache"
-        # Persistent OCI blob cache — compressed layer blobs written here on first
-        # push so subsequent releases can HEAD-check with the correct compressed
-        # digest and skip re-uploading unchanged layers
+        # Kept compressed blobs let a release HEAD-check layers by their compressed digest and skip re-uploads.
         "/srv/gitlab-runner/oci-cache:/oci-cache"
       ];
+      # TODO: set dockerCpus and dockerMemory, so one job can't starve the host.
       dockerDisableCache = true;
 
-      # TODO: Set per-container resource limits to prevent host starvation
-      # dockerCpus = "2";
-      # dockerMemory = "4g";
-      # dockerMemorySwap = "6g";
-
-      # Runs before every job's script. Sets up the Nix directory structure and
-      # installs essential tools (nix, git, openssh, cacert) into the container.
-      # Uses full Nix store paths (e.g. ${pkgs.coreutils}/bin/mkdir) so it works
-      # in any image regardless of what's on PATH.
-      # Kaniko is skipped — it snapshots the filesystem between steps and would
-      # capture the nix setup into the built image.
+      # Bootstraps nix in each job's container with store paths, so any image works; skipped for Kaniko (builds images inside a container), which would bake it into the image.
       preBuildScript = pkgs.writeScript "setup-container" ''
         # Kaniko snapshots the filesystem for image layers — skip nix setup
         # to avoid polluting the built image with nix artifacts
@@ -144,8 +112,7 @@
         NIX_REMOTE = "daemon";
         # Enable flakes and the `nix` command (nix develop, nix build, etc.)
         NIX_CONFIG = "experimental-features = nix-command flakes";
-        # Nix profiles prepended, then all standard FHS paths so any image's
-        # tools are found, plus /busybox for kaniko
+        # Nix profiles first, then every standard FHS path so any image's tools resolve, plus /busybox for kaniko.
         PATH = "/nix/var/nix/profiles/default/bin:/nix/var/nix/profiles/default/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/busybox";
         # Required for nix to verify HTTPS connections (e.g. fetching flake inputs)
         NIX_SSL_CERT_FILE = "/nix/var/nix/profiles/default/etc/ssl/certs/ca-bundle.crt";

@@ -5,8 +5,7 @@
   lib,
   ...
 }: let
-  # The Samsung's HDMI connector, vrr_capable first, then enough modes that an awk
-  # quitting early leaves modetest writing into a closed pipe.
+  # The Samsung's HDMI connector, vrr_capable first, with enough modes that an awk quitting early leaves modetest writing into a closed pipe.
   modetest = pkgs.writeShellScriptBin "modetest" ''
     printf 'id\tencoder\tstatus\t\tname\t\tsize (mm)\tmodes\tencoders\n'
     printf '200\t201\tconnected\tHDMI-A-1\t1210x680\t40\t201\n'

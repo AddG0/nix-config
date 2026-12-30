@@ -1,4 +1,4 @@
-# Runs the REAL ../register-autolaunch.sh, ../register-driver.sh and ../session-watcher.sh against fixture SteamVR files and stand-ins for inotifywait, pgrep, pidwait and systemctl; the cases are in the .bats files.
+# Runs the real SteamVR scripts against fixture SteamVR files and stand-ins for inotifywait, pgrep, pidwait and systemctl.
 {
   harness,
   pkgs,

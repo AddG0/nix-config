@@ -1,3 +1,4 @@
+# Add's git identity, signing commits and tags with their SSH key.
 {
   pkgs,
   lib,

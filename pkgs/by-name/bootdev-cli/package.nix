@@ -1,3 +1,4 @@
+# `bootdev`, the CLI for Boot.dev's coding lessons, from source, with shell completions generated at build time.
 {
   lib,
   stdenv,

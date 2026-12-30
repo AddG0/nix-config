@@ -1,13 +1,10 @@
 {pkgs, ...}: {
-  # typos-lsp checks every file — it only flags known misspellings, so unlike
-  # cspell it stays quiet on identifiers and project names.
+  # typos flags only known misspellings, so unlike cspell it stays quiet on identifiers.
   plugins.lsp.servers.typos_lsp.enable = true;
 
-  extraPackages = [pkgs.cspell];
+  extraPackages = [pkgs.cspell]; # dictionary spell checker; project words go in a cspell.json at that repo's root
 
-  # cspell is dictionary-based and noisy on code, so scope it to prose. nvim-lint
-  # resolves linters by exact filetype (no wildcard), so run it directly.
-  # Project words → cspell.json at the repo root.
+  # cspell is noisy on code, so prose only; nvim-lint has no filetype wildcard, so run it directly.
   autoCmd = [
     {
       event = ["BufReadPost" "BufWritePost" "InsertLeave"];

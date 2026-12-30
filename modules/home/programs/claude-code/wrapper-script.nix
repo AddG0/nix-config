@@ -1,3 +1,4 @@
+# The `claude` wrapper: picks the profile and passes its MCP servers, plugins and telemetry tags.
 {
   baseDir,
   cfg,

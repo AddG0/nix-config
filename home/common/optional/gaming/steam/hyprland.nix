@@ -12,12 +12,10 @@ in {
       "float on, match:class ^([Ss]team)$, match:title ^(Authorize Device)$"
       "center 1, match:class ^([Ss]team)$, match:title ^(Authorize Device)$"
       "float on, match:title ^(ProtonFixes)$"
-      # BepInEx's console, titled with the full exe path when it maps; Hyprland matches the whole title.
-      # Class too: gamescope's window maps with the same title when the console opens inside it.
+      # BepInEx's console; class too, since gamescope's window can map with the same title.
       "tag +hidden, match:class ^(steam_app_1966720)$, match:title .*Lethal Company\\.exe"
     ]
-    # Steam toasts ignore the X11 primary; pin them to the primary's corner.
-    # Without "silent" the toast mapping there drags the cursor along with it.
+    # Steam toasts ignore the X11 primary; without "silent" they drag the cursor along.
     ++ lib.optionals (primaryMonitor != null) [
       "float on, match:title ^(notificationtoasts.*)$"
       "monitor ${primaryMonitor.output} silent, match:title ^(notificationtoasts.*)$"

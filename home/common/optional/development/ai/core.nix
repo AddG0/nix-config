@@ -1,3 +1,4 @@
+# AI tools every AI-enabled home gets.
 {
   pkgs,
   customPkgs,
@@ -10,10 +11,9 @@
 
   home.packages = with pkgs;
     [
-      # Development tools
-      claude-code-router
+      claude-code-router # sends Claude Code requests to other models
       customPkgs.ollama-zsh-completion
-      repomix
+      repomix # packs a repo into one file for an LLM
     ]
     ++ (lib.optionals pkgs.stdenv.hostPlatform.isLinux) [customPkgs.claude-desktop];
 }

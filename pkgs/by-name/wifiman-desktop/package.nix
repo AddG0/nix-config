@@ -1,3 +1,4 @@
+# Ubiquiti's WiFiMan Desktop, a network scanner and speed test, from its .deb, with the GSettings schemas and network tools it expects.
 {
   lib,
   stdenv,
@@ -24,8 +25,7 @@
     gst-plugins-base # provides appsink, the element WebKit actually needs
     gst-plugins-good
   ];
-  # Schema bundles that hold GTK and GNOME interface settings WebKit reads
-  # via GSettings. nixpkgs convention: $out/share/gsettings-schemas/$name.
+  # Schema bundles of the GTK and GNOME interface settings WebKit reads via GSettings, at nixpkgs' $out/share/gsettings-schemas/$name.
   schemaDataDirs =
     lib.concatMapStringsSep ":"
     (drv: "${drv}/share/gsettings-schemas/${drv.name}")
@@ -102,11 +102,7 @@ in
         --set-default WEBKIT_DISABLE_DMABUF_RENDERER 1
     '';
 
-    # The daemon binary is left unwrapped on purpose: it resolves its state
-    # paths (service.json, log file) from `os.Executable()`, so it must run
-    # from a writable directory. Consumers should copy it into a mutable
-    # location and set PATH via the systemd unit. The runtime deps are
-    # exposed here so the module doesn't have to re-list them.
+    # The daemon stays unwrapped: it keeps state beside its own executable, so consumers copy it somewhere writable and set its PATH from daemonRuntimeDeps.
     passthru = {
       nixUpdate.version = "skip"; # non-standard URL, no GitHub releases
       daemonRuntimeDeps = daemonPath;

@@ -1,7 +1,5 @@
-# games.nix entries as steam-config-nix apps: a game's `reshade` setup applies everywhere, or with `optIn` only
-# where the host lists it; `wineWayland.appId` runs it on Wine's Wayland driver and reports its window's app-id.
-# On a shared-library host, files placed in game folders go to `libraryFiles` for the host's single writer
-# instead of to each user's steam-config-nix.
+# games.nix entries as steam-config-nix apps; on shared libraries, game-folder files go to `libraryFiles` for one writer.
+# `reshade` applies everywhere, or with `optIn` only where the host lists the game; `wineWayland.appId` is the window's app-id on Wine's Wayland driver.
 {
   lib,
   reshade,

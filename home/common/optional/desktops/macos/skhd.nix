@@ -1,4 +1,4 @@
-# Hotkeys for commands; window-manager actions stay in the OmniWM module's own binds.
+# skhd hotkeys for commands; window-manager actions stay in the OmniWM module's own binds.
 # Denied the Ghostty Automation prompt? `tccutil reset AppleEvents` (resets every app) makes macOS ask again.
 {
   config,

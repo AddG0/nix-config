@@ -1,11 +1,10 @@
+# Local PostgreSQL for development, plus `pg-createdb` for databases Flyway/JDBC can migrate.
 {
   pkgs,
   config,
   ...
 }: let
-  # Create local database(s) owned by `postgres`, so Flyway/JDBC can create
-  # objects in the public schema (PG15+ revokes CREATE from PUBLIC; ownership
-  # is what grants it). Connects via peer auth as the invoking superuser.
+  # Databases owned by `postgres`: since PG15 only the owner may CREATE in public, which Flyway/JDBC need.
   pg-createdb = pkgs.writeShellApplication {
     name = "pg-createdb";
     runtimeInputs = with pkgs; [postgresql gnugrep];
@@ -57,15 +56,7 @@ in {
   };
 
   environment.systemPackages = with pkgs; [
-    pgcli
+    pgcli # psql alternative with completion
     pg-createdb
   ];
-
-  # Backup configuration (optional)
-  # services.postgresqlBackup = {
-  #   enable = true;
-  #   databases = [ "mydatabase" ];
-  #   location = "/var/backup/postgresql";
-  #   startAt = "*-*-* 03:00:00";
-  # };
 }

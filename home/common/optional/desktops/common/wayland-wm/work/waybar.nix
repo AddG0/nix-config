@@ -1,3 +1,4 @@
+# Waybar as the work Hyprland bar, styled from Stylix, with a wofi power menu.
 {
   config,
   pkgs,
@@ -53,7 +54,7 @@ in {
           tooltip = false;
         };
 
-        # ── Navigation ──
+        # Navigation
         "hyprland/workspaces" = {
           format = "{id}";
           on-click = "activate";
@@ -71,7 +72,7 @@ in {
           separate-outputs = true;
         };
 
-        # ── Clock ──
+        # Clock
         clock = {
           format = "{:%a %b %d  ·  %I:%M %p}";
           format-alt = "{:%Y-%m-%d  ·  %H:%M:%S}";
@@ -90,7 +91,7 @@ in {
           };
         };
 
-        # ── Media ──
+        # Media
         mpris = {
           format = "{player_icon} {title} – {artist}";
           format-paused = "{player_icon} {title}";
@@ -104,7 +105,7 @@ in {
           tooltip = false;
         };
 
-        # ── System Health (hidden until threshold) ──
+        # System Health (hidden until threshold)
         cpu = {
           format = "";
           format-above-threshold = " {usage}%";
@@ -120,7 +121,7 @@ in {
           tooltip-format = "{used:0.1f} / {total:0.1f} GiB";
         };
         temperature = {
-          hwmon-path-abs = "/sys/devices/pci0000:00/0000:00:18.3/hwmon";
+          hwmon-path-abs = "/sys/devices/pci0000:00/0000:00:18.3/hwmon"; # AMD CPU sensor (k10temp)
           input-filename = "temp1_input";
           format = "";
           format-critical = " {temperatureC}°";
@@ -129,7 +130,7 @@ in {
           tooltip-format = "{temperatureC}°C";
         };
 
-        # ── Connectivity ──
+        # Connectivity
         privacy = {
           icon-spacing = 4;
           icon-size = 16;
@@ -169,7 +170,7 @@ in {
           on-click = "nm-connection-editor";
         };
 
-        # ── Controls ──
+        # Controls
         wireplumber = {
           format = "{icon} {volume}%";
           format-muted = "󰝟 mute";
@@ -199,8 +200,7 @@ in {
     ];
 
     style = let
-      # Opaque — blur is off system-wide, so a translucent fill would show raw
-      # wallpaper rather than frosting it.
+      # Opaque: blur is off system-wide, so translucency would show raw wallpaper.
       surface = c.base02; # surface0 — base01 is darker than base00 here
       elevation = "0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15)";
       fg = m.text; # on-surface-variant, the monochrome default

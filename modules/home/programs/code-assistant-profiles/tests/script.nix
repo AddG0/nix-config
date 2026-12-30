@@ -1,5 +1,4 @@
-# agent-run, the launcher, and the reserved-file guard a skill resourcesRoot
-# passes through; the cases live in the .bats files beside this.
+# agent-run, the launcher and the reserved-file guard; the cases live in the .bats files beside this.
 {
   harness,
   lib,

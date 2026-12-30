@@ -1,20 +1,4 @@
-# Steam Big Picture inside gamescope ("Gaming Mode"), in one of two shapes:
-#
-#   standalone — the host's only session: autologin straight into gamescope,
-#                relaunched on exit. "Switch to Desktop" drops to the greeter.
-#
-#   otherwise  — desktop <-> gamescope switching under any display manager
-#                (ADR 0010). Every desktop session runs through a dispatcher
-#                that runs one half at a time; a marker file picks the next
-#                after the current exits (none -> greeter). The desktop half is
-#                whichever desktop the session started.
-#                  desktop->gaming: "Gaming Mode" app launcher writes `gamescope`, stops the desktop
-#                  gaming->desktop: Steam "Switch to Desktop" -> steamos-session-select
-#                  gaming->greeter: quit Steam, no marker
-#
-# session.nix and display.nix are plain functions, not modules: the two halves
-# are one feature, and passing their pieces as arguments beats handing them back
-# and forth through read-only options.
+# Steam Big Picture in gamescope ("Gaming Mode"): standalone as a host's only session, else switched with desktops through a marker file (ADR 0010).
 {
   config,
   lib,
@@ -24,11 +8,12 @@
   cfg = config.gaming.gamescopeSession;
   steamBin = "${config.programs.steam.package}/bin/steam";
 
-  # The handshake between the halves: the display tool writes both, the session
-  # loop reads them. Defined here so only one file spells the paths.
+  # The handshake between the halves: the display tool writes both, the session loop reads them, and only this file spells the paths.
+  # The marker picks what runs once the current half exits; no marker, as after quitting Steam, ends at the greeter.
   marker = ''"''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gaming-session-next"'';
   sessionFlag = ''"''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gamescope-session-active"'';
 
+  # session.nix and display.nix are plain functions taking this module's pieces, not modules trading them through read-only options.
   display = import ./display.nix {
     inherit pkgs steamBin marker sessionFlag;
   };
@@ -69,8 +54,7 @@ in {
     };
   };
 
-  # Both shapes go through mkIf, never a bare `if` on cfg.standalone — reading
-  # config to pick the shape of config is infinite recursion.
+  # Both shapes go through mkIf, never a bare `if` on cfg.standalone: reading config to pick the shape of config is infinite recursion.
   config = lib.mkMerge [
     {
       systemd.tmpfiles.rules = [

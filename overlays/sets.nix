@@ -1,3 +1,4 @@
+# Other package sets reachable from pkgs: pkgs.stable, pkgs.unstable and pkgs.nur.
 {inputs, ...}: final: _prev: {
   stable = import inputs.nixpkgs-stable {
     inherit (final.stdenv.hostPlatform) system;

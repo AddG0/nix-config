@@ -1,3 +1,4 @@
+# The Gantt panel Grafana plugin, unpacked from its release zip.
 {
   lib,
   stdenv,

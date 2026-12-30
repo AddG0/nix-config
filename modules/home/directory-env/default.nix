@@ -9,8 +9,7 @@
 
   ruleBlock = i: rule: let
     marker = "_DIRECTORY_ENV_${toString i}";
-    # "$PWD/" vs "$p"/* matches both $p itself and anything under it, while a
-    # sibling like "${p}foo" can't sneak through.
+    # The trailing slash matches $p and anything under it, never a sibling like ${p}foo.
     match = lib.concatMapStringsSep " || " (p: ''[[ "$PWD/" == "${lib.removeSuffix "/" p}"/* ]]'') rule.paths;
     exports = lib.concatStringsSep "\n    " (lib.mapAttrsToList (n: v: ''export ${n}="${v}"'') rule.env);
     unsets = lib.concatStringsSep " " (lib.attrNames rule.env ++ [marker]);

@@ -1,3 +1,4 @@
+# VS Code fragment: Peacock, which gives each workspace window its own colour.
 {pkgs, ...}: {
   extensions = [
     pkgs.vscode-marketplace.johnpapa.vscode-peacock

@@ -1,5 +1,4 @@
-# Pair programming — the nvim analog of VSCode's Live Share (ms-vsliveshare).
-# Host <leader>ls copies a tunnel URL; guest pastes it into <leader>lj.
+# Pair programming: host <leader>ls copies a tunnel URL; guest pastes it into <leader>lj.
 {pkgs, ...}: {
   extraPlugins = [pkgs.vimPlugins.live-share-nvim];
 

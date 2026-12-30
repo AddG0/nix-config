@@ -1,5 +1,4 @@
-# Loader component definitions for mmc-pack.json
-# Each loader returns a list of components for the given MC and loader versions
+# mmc-pack.json (Prism's instance manifest) components for each Minecraft mod loader, given the MC and loader versions.
 {
   fabric = mcVersion: loaderVersion: [
     {

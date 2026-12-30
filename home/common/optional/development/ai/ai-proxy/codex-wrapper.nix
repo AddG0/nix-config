@@ -1,3 +1,4 @@
+# codex (OpenAI's coding agent CLI) that goes through the general ai-proxy whenever it is ready.
 {
   aiProxy,
   codex,

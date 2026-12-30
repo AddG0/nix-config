@@ -1,17 +1,4 @@
-#
-# Plays a discord-style mute / unmute cue whenever the default audio source's
-# mute state changes — regardless of which app, hotkey, or hardware key did
-# the muting.
-#
-# Implementation is a tiny systemd user service that subscribes to PipeWire's
-# PulseAudio-compatibility event stream via `pactl subscribe`, re-checks the
-# mute state on each source/server event, and plays a sound on transitions.
-# A wireplumber Lua hook would feel more "native", but WP 0.5 sandboxes
-# os.execute / io away from its Lua runtime — so the only practical way to
-# trigger a `pw-play` from a WP-internal event is via this kind of out-of-
-# process daemon. This is the canonical pattern used by waybar/polybar
-# pulseaudio modules and dotfiles doing the same job.
-#
+# Discord-style mute/unmute cue whenever the default mic is muted, by any app or key; a pactl daemon since WirePlumber 0.5 scripts can't run programs.
 {
   pkgs,
   lib,

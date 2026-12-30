@@ -1,20 +1,14 @@
-# Worktrees land beside the clone as <clone>--<branch> instead of under
-# ~/.t3/worktrees, so gwq and `ghq list` see them like gwadd's. This overrides
-# the worktreesDirectory setting, which only picks the parent of <repo>/<branch>.
-#
-# Patched in `unwrapped`: see README.md.
+# Worktrees land beside the clone as <clone>--<branch>, where gwq (worktree manager) and `ghq list` see them. Patched in `unwrapped`: see README.md.
+# The worktreesDirectory setting can't do this: it only picks the parent of <repo>/<branch>.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 
-  # Anchors carry real indentation: '' blocks strip the common indent and stop
-  # matching.
+  # Anchors carry real indentation: '' blocks strip the common indent and stop matching.
   repoNameAnchor = "    // Resolve sub/.. before taking the basename.\n    const repoName = path.basename(path.resolve(input.cwd));\n";
 
-  # gitCommonDir-to-worktree and the GitCommandError handling both mirror
-  # upstream's invalidateStatusStaticCaches. The cwd fallback keeps a resolution
-  # failure from failing thread creation, which soft-deletes it and strands its id.
   # The full branch, not upstream's hash-shortened directoryName, so names match gwadd's.
   worktreePathAnchor = "      worktreePath = path.join(parentDir, repoName, directoryName);";
+  # Mirrors upstream's invalidateStatusStaticCaches; the cwd fallback keeps a failed resolve from soft-deleting the thread.
   worktreePathPatch = builtins.concatStringsSep "\n" [
     "      const repositoryPaths = yield* resolveRepositoryPaths(input.cwd).pipe("
     "        Effect.catchTags({ GitCommandError: () => Effect.succeed(null) }),"

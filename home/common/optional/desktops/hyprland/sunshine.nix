@@ -1,6 +1,4 @@
-# Hyprland-specific Sunshine integration: virtual monitor management + Noctalia notification redirection.
-# Scripts are placed in ~/.config/sunshine/ and executed by the NixOS Sunshine service via global_prep_cmd.
-# Monitor names are baked at build time from config.display.monitors; restoring reloads the declared layout.
+# Prep scripts for Sunshine (game-streaming host) on Hyprland, run by its global_prep_cmd: virtual monitor and Noctalia notification redirection.
 {
   config,
   lib,
@@ -10,9 +8,10 @@
   monitorNames = map (m: m.output) config.display.monitors;
   primaryNames = map (m: m.output) (builtins.filter (m: m.primary) config.display.monitors);
 
-  disableMonitors = lib.concatMapStringsSep "\n" (name: ''
-    hyprctl keyword monitor "${name},disable"'')
-  monitorNames;
+  disableMonitors =
+    lib.concatMapStringsSep "\n" (name: ''
+      hyprctl keyword monitor "${name},disable"'')
+    monitorNames;
 
   primaryMon = builtins.head primaryNames;
 
@@ -39,20 +38,18 @@
 
   configuredWsIds = map (r: r.ws) wsRules;
 
-  moveConfiguredWs = lib.concatMapStringsSep "\n" (r: ''
-    hyprctl dispatch moveworkspacetomonitor ${r.ws} ${r.mon}'')
-  wsRules;
+  moveConfiguredWs =
+    lib.concatMapStringsSep "\n" (r: ''
+      hyprctl dispatch moveworkspacetomonitor ${r.ws} ${r.mon}'')
+    wsRules;
 
   # Bash case pattern for configured workspace IDs (e.g. "1|2|3")
   configuredPattern = lib.concatStringsSep "|" configuredWsIds;
 
-  # Noctalia merges its config dir's *.toml alphabetically, so the zz- prefix is
-  # load-bearing: it must sort after home-manager's config.toml to override it.
+  # The zz- prefix is load-bearing: Noctalia merges *.toml alphabetically, so it must sort after config.toml.
   nocDropIn = "\${XDG_CONFIG_HOME:-$HOME/.config}/noctalia/zz-sunshine.toml";
 
-  # Sunshine starts before Hyprland imports its env into the systemd user manager,
-  # so the service inherits no HYPRLAND_INSTANCE_SIGNATURE. Detect the running
-  # compositor's socket dir at script time so hyprctl can find it.
+  # Sunshine starts before Hyprland exports HYPRLAND_INSTANCE_SIGNATURE, so find the socket dir at run time.
   detectHyprSig = ''
     if [ -z "''${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
       HYPR_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr"
@@ -147,8 +144,5 @@ in {
 
   home.packages = [sunshine-disconnect];
 
-  # Safety keybind for monitor recovery moved to monitor-control.nix
-  # (SUPERSHIFT+S → `hypr-monitor-control recover`). `sunshine-disconnect` is still
-  # called by Sunshine's own service hook on disconnect, and can be run
-  # manually from a shell when headless/noctalia cleanup is also needed.
+  # Monitor recovery is SUPERSHIFT+S in monitor-control.nix; Sunshine's disconnect hook still runs `sunshine-disconnect`.
 }

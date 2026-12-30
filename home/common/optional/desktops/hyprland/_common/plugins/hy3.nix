@@ -1,3 +1,4 @@
+# hy3 i3-style tiling for Hyprland, with a kill bind that asks twice for game windows.
 {
   lib,
   pkgs,
@@ -5,8 +6,7 @@
 }: let
   inherit (pkgs.hyprlandPlugins) hy3;
 
-  # A game holds a pointer grab under fullscreen, so a stray SUPER+SHIFT+Q is
-  # unrecoverable — require the chord twice for anything windowrule-tagged `game`.
+  # A game's pointer grab makes a stray SUPER+SHIFT+Q unrecoverable, so `game`-tagged windows need the chord twice.
   smart-kill = pkgs.writeShellApplication {
     name = "hypr-smart-kill";
     runtimeInputs = with pkgs; [hyprland jq libnotify coreutils findutils];
@@ -37,7 +37,7 @@ in {
 
       plugin.hy3.enable = true;
 
-      # ── hy3 Binds ──
+      # hy3 Binds
       bindn = [
         ",mouse:272,hy3:focustab,mouse"
       ];

@@ -1,3 +1,4 @@
+# Hyprland as a login session under uwsm (runs it as systemd units), with Mesa and the binary cache matched to the flake's Hyprland.
 {
   inputs,
   lib,
@@ -60,11 +61,7 @@ in {
   security.pam.services = {
     greetd.enableGnomeKeyring = lib.mkIf config.services.greetd.enable true;
     sddm.enableGnomeKeyring = lib.mkIf config.services.displayManager.sddm.enable true;
-    # Have hyprlock release the keyring on unlock, mirroring greetd at login.
-    # Without this the keyring stays locked across screen lock cycles and any
-    # app holding a secret (1Password, network secrets, etc.) silently fails
-    # until the user opens seahorse to type the password again.
-    #   https://discourse.nixos.org/t/automatically-unlock-gnome-keyring-with-hyprlock/54166
+    # Unlocks the keyring on unlock too, or apps holding secrets fail until it's unlocked by hand; see https://discourse.nixos.org/t/automatically-unlock-gnome-keyring-with-hyprlock/54166
     hyprlock.enableGnomeKeyring = true;
   };
 }

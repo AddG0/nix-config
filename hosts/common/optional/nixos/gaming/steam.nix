@@ -1,4 +1,4 @@
-# Desktop Steam inherits Gaming Mode's -steamdeck; greyed-out Friends/Chat = oobe_stage_2_completed unset.
+# Steam on the host: the FHS package with the extra libraries games need, a library shared by every user, and opt-in ReShade.
 {
   config,
   inputs,
@@ -100,6 +100,7 @@ in {
 
   config = lib.mkMerge [
     {
+      # Desktop Steam inherits Gaming Mode's -steamdeck; greyed-out Friends/Chat means oobe_stage_2_completed is unset.
       programs.steam = {
         enable = true;
         protontricks.enable = true;
@@ -129,8 +130,7 @@ in {
                 ;
             });
 
-            # Everything that connects to the debugger is retargeted to match in
-            # overlays/common/gaming/css-loader-retarget-steam-devtools-port.nix.
+            # Off the default 8080; overlays/common/gaming/css-loader-retarget-steam-devtools-port.nix retargets everything that connects to the debugger to match.
             extraArgs = "-devtools-port 21379";
 
             extraPreBwrapCmds =
@@ -152,8 +152,7 @@ in {
             extraBwrapArgs = [''--bind "${ownCompatdata}" ${lib.escapeShellArg "${library}/steamapps/compatdata"}''];
           });
 
-        # No extraCompatPackages: it would bake a collectable store path into every
-        # Proton prefix. The gaming home module installs the tools instead.
+        # No extraCompatPackages: it would bake a collectable store path into every Proton prefix; the gaming home module installs the tools instead.
       };
     }
 

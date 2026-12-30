@@ -1,6 +1,4 @@
-# The comments rule loads every session and still gets broken, so this is the
-# structural half: a hook fires regardless of what survived in context.
-# Claude Code only — code-assistant-profiles is tool-agnostic and has no hooks.
+# Hook that enforces the comments rule, which still gets broken when only loaded as context; Claude Code only.
 {pkgs, ...}: let
   commentBlockHook = pkgs.writeShellApplication {
     name = "comment-block";
@@ -9,8 +7,7 @@
   };
 in {
   programs.claude-code-profiles.addons.code-standards = {
-    # Edit only: a new file's header is the noisiest false positive and the
-    # rarest real offender.
+    # Edit only: new-file headers are the noisiest false positive.
     settings.hooks.PostToolUse = [
       {
         matcher = "Edit";

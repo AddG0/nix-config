@@ -1,7 +1,5 @@
 {inputs, ...}: {
-  # Don't try `_module.args.lib = ...` here — flake-parts doesn't
-  # back-propagate that override to the `lib` arg sibling modules receive.
-  # Consumers pull this via `inputs.self.lib` instead.
+  # Consumers read inputs.self.lib: flake-parts doesn't propagate a `_module.args.lib` override to sibling modules.
   flake.lib = inputs.nixpkgs.lib.extend (_self: _super: {
     custom = import ./default.nix {inherit (inputs.nixpkgs) lib;};
   });

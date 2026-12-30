@@ -1,3 +1,4 @@
+# Resolves a Claude Code profile's extends and include chain, then merges it over baseConfig.
 {
   cfg,
   lib,

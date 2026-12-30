@@ -5,8 +5,7 @@
   runCommand,
   writeShellScriptBin,
 }: let
-  # Queries print $MONITORS_JSON (plus any monitor disabled through it), its active subset, or
-  # $WORKSPACES_JSON; every other call is logged to $HYPRCTL_LOG, and `keyword` replies $HYPRCTL_REPLY (default ok).
+  # Queries print $MONITORS_JSON (plus monitors disabled through it), its active subset or $WORKSPACES_JSON; other calls log to $HYPRCTL_LOG, `keyword` replies $HYPRCTL_REPLY (default ok).
   fakeHyprland = writeShellScriptBin "hyprctl" ''
     disabled=$HYPRCTL_LOG.disabled
     touch "$disabled"

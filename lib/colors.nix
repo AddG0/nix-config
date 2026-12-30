@@ -1,3 +1,4 @@
+# Hex colour math over stylix schemes: mixing, contrast, opacity and readable text.
 {lib}: let
   digits = "0123456789abcdef";
   digitToInt =
@@ -59,8 +60,7 @@ in {
     channel = i: "calc(${toString (byteAt from i)} + ${toString (byteAt to i - byteAt from i)} * ${towardText})";
   in "rgb(from ${fill} ${channel 0} ${channel 2} ${channel 4} / 1)";
 
-  # base16 assigns base03 to comments and base04 to status bars, but schemes are
-  # free to pick tones unreadable against their own base00.
+  # base16 gives base03 to comments and base04 to status bars, but schemes may pick tones unreadable on their own base00.
   muted = c: {
     text = mixColors c.base04 c.base05 2 3;
     ui = mixColors c.base04 c.base05 1 3;

@@ -1,8 +1,4 @@
-# Regression suite for the stale-session sweep. Every case here is a bug that
-# shipped: the timer could not reach the tmux server, ssh's client-attached hook
-# overwrote this module's, continuum's fresh session_created restarted the
-# countdown each boot, and a name with spaces lost all but its first word.
-# ./prune.bats covers the sweep, ./hooks.bats the hooks against a live tmux.
+# Regression suite for the stale-session sweep (./prune.bats) and its hooks against a live tmux (./hooks.bats).
 {
   harness,
   pkgs,

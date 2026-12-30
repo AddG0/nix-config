@@ -1,3 +1,4 @@
+# tmux on every host: folder-named sessions, resurrect, plugins and the status bar.
 {
   config,
   lib,
@@ -7,12 +8,10 @@
   isLaptop = config.hostSpec.hostType == "laptop";
   shellAliases = {
     "t" = "tmux";
-    "mux" = "tmuxinator";
+    "mux" = "tmuxinator"; # starts tmux sessions from YAML layouts
   };
 
-  # Wrap tmux so a bare `tmux` (no args, outside a session) creates/attaches a
-  # session named after the current folder. With args or inside $TMUX it
-  # forwards verbatim, so every other caller is unaffected.
+  # A bare `tmux` outside a session attaches one named after the folder; anything else passes through.
   tmuxLauncher = pkgs.writeShellScript "tmux" ''
     if [ -n "$TMUX" ] || [ "$#" -gt 0 ]; then
       exec ${pkgs.tmux}/bin/tmux "$@"
@@ -29,8 +28,7 @@
     '';
   };
 
-  # On the last session, wipe the continuum/resurrect snapshot so a deliberate
-  # exit starts fresh; a reboot with sessions still alive keeps it and restores.
+  # Quitting the last session wipes the resurrect snapshot; a reboot with live sessions still restores.
   tmuxQuit = pkgs.writeShellScript "tmux-quit-session" ''
     tmux=${pkgs.tmux}/bin/tmux
     if [ "$("$tmux" list-sessions | ${pkgs.coreutils}/bin/wc -l)" -le 1 ]; then
@@ -51,7 +49,7 @@ in {
     ".tmuxinator/"
   ];
 
-  # Lets fzf open inside a tmux popup
+  # fzf's shell widgets open in a tmux pane (fzf-tmux).
   programs.fzf.tmux.enableShellIntegration = true;
 
   programs.tmux = {
@@ -65,23 +63,23 @@ in {
     terminal = "tmux-256color";
     plugins = with pkgs.tmuxPlugins;
       [
-        vim-tmux-navigator
-        better-mouse-mode
-        yank
+        vim-tmux-navigator # Ctrl+h/j/k/l moves between nvim splits and tmux panes alike
+        better-mouse-mode # scroll wheel tweaks
+        yank # copies to the system clipboard
         {
-          plugin = tmux-thumbs;
+          plugin = tmux-thumbs; # labels on-screen text (paths, hashes, URLs) with hint letters to copy it
           # default key is Space, which shadows next-layout
           extraConfig = "set -g @thumbs-key g";
         }
         {
-          plugin = tmux-fzf;
+          plugin = tmux-fzf; # fuzzy menu for sessions, windows and panes
           extraConfig = ''
             set -g @fzf-url-fzf-options '-p 60%,30% --prompt="   " --border-label=" Open URL "'
             set -g @fzf-url-history-limit '2000'
           '';
         }
         {
-          plugin = tmux-floax;
+          plugin = tmux-floax; # floating pane
           extraConfig = ''
             set -g @floax-width '80%'
             set -g @floax-height '80%'
@@ -130,7 +128,7 @@ in {
           '';
         }
         {
-          plugin = cpu;
+          plugin = cpu; # CPU usage for the status bar
           # -F must run after catppuccin defines its modules, before cpu.tmux interpolates.
           extraConfig = ''
             set -g status-right "#{E:@catppuccin_status_application}"
@@ -151,7 +149,7 @@ in {
       )
       ++ [
         {
-          plugin = resurrect;
+          plugin = resurrect; # saves and restores sessions across a tmux restart
           extraConfig = ''
             set -g @resurrect-strategy-nvim 'session'
             set -g @resurrect-capture-pane-contents 'on'
@@ -160,7 +158,7 @@ in {
           '';
         }
         {
-          plugin = continuum;
+          plugin = continuum; # saves through resurrect every few minutes, restores on start
           extraConfig = ''
             set -g @continuum-restore 'on'
           '';

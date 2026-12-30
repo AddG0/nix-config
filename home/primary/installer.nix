@@ -1,3 +1,4 @@
+# The installer ISO's home: disk and rescue tools as desktop icons on a plain Plasma, trimmed nixvim.
 {
   config,
   lib,
@@ -7,17 +8,17 @@
   # [package desktop-file]
   apps = with pkgs; [
     [gnome-disk-utility "org.gnome.DiskUtility.desktop"]
-    [kdePackages.filelight "org.kde.filelight.desktop"]
+    [kdePackages.filelight "org.kde.filelight.desktop"] # disk usage chart
     [kdePackages.dolphin "org.kde.dolphin.desktop"]
     [kdePackages.kate "org.kde.kate.desktop"]
-    [mission-center "io.missioncenter.MissionCenter.desktop"]
+    [mission-center "io.missioncenter.MissionCenter.desktop"] # system monitor
   ];
   # Installed elsewhere: the system has the polkit apps, whose actions polkit reads only from there.
   iconsOnly = with pkgs; [
-    [calamares-nixos "calamares.desktop"]
+    [calamares-nixos "calamares.desktop"] # graphical NixOS installer
     [gparted "gparted.desktop"]
     [kdePackages.partitionmanager "org.kde.partitionmanager.desktop"]
-    [gsmartcontrol "gsmartcontrol.desktop"]
+    [gsmartcontrol "gsmartcontrol.desktop"] # disk health (SMART)
     [config.programs.btop.package "btop.desktop"]
     [config.programs.ghostty.package "com.mitchellh.ghostty.desktop"]
     [config.programs.zen-browser.package "zen-beta.desktop"]

@@ -1,3 +1,4 @@
+# OLED care: lock then blank screens soon after idle, with `no-sleep` to hold them on.
 {
   lib,
   pkgs,
@@ -214,7 +215,7 @@ in {
 
     services.hypridle.settings.listener = [
       {
-        timeout = 180;
+        timeout = 180; # seconds
         on-timeout = "loginctl lock-session";
       }
       {

@@ -1,10 +1,5 @@
-# Builds a gamescope prefix for Steam's wrappers, sized from the output
-# game-output resolved; it is not re-checked mid-game. Opt in per-game:
-# wrappers = [gamemoderun] ++ gamescope;  (gamescopeHdr for games that output HDR)
-# Skip for: anti-cheat (EAC), games needing the Steam overlay,
-# PROTON_ENABLE_WAYLAND=1 titles, and games you want to tile freely.
-# Nested Wayland backend on purpose: SDL freezes-until-resize on Hyprland+NVIDIA
-# (`env -u WAYLAND_DISPLAY` forces SDL, if gamescope#1396's exit hang returns).
+# Runs a game inside gamescope (Valve's nested compositor) at the size game-output resolved.
+# `wrappers = [gamemoderun] ++ gamescope;` (gamescopeHdr for HDR); skip for EAC, the Steam overlay and PROTON_ENABLE_WAYLAND titles.
 {
   lib,
   pkgs,
@@ -14,6 +9,7 @@ lib.singleton (lib.getExe (pkgs.writeShellApplication {
   runtimeInputs = [pkgs.gamescope];
   # GAME_OUTPUT_* arrive from game-output's environment.
   excludeShellChecks = ["SC2153"];
+  # Wayland backend on purpose: SDL freezes until resize on Hyprland+NVIDIA; `env -u WAYLAND_DISPLAY` if gamescope#1396 returns.
   text = ''
     # Unset inside the gamescope session, which already does this job; a nested
     # instance would die anyway (gamescope lacks wp_viewporter/wl_subcompositor).

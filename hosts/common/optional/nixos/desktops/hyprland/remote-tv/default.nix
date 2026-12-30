@@ -1,10 +1,10 @@
+# Casting the desktop to a TV over Miracast: a patched, hardware-encoding gnome-network-displays and its Wi-Fi Direct plumbing.
 {
   lib,
   pkgs,
   ...
 }: let
-  # No dmabuf-path patch: vapostproc leaves nothing able to rescale, so
-  # pipewiresrc runs out of formats and the stream dies with not-negotiated (-4).
+  # No dmabuf-path patch: vapostproc leaves nothing able to rescale, so pipewiresrc runs out of formats and dies not-negotiated (-4).
   gnd = pkgs.gnome-network-displays.overrideAttrs (old: {
     patches =
       (old.patches or [])
@@ -21,8 +21,7 @@
       ];
   });
 
-  # LIBVA_DRIVER_NAME=nvidia is decode-only, so vah264enc never registers and GND
-  # silently falls back to software x264enc.
+  # LIBVA_DRIVER_NAME=nvidia is decode-only: with it set vah264enc never registers and GND silently falls back to software x264enc.
   gnome-network-displays-hwenc = pkgs.symlinkJoin {
     name = "gnome-network-displays-hwenc";
     paths = [gnd];
@@ -38,7 +37,6 @@
   };
 in {
   # Wi-Fi Direct discovery needs NM's P2P peer-poll patch, applied in hosts/common/core/nixos/networkmanager.
-
   environment.systemPackages = [
     gnome-network-displays-hwenc
   ];
@@ -55,10 +53,7 @@ in {
     };
   };
 
-  # nixpkgs restarts wpa_supplicant on any wlan add/remove, meaning for hotplugged
-  # hardware -- but group formation creates one, so it kills the group mid-setup.
-  # RUN= (not +=) resets the list, and this file sorts after the 99-local.rules
-  # that extraRules lands in.
+  # nixpkgs restarts wpa_supplicant on any wlan add, killing the P2P group mid-setup; RUN= resets that, and this file sorts after 99-local.rules.
   services.udev.packages = [
     (pkgs.writeTextFile {
       name = "wifi-p2p-keep-supplicant-rules";
@@ -70,8 +65,7 @@ in {
     })
   ];
 
-  # MICE sinks (LG webOS) reach RTSP over the LAN, not the P2P group interface, so
-  # 7236 must be open there -- exposing an unauthenticated RTSP server while casting.
+  # MICE sinks (Miracast over the LAN, LG webOS) reach RTSP there, not on the P2P group interface, so 7236 is open there, an unauthenticated RTSP server while casting.
   networking.firewall = {
     trustedInterfaces = ["p2p-wl+"];
     interfaces = lib.genAttrs lib.custom.lanInterfaces (_: {

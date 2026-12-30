@@ -1,8 +1,4 @@
-# Keeps t3code's floating surfaces (route modal, dialogs, menus, toasts, composer) solid when a glass theme clears the canvas.
-#
-# Drop the modal and glass-utility parts once upstream stops deriving them from --background, and the composer part once its backdrop blur works in a transparent window.
-#
-# Patched in `unwrapped`: see README.md.
+# Keeps modals, menus, toasts and the composer solid under a glass theme; drop once upstream stops deriving them from --background. Patched in `unwrapped`: see README.md.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 

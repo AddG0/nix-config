@@ -1,3 +1,4 @@
+# Local MariaDB for development, with the primary user logging in over the unix socket.
 {
   pkgs,
   config,
@@ -73,6 +74,6 @@
 
   environment.systemPackages = with pkgs; [
     mysql84
-    stable.mycli
+    stable.mycli # MySQL shell with completion
   ];
 }

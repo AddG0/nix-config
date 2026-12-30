@@ -1,5 +1,5 @@
-# ReShade for a D3D10–12 game: ReShade64.dll beside the exe as dxgi.dll, loaded ahead of Proton's DXVK dxgi.
-# Usage: `reshade {preset = …; presetName = "Foo.ini"; packs = ["SweetFX-by-CeeJay.dk"];}`; packs are reshadeShaders attr names.
+# ReShade (post-processing shaders) as dxgi.dll beside a D3D10–12 exe, ahead of DXVK's.
+# `reshade {preset = …; presetName = "Foo.ini"; packs = ["SweetFX-by-CeeJay.dk"];}`; packs are reshadeShaders attr names.
 {
   lib,
   runCommand,

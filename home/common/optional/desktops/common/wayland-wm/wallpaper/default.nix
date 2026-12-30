@@ -1,22 +1,5 @@
-# Wallpaper backend. Each subfolder of ~/Pictures/Wallpapers/ is dedicated:
-#   default/         → `any` (catch-all)
-#   <friendly-name>/ → that monitor's output (matches display.monitors.*.name)
-#   <output-name>/   → fallback when the output isn't declared in
-#                      config.display.monitors (e.g. laptops with transient
-#                      external displays)
-# OLED outputs are owned by wallpaper-guard.nix; their folder names are
-# ignored here to avoid a definition conflict on services.wpaperd.settings.
-#
-# Folders are populated from two sources, declared-wins-on-conflict:
-#   1. `wallpapers.images.<folder>."<filename>" = <source>` — declarative.
-#      home.file materialises the symlinks; the wpaperd/picker resolution
-#      knows about them immediately, on the same build.
-#   2. Whatever's on disk under ~/Pictures/Wallpapers/. Picks up files you
-#      drop in manually. Folder add/remove needs a rebuild (readDir at eval),
-#      file add/remove inside an already-known folder does not.
-#
-# List your current outputs (run on the target host):
-#   hyprctl monitors -j | jq -r '.[].name'
+# Wallpaper backend (wpaperd): ~/Pictures/Wallpapers/<monitor or output>/ per output, default/ for the rest; OLED outputs belong to wallpaper-guard.nix.
+# Images come from `wallpapers.images` or are dropped in by hand; list outputs with `hyprctl monitors -j | jq -r '.[].name'`.
 {
   config,
   lib,
@@ -37,16 +20,12 @@
     value = m;
   }) (lib.filter (m: m.enabled && !m.oled) config.display.monitors));
 
-  # Folders known declaratively via wallpapers.images — these are
-  # authoritative on the first build (before home.file activation has
-  # materialised them on disk).
+  # Authoritative on the first build, before home.file has materialised them.
   declaredFolders = lib.filter (
     n: n != defaultFolderName && config.wallpapers.images.${n} != {}
   ) (lib.attrNames config.wallpapers.images);
 
-  # Folders found on disk under baseDir at eval time. Picks up anything
-  # the user dropped in manually (or that home.file created on a prior
-  # build) that isn't in `wallpapers.images`.
+  # Read at eval time, so a new folder needs a rebuild; new files inside one don't.
   diskFolders =
     if builtins.pathExists baseDir
     then
@@ -68,37 +47,27 @@
 
   pathForFolder = folder: "${baseDir}/${folder}";
 
-  folderEntries = lib.concatMap (folder: let
-    output = folderToOutput folder;
-  in
-    if lib.elem output oledOutputs
-    then []
-    else [
-      {
-        name = output;
-        value = {
-          path = pathForFolder folder;
-          duration = "30m";
-          sorting = "random";
-        };
-      }
-    ])
-  existingFolders;
+  folderEntries =
+    lib.concatMap (folder: let
+      output = folderToOutput folder;
+    in
+      if lib.elem output oledOutputs
+      then []
+      else [
+        {
+          name = output;
+          value = {
+            path = pathForFolder folder;
+            duration = "30m";
+            sorting = "random";
+          };
+        }
+      ])
+    existingFolders;
 
   monitorSettings = lib.listToAttrs folderEntries;
 
-  # Seed/refresh a symlink to the stylix image in the default folder.
-  # Skip entirely when wallpapers.defaultSeed.enable is false — e.g. a
-  # personal wallpaper-defaults module manages the default folder itself.
-  # When enabled, the marker records which stylix image path we last
-  # pointed at so we can detect a theme change and refresh, while still
-  # letting user deletions persist:
-  #   no marker            → first-time seed
-  #   marker + file gone   → user deleted, leave it gone (even if stylix changed)
-  #   marker + file + diff → stylix theme changed, re-point the symlink
-  #   marker + file + same → no-op
-  # Delete the marker to force an unconditional re-seed.
-  # Without a stylix image there is nothing to seed.
+  # The marker records the last-seeded stylix image so a theme change re-seeds but a user's deletion sticks; delete it to force a re-seed.
   seedScriptText = lib.optionalString (config.wallpapers.defaultSeed.enable && config.stylix.image != null) ''
     mkdir -p ${lib.escapeShellArg defaultDir}
     marker=${lib.escapeShellArg "${defaultDir}/.stylix-seeded"}
@@ -113,10 +82,7 @@
     fi
   '';
 
-  # Resize each source image to a small JPG/PNG thumb the picker can load
-  # quickly. Filename + extension preserved so the picker's click handler
-  # can build the apply-path against the original folder unchanged.
-  # Folders we generate thumbs for: every per-output folder plus default.
+  # Thumbs keep the source filename so the picker can map a click back to the original.
   thumbFolders = lib.unique (existingFolders ++ [defaultFolderName]);
 
   thumbScriptText =
@@ -159,9 +125,7 @@
     text = thumbScriptText;
   };
 
-  # Output -> { display, apply } per monitor. The picker reads thumbnails
-  # from `display` (small pre-generated cache for fast loads) and passes
-  # `apply` to wpaperctl on click (the real wallpaper).
+  # The picker shows thumbs from `display` and hands `apply` to wpaperctl.
   pickerFolderMap = builtins.listToAttrs (map (folder: {
       name = folderToOutput folder;
       value = {
@@ -171,9 +135,7 @@
     })
     existingFolders);
 
-  # The picker's fallback when an output isn't in pickerFolderMap (e.g. a
-  # laptop's transient HDMI display). Thumbs path for display, source for
-  # apply.
+  # For outputs missing from pickerFolderMap, e.g. a laptop's transient HDMI display.
   pickerDefaults = {
     display = "${thumbsCache}/${defaultFolderName}";
     apply = "${baseDir}/${defaultFolderName}";
@@ -246,8 +208,7 @@ in {
     services.wpaperd.enable = true;
     wallpapers.picker = pickerLauncher;
 
-    # Stylix's hyprpaper target sets services.hyprpaper.enable = true at the
-    # same priority; without mkForce this is a conflict, not an override.
+    # Stylix enables hyprpaper at the same priority, so this needs mkForce.
     stylix.targets.hyprpaper.enable = lib.mkForce false;
     # Stylix's Hyprland target turns hyprpaper on too, which drew a second wallpaper under wpaperd.
     stylix.targets.hyprland.hyprpaper.enable = false;
@@ -287,8 +248,6 @@ in {
         };
       };
 
-    # Materialise wallpapers.images.<folder>."<filename>" into the
-    # corresponding ~/Pictures/Wallpapers/<folder>/<filename> symlink.
     home.file = lib.listToAttrs (
       lib.concatLists (
         lib.mapAttrsToList (

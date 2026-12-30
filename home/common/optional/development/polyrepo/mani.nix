@@ -1,3 +1,4 @@
+# mani, for running commands across the ghq clones, with Add's shell aliases available to its tasks.
 {
   config,
   lib,
@@ -7,10 +8,7 @@
   c = config.lib.stylix.colors.withHashtag;
   yaml = pkgs.formats.yaml {};
 
-  # mani (0.32.1) only reads `shell` from a project mani.yaml, not this user
-  # config, so commands run under the default `bash -c` without our aliases.
-  # Inject them via BASH_ENV on a wrapped mani binary — bash sources it for
-  # every non-interactive shell, covering both `mani run` and `mani exec`.
+  # mani 0.32.1 ignores user-config `shell`, so aliases arrive via BASH_ENV on a wrapped binary.
   aliasLines = lib.concatStringsSep "\n" (
     lib.mapAttrsToList (n: v: "alias ${n}=${lib.escapeShellArg v}") config.home.shellAliases
   );
@@ -60,9 +58,7 @@ in {
     };
 
     specs = {
-      # Sequential baseline. Safe for tasks that may prompt (push, pull
-      # with creds), mutate shared state, or where you want to ctrl-c on
-      # the first failure.
+      # Sequential: tasks may prompt or mutate shared state.
       default = {
         output = "stream";
         parallel = false;
@@ -85,8 +81,7 @@ in {
     };
 
     tasks = {
-      # Read-only tasks default to all projects. Safe to fan out — no
-      # prompts, no mutations. Override per-invocation with -k / -d / -p.
+      # Read-only tasks fan out to every project by default.
       gst = {
         desc = "git status across all projects";
         spec = "fast";
@@ -105,8 +100,7 @@ in {
         target = {all = true;};
         cmd = "git rev-parse --abbrev-ref HEAD";
       };
-      # Mutating / auth-prompting tasks stay explicit — no default target,
-      # so `mr gl` alone errors out. Force the target with `mr gl -k` etc.
+      # Mutating or prompting tasks have no default target, so `mr gl` alone errors.
       gl = {
         desc = "git pull --ff-only";
         cmd = "git pull --ff-only";

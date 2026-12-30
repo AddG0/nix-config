@@ -1,3 +1,4 @@
+# Eye of GNOME as the default viewer for every common image type.
 {
   pkgs,
   lib,

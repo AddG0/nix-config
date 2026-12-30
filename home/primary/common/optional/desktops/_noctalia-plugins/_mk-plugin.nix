@@ -1,5 +1,4 @@
-# One Noctalia plugin dir -> its xdg.dataFile entries. Files named in `templates` are
-# replaceVars'd: runAsync's PATH is noctalia's own, so binaries must be baked in absolute.
+# A Noctalia plugin dir as xdg.dataFile entries; `templates` get absolute binaries baked in, since runAsync's PATH is noctalia's.
 {
   pkgs,
   lib,
@@ -14,13 +13,13 @@
 in
   {"${base}/plugin.toml".source = dir + "/plugin.toml";}
   // builtins.listToAttrs (map (file:
-    lib.nameValuePair "${base}/${file}" {
-      source =
-        if templates ? ${file}
-        then pkgs.replaceVars (dir + "/${file}") templates.${file}
-        else dir + "/${file}";
-    })
-  files)
+      lib.nameValuePair "${base}/${file}" {
+        source =
+          if templates ? ${file}
+          then pkgs.replaceVars (dir + "/${file}") templates.${file}
+          else dir + "/${file}";
+      })
+    files)
   // lib.optionalAttrs (builtins.pathExists translations) {
     "${base}/translations/en.json".source = translations;
   }

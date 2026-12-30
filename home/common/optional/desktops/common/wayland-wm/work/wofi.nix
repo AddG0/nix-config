@@ -1,3 +1,4 @@
+# Wofi as the work app launcher, styled from Stylix.
 {config, ...}: let
   c = config.lib.stylix.colors.withHashtag;
   sans = config.stylix.fonts.sansSerif.name;

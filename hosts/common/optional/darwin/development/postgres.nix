@@ -1,3 +1,4 @@
+# Local PostgreSQL for development on a Mac, tuned for a 128 GB machine.
 {
   pkgs,
   config,
@@ -13,9 +14,9 @@
 
     # Enable useful extensions
     extraPlugins = with pkgs.postgresql_16.pkgs; [
-      postgis
-      pg_repack
-      pgvector
+      postgis # geospatial types and queries
+      pg_repack # rebuilds bloated tables without long locks
+      pgvector # vector similarity search
     ];
 
     # High-performance settings optimized for 128GB RAM

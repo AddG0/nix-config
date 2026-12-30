@@ -1,3 +1,4 @@
+# The primary user's Stylix theme, with the cursor carried to macOS as a cape.
 {
   pkgs,
   inputs,
@@ -11,8 +12,7 @@
   useCape = isDarwin && config.stylix.enable && cursor != null;
   appleFonts = inputs.apple-fonts.packages.${pkgs.stdenv.hostPlatform.system};
 
-  # clickgen, which renders XCursor themes, is broken on darwin; the theme is
-  # platform-independent data, so take the cached Linux build of the same package.
+  # clickgen is broken on darwin; the cursor theme is platform-independent, so take the Linux build.
   linuxCursorPackage =
     inputs.nixpkgs.legacyPackages."${pkgs.stdenv.hostPlatform.parsed.cpu.name}-linux".${lib.getName cursor.package};
 
@@ -50,9 +50,7 @@ in {
   # FLAKE-UPDATE: drop once stylix's x11/gtk targets skip darwin; their pointerCursor sub-options make home-manager enable a nameless cursor.
   home.pointerCursor.enable = lib.mkIf isDarwin false;
 
-  # macOS has no cursor themes; mousecloak registers the stylix cursor as a cape
-  # for the login session, so the agent re-applies it at every GUI login. The
-  # plist names only stable profile paths, so a new cape restarts it in place.
+  # macOS has no cursor themes, so mousecloak (Mousecape's CLI) re-applies the stylix cursor as a cape at every GUI login.
   home.packages = lib.mkIf useCape [customPkgs.mousecape];
   xdg.dataFile = lib.mkIf useCape {${capeFile}.source = cape;};
   home.activation.stylixCursor =
@@ -63,22 +61,12 @@ in {
       rerunOnSwitch = true;
     }));
 
-  # Material Design 3 theme. Stylix is the top-level theming engine — all visual
-  # values (colors, fonts, opacities, cursor) live here so every stylix-aware
-  # app (noctalia, KDE, GTK, terminals, etc.) inherits a consistent look.
-  #
-  # Non-obvious bits:
-  #   - RobotoMono's "Nerd Font" build is the patched one; plain roboto-mono
-  #     has no icon glyphs.
-  #   - Catppuccin's elevation ramp is base02/03/04 (surface0/1/2) — base01 is
-  #     `mantle`, *darker* than base00, so it is never a container tone.
-  #   - The cursor stays Bibata: material-cursors is XCursor-only, so it loses
-  #     hyprcursor rendering.
-  #   - Apps go glass at opacity.applications; Qt via ./kvantum.nix, GTK via the CSS below.
+  # Catppuccin's elevation ramp is base02/03/04; base01 (mantle) is darker than base00, never a container tone.
   stylix = {
     enable = true;
     image = "${pkgs.kdePackages.plasma-workspace-wallpapers}/share/wallpapers/Nexus/contents/images_dark/5120x2880.png";
     base16Scheme = "${inputs.tt-schemes}/base16/catppuccin-mocha.yaml";
+    # Not material-cursors: it is XCursor-only, so it loses hyprcursor rendering.
     cursor = {
       package = pkgs.bibata-cursors;
       name = "Bibata-Modern-Classic";
@@ -113,7 +101,7 @@ in {
           name = "SFMono Nerd Font";
         }
         else {
-          package = pkgs.nerd-fonts.roboto-mono;
+          package = pkgs.nerd-fonts.roboto-mono; # plain roboto-mono has no icon glyphs
           name = "RobotoMono Nerd Font";
         };
       emoji = {
@@ -152,9 +140,7 @@ in {
       signColumn = true;
       numberLine = true;
     };
-    # Stylix recolors adw-gtk3 but leaves its shapes alone. Layering the M3
-    # shape scale on top keeps stylix the single colour source — a Material GTK
-    # theme like orchis would pin the palette to that theme instead.
+    # M3 shapes over adw-gtk3 keep stylix the only colour source, unlike a Material GTK theme.
     targets.gtk.extraCss = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (''
         window, .background { border-radius: 14px; }
         popover, popover > contents, menu, .context-menu { border-radius: 12px; }

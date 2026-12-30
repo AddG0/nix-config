@@ -1,4 +1,5 @@
-# steamvr-monitor-layout for one compositor: `backend` is ./hyprland.sh or ./niri.sh, `compositor` the package with its CLI, `held` the shell path of the file recording that the VR layout is applied. Tests pass stand-ins.
+# steamvr-monitor-layout for one compositor: `backend` is ./hyprland.sh or ./niri.sh, `compositor` the package with its CLI.
+# `held` is the shell path of the file recording that the VR layout is applied.
 {
   writeShellApplication,
   backend,

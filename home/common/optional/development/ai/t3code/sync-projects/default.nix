@@ -1,3 +1,4 @@
+# Registers ghq clones as t3code projects on a user timer.
 {
   config,
   lib,
@@ -17,8 +18,7 @@ in {
   systemd.user.services.t3code-sync-projects = {
     Unit = {
       Description = "Register ghq clones as t3code projects";
-      # First run of the script wants the state db; before t3code has ever
-      # started there is nothing to sync into, so skip instead of failing.
+      # Nothing to sync into before t3code's first start.
       ConditionPathExists = "%h/.t3/userdata/statev2.sqlite";
     };
     Service = {

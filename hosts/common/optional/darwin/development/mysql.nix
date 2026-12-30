@@ -1,3 +1,4 @@
+# Local MySQL (MariaDB) for development on a Mac, tuned for a 128 GB machine with a known root password.
 {pkgs, ...}: {
   # Enable MySQL service (MariaDB as the backend)
   services.mysql = {
@@ -6,7 +7,7 @@
     ensureUsers = [
       {
         name = "root";
-        authentication = "password"; # Use password authentication instead of socket
+        authentication = "password"; # instead of the unix socket
         ensurePermissions = {
           "*.*" = "ALL PRIVILEGES";
         };

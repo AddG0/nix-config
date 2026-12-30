@@ -1,9 +1,10 @@
+# Harpoon2, a short per-project list of files to jump between, with LazyVim's keybinds.
 {
   plugins.harpoon = {
     enable = true;
     enableTelescope = false;
     settings = {
-      settings.save_on_toggle = true; # persist the list on menu toggle
+      settings.save_on_toggle = true;
       menu.width.__raw = "vim.api.nvim_win_get_width(0) - 4";
     };
   };

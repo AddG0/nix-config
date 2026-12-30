@@ -1,5 +1,4 @@
-# Userspace access to the same vendor HID protocol as razer-battery-care: fan
-# and perf modes, and a second opinion when the driver and the desktop disagree.
+# Userspace client for razer-battery-care's vendor HID protocol: fan and perf modes, and a second opinion when driver and desktop disagree.
 {
   lib,
   rustPlatform,

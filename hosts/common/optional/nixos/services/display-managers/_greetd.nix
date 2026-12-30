@@ -16,8 +16,7 @@ in {
       }
     ];
 
-    # Type=idle holds ExecStart until the job queue drains, capped at 5s -- it keeps
-    # a greeter off the console mid-boot, which autologin to a compositor doesn't need.
+    # Type=idle holds the greeter off the console until the job queue drains (capped at 5s); autologin to a compositor doesn't need that.
     systemd.services.greetd.serviceConfig.Type = lib.mkForce (
       if dm.autoLogin.enable
       then "simple"

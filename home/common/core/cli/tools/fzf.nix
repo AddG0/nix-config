@@ -1,3 +1,4 @@
+# fzf themed from stylix, leaving Ctrl-R to Atuin.
 {
   config,
   lib,

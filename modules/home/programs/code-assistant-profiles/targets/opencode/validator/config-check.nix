@@ -1,5 +1,5 @@
 # `opencode-config-check <opencode> <config-dir>`: fails naming each config problem opencode logs and each agent file it drops.
-# opencode 2.x loads config leniently (`debug config` only lists sources), so ask its server what it actually loaded.
+# Asks opencode's server what it loaded, since 2.x loads config leniently and `debug config` only lists sources.
 {pkgs}:
 pkgs.writeShellApplication {
   name = "opencode-config-check";

@@ -1,23 +1,17 @@
+# Reconnects AirPods after BlueZ drops them for low resources, with backoff.
 {pkgs, ...}: let
-  # AirPods MAC. Hardcoded because this is opt-in per-host via imports,
-  # and only freya currently has paired AirPods.
+  # Hardcoded: the module is opt-in per host, and only freya has paired AirPods.
   airpodsMac = "98:1C:A2:DF:A1:A2";
 
-  # Backoff between reconnect attempts (seconds). Bounded: after the last one we
-  # go idle and wait for the next disconnect edge — we never busy-loop.
+  # Seconds between reconnect attempts; after the last it idles until the next disconnect, never busy-looping.
   backoffs = "2 4 8 16 32 64";
 
-  # Wait this long for BlueZ to actually finish a Connect() before treating the
-  # attempt as done. Must exceed BlueZ's internal page timeout: a premature
-  # D-Bus reply timeout returns while BlueZ is still connecting underneath, so
-  # the next attempt collides with it as br-connection-busy (the old storm).
+  # Must outlast BlueZ's page timeout, or the next attempt collides with the one still running (br-connection-busy).
   connectTimeout = "45";
 
   airpods-autoconnect = pkgs.writeShellApplication {
     name = "airpods-autoconnect";
-    # btmon (pkgs.bluez) supplies the disconnect reason; busctl (systemd) does
-    # the Connect()/state checks. Not bluetoothctl — unreliable without a TTY
-    # (exits before issuing Connect).
+    # btmon (bluez) gives the disconnect reason, busctl (systemd) calls Connect(); bluetoothctl without a TTY exits before issuing it.
     runtimeInputs = with pkgs; [bluez systemd coreutils gnugrep gawk];
     text = ''
       set -uo pipefail
@@ -108,10 +102,7 @@
     '';
   };
 in {
-  # BlueZ's Policy.ReconnectAttempts (services/bluetooth.nix) only fires on link
-  # loss (supervision timeout), never on remote-initiated disconnects — so the
-  # AirPods' spurious 0x14 low-resources drop is never auto-recovered. This
-  # service fills that gap; see the script for why only 0x14 and not every drop.
+  # BlueZ reconnects only on link loss, never after the AirPods' spurious 0x14 low-resources drop; this fills that gap.
   systemd.services.airpods-autoconnect = {
     description = "Reconnect AirPods after low-resources drops BlueZ ignores";
     after = ["bluetooth.target"];
@@ -124,8 +115,7 @@ in {
       RestartSec = 5;
       ExecStart = "${airpods-autoconnect}/bin/airpods-autoconnect";
 
-      # Runs as root to talk to BlueZ on the system bus without needing a
-      # polkit rule (bluez doesn't create a privileged group on NixOS).
+      # Runs as root to reach BlueZ on the system bus without a polkit rule (NixOS bluez has no privileged group).
       ProtectSystem = "strict";
       ProtectHome = true;
       ProtectKernelTunables = true;

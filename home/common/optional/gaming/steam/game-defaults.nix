@@ -1,5 +1,4 @@
-# Launch option for a game games.nix doesn't list: `game-defaults [--gamescope] %command%`
-# runs it through the wrapper chain a listed game gets.
+# `game-defaults [--gamescope] %command%` gives an unlisted game the listed-game wrapper chain.
 {
   lib,
   pkgs,

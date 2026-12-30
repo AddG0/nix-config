@@ -1,3 +1,4 @@
+# The Codex target's own options: global hooks and the skill names it wrote.
 {
   codexHooks,
   lib,

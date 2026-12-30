@@ -1,9 +1,4 @@
-# Curated wallhaven.cc wallpapers shared by the Linux (wpaperd) and macOS
-# rotations. Returns { "<filename>" = <store path>; }.
-#
-# To add a wallpaper: add a `wh <id> <ext> <hash>` entry.
-# Get the hash with `nix hash file <downloaded-file>`.
-# Wallhaven CDN URL pattern: w.wallhaven.cc/full/<first 2 chars>/wallhaven-<id>.<ext>
+# Curated wallhaven.cc wallpapers shared by the Linux and macOS rotations; hash a new entry with `nix hash file`.
 {pkgs}: let
   wh = id: ext: hash: {
     name = "wallhaven-${id}.${ext}";

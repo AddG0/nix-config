@@ -1,10 +1,10 @@
-# NOTE: ... is needed because dikso passes diskoFile
+# Disko layout for a one-disk host: an ESP plus btrfs root and /nix subvolumes, with an optional swapfile.
 {
   lib,
   disk ? "/dev/vda",
   withSwap ? false,
   swapSize,
-  ...
+  ... # disko also passes diskoFile
 }: {
   disko.devices = {
     disk = {
@@ -32,8 +32,7 @@
               content = {
                 type = "btrfs";
                 extraArgs = ["-f"]; # Override existing partition
-                # Subvolumes must set a mountpoint in order to be mounted,
-                # unless their parent is mounted
+                # Subvolumes need a mountpoint to be mounted, unless their parent is.
                 subvolumes = {
                   "@root" = {
                     mountpoint = "/";

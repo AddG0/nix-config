@@ -1,37 +1,28 @@
+# Chromium for web development on Linux: native Wayland, VA-API and devtools extensions.
 {
   pkgs,
   lib,
   ...
 }: {
-  # DevTools dock cycle: Ctrl+Shift+D (right → bottom)
-  # Flag references:
-  #   https://wiki.archlinux.org/title/Chromium
-  #   https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/gpu/vaapi.md
-  #   https://issues.chromium.org/issues/41198007
+  # Flags: wiki.archlinux.org/title/Chromium, chromium docs/gpu/vaapi.md.
   programs.chromium = {
     enable = true;
     package = pkgs.chromium;
     commandLineArgs = [
-      # Force native Wayland rendering instead of XWayland. Required as an
-      # explicit flag from Chromium 124+ (Arch Wiki).
+      # Chromium 124+ needs this explicitly to run native Wayland.
       "--ozone-platform=wayland"
 
       # Zen is the default browser — silence chromium's "set as default" nag.
       "--no-default-browser-check"
 
-      # VaapiVideoDecodeLinuxGL: VA-API hardware video decode on Linux/Ozone.
-      # WebRTCPipeWireCapturer: screen sharing via xdg-desktop-portal/PipeWire.
-      # MiddleClickAutoscroll: Windows-style middle-click drag-to-scroll;
-      # disabled by default on Linux release builds, this opts in.
+      # VA-API hardware video decode, screen sharing through PipeWire, and middle-click drag scroll (off by default on Linux).
       "--enable-features=VaapiVideoDecodeLinuxGL,WebRTCPipeWireCapturer,MiddleClickAutoscroll"
 
-      # The chrome://flags toggle is broken (crbug 41198007); the CLI flag
-      # is the working path to override conservative GPU blocklisting.
+      # Keeps GPU acceleration on blocklisted drivers; the chrome://flags toggle is broken (crbug 41198007).
       "--ignore-gpu-blocklist"
     ];
     extensions = [
-      # Stylix has a target but only on the nixos level, not through home manager
-      # This extension though requires no runtime changes and just works
+      # Stylix's chromium target is NixOS-only, so the theme is an extension.
       {id = "bkkmolkhemgaeaeggcmfbghljjjoofoh";} # Catppuccin Mocha theme
       {id = "aeblfdkhhhdcdjpifhhbdiojplfjncoa";} # 1Password
       {id = "fmkadmapgofadopljbjfkapdkoienihi";} # React Developer Tools

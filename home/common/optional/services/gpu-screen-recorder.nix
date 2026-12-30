@@ -1,8 +1,5 @@
-# GPU Screen Recorder replay buffer.
-#
-# Importing hosts must set `services.gpu-screen-recorder.display`, and usually
-# `matchMonitorName`. HDR monitors record direct (KMS) with an HDR codec; the
-# module converts those clips to SDR (see its `hdrClips`).
+# GPU Screen Recorder replay buffer; importing hosts set `display`, and usually `matchMonitorName`.
+# HDR monitors record direct (KMS) with an HDR codec; the module converts those clips to SDR (see its `hdrClips`).
 {
   lib,
   pkgs,
@@ -11,8 +8,7 @@
   # GSR matches pipewire node.name exactly; VLC's embeds its version, minus nixpkgs' -N suffix.
   vlcAudioName = "VLC media player (LibVLC ${lib.head (lib.splitString "-" pkgs.vlc.version)})";
 
-  # Sorts each saved clip into <Steam game name>/, or Minecraft/<instance>/, and
-  # prints its final path for the module's post-save steps.
+  # Sorts each clip into <Steam game>/ or Minecraft/<instance>/ and prints its final path.
   clipSavedScript = pkgs.writeShellApplication {
     name = "gsr-clip-saved";
     runtimeInputs = with pkgs; [coreutils gnugrep gnused];

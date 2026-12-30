@@ -1,5 +1,4 @@
-# macOS counterpart of the Linux wpaperd rotation: a random image from the
-# shared wallhaven set on every display, every 30 minutes.
+# Every 30 minutes, a random image from the shared wallhaven set on every display (macOS counterpart of wpaperd).
 {
   config,
   lib,

@@ -1,3 +1,4 @@
+# Option `programs.claude-code-profiles`: wires profile resolution, profile files and the `claude` wrapper together.
 {customLib, ...}: {
   config,
   lib,

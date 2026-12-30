@@ -1,15 +1,4 @@
-# Recovery handling for Hyprland: when the compositor boots into its
-# recovery config (because the real config was unreadable at startup),
-# `hyprctl reload` doesn't fire `exec-once` items or restart graphical
-# session services, and workspaces created during recovery stay on the
-# wrong monitors. This module wires a single handler that detects the
-# recovery scenario via Hyprland's own log file and runs all the
-# concern-specific recovery actions once per affected instance.
-#
-# Architectural note: the handler is invoked from `extraConfig` (a plain
-# string), not `settings.exec`. That avoids the same-attr recursion that
-# would otherwise occur because we read `settings.workspace` to derive
-# the workspace-pin dispatches.
+# After Hyprland boots into its recovery config, rerun what `hyprctl reload` skips; invoked from extraConfig to avoid recursing on settings.workspace.
 {
   config,
   pkgs,
@@ -19,10 +8,7 @@
   hyprctl = "${pkgs.hyprland}/bin/hyprctl";
   systemctl = "${pkgs.systemd}/bin/systemctl";
 
-  # ── Action 1: restart systemd user services that died with the previous
-  # compositor (walker, wpaperd, hypridle, app-*@autostart, etc.).
-  # `start --no-block` is a no-op for already-active services, so this is
-  # safe even if some survived.
+  # Restart user services that died with the previous compositor; `start --no-block` skips active ones.
   serviceRelaunch = pkgs.writeShellScript "hyprland-recovery-services" ''
     set -eu
     for target in graphical-session.target xdg-desktop-autostart.target; do
@@ -36,10 +22,7 @@
     done
   '';
 
-  # ── Action 2: fire every `exec-once` entry from the now-loaded real
-  # config. Hyprland's own exec-once dispatch ran once against the recovery
-  # config (which had none), so the real-config entries never fired and
-  # Hyprland's "one dispatch per instance" policy means they never will.
+  # exec-once dispatched against the recovery config, so the real entries never fire on their own.
   execOnceRelaunch = pkgs.writeShellScript "hyprland-recovery-exec-once" ''
     set -eu
     config="''${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.conf"
@@ -51,11 +34,7 @@
         done
   '';
 
-  # ── Action 3: re-pin workspaces to their declared monitor. The
-  # `workspace = "N, monitor:M, …"` rule binds the monitor at workspace
-  # CREATION time only, so workspaces created during recovery sit on the
-  # wrong output until we dispatch them. `moveworkspacetomonitor` is a
-  # no-op when the workspace is already on the target.
+  # Workspace monitor rules bind only at creation, so ones made during recovery sit on the wrong output.
   trim = s: lib.removePrefix " " (lib.removeSuffix " " s);
   parsePin = wsString: let
     parts = lib.splitString "," wsString;
@@ -81,11 +60,7 @@
       pins}
   '';
 
-  # ── The handler. Runs only when this Hyprland instance booted into the
-  # recovery config (evidence: "recoverycfg.conf" in its own log) AND we
-  # haven't already run for this instance (evidence: marker file keyed on
-  # $HYPRLAND_INSTANCE_SIGNATURE). Both checks are race-free reads of
-  # already-written state, so no sleep/polling is needed.
+  # Runs once per instance (marker keyed on $HYPRLAND_INSTANCE_SIGNATURE), only if its log shows recoverycfg.conf.
   recoveryHandler = pkgs.writeShellScript "hyprland-recovery-handler" ''
     set -eu
     runtime_dir="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"

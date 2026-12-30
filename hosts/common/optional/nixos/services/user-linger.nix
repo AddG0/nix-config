@@ -1,8 +1,4 @@
-# Lets the primary user's services run on a host nobody stays logged into —
-# without this a user unit only lives between first login and last logout.
-#
-# All-or-nothing per user: the manager reaches default.target at boot, so every
-# user unit wanting that target starts there too.
+# Lingers the primary user, so their units run from boot on hosts nobody stays logged into; every unit wanting default.target starts then too.
 {config, ...}: {
   users.users.${config.hostSpec.primaryUsername}.linger = true;
 }

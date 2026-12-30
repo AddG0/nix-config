@@ -1,42 +1,5 @@
-# Shared scaffolding for Safe Eyes guards.
-#
-# A guard is a small daemon that disables Safe Eyes while some condition holds
-# (e.g. a webcam is open, a game is running). Each guard supplies:
-#   - name           — kebab-case identifier; produces systemd unit
-#                      safeeyes-<name>-guard and flag file <name>-guard.
-#   - description    — shown in `systemctl status`.
-#   - runtimeInputs  — extra packages for the shell app (beyond the shared
-#                      coreutils/gnugrep/safeeyes baseline).
-#   - conditionFn    — shell text defining `condition_active()`, returning 0
-#                      when Safe Eyes should be disabled.
-#   - eventLoop      — shell text that calls `reconcile` on relevant events.
-#                      Should block (inotify, gdbus monitor, …) to avoid
-#                      polling. May reference helpers from the shared header.
-#
-# Coordination protocol — all state lives under $XDG_RUNTIME_DIR/safeeyes-guards/:
-#   flags/<name>-guard   — set while that guard's condition is active.
-#   disabled-by-guards   — sentinel: present iff the guards collectively
-#                          initiated the --disable. Lets us distinguish "we
-#                          turned it off" from "the user turned it off" so a
-#                          manual --disable isn't undone when guards release.
-#
-# Invariants the protocol maintains:
-#   - While any flag is set, Safe Eyes is off (we --disable on first activation).
-#   - When the last flag clears, we --enable iff the sentinel is present.
-#   - A user's manual --disable taken outside a guard window survives across
-#     guard activations and deactivations (the sentinel won't be set, so we
-#     never issue a --enable to clobber it).
-#
-# Known limitation:
-#   - A user's manual --disable taken DURING a guard window (i.e. while the
-#     sentinel is already set) is indistinguishable from "user re-affirmed our
-#     disable" and will be undone when the last guard's condition clears. The
-#     `safeeyes` CLI doesn't expose intent, so we can't tell the two apart.
-#     Workaround: --enable then --disable to claim ownership outside any
-#     guard's window, or stop the guard's user service.
-#
-# Live-watch the protocol:
-#   watch -n 0.5 'ls /run/user/$UID/safeeyes-guards/ /run/user/$UID/safeeyes-guards/flags/ 2>/dev/null; safeeyes --status'
+# A Safe Eyes guard: a daemon that disables Safe Eyes while a condition holds; the disabled-by-guards sentinel keeps a manual --disable from being undone.
+# Known gap: a manual --disable made while a guard is active is still undone when the last guard clears.
 {
   lib,
   pkgs,
@@ -44,8 +7,8 @@
   mkGuard = {
     name,
     description,
-    conditionFn,
-    eventLoop,
+    conditionFn, # shell defining condition_active(), 0 while Safe Eyes should be off
+    eventLoop, # shell that blocks on events (no polling) and calls reconcile
     runtimeInputs ? [],
   }: let
     app = pkgs.writeShellApplication {

@@ -1,15 +1,12 @@
 # The overlay files default.nix composes, by directory, in composition order.
 {lib}: let
-  # An `input-packages` subdir is composed before its siblings so overlays that
-  # override input-derived packages (e.g. desktop patches on `noctalia`) see
-  # those packages in `prev`. Returns [] for a missing directory so platform
-  # folders can be empty (only .gitkeep).
+  # input-packages/ goes first so sibling overlays see input-derived packages in `prev`; a missing dir yields [].
   under = dir:
     lib.optionals (builtins.pathExists dir) (
       let
         entries = builtins.readDir dir;
         filesIn = name:
-        # tests/ belongs to checks/discovery.nix, never an overlay.
+          # tests/ belongs to checks/discovery.nix, never an overlay.
           if name == "tests"
           then []
           else if entries.${name} == "directory"

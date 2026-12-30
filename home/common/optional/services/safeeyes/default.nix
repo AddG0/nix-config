@@ -1,3 +1,4 @@
+# Safe Eyes break reminders (20-20-20 eye breaks), paused by the guards beside it.
 {
   pkgs,
   lib,
@@ -73,10 +74,7 @@
     ];
   };
 in {
-  # Each guard disables Safe Eyes while its condition holds. They coordinate
-  # via flag files in $XDG_RUNTIME_DIR/safeeyes-guards/, so any combination
-  # being active keeps Safe Eyes off until all conditions clear.
-  # To drop a guard: delete its file and remove its import below.
+  # Guards coordinate via flag files in $XDG_RUNTIME_DIR/safeeyes-guards/; Safe Eyes stays off while any is set.
   imports = [
     ./obsbot-guard.nix
     ./game-guard.nix
@@ -89,16 +87,13 @@ in {
 
   services.safeeyes.enable = true;
 
-  # HM orders safeeyes Before=graphical-session.target, which deadlocks against
-  # the tray-watcher wait below (the bar provides the watcher but starts after
-  # the session) — a 30s startup stall. Run it after the session instead.
+  # HM's Before=graphical-session.target deadlocks with the tray-watcher wait below.
   systemd.user.services.safeeyes.Unit = {
     Before = lib.mkForce [];
     After = ["graphical-session.target"];
   };
 
-  # Wait (up to 30s) for the tray watcher so the trayicon plugin doesn't error
-  # if the bar hasn't registered it yet.
+  # The trayicon plugin errors if the bar hasn't registered the watcher yet.
   systemd.user.services.safeeyes.Service.ExecStartPre = let
     wait = pkgs.writeShellScript "wait-for-statusnotifierwatcher" ''
       for _ in $(seq 1 30); do

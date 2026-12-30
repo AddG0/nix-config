@@ -1,3 +1,4 @@
+# What every gaming home gets: game window classes, MangoHud and the GE and CachyOS Proton builds.
 {
   pkgs,
   customPkgs,
@@ -10,26 +11,19 @@
     ./game-fullscreen
   ];
 
-  # Steam games (Proton or native) map as steam_app_<id>; gamescoped ones as gamescope,
-  # since they run on gamescope's own Xwayland.
+  # Gamescoped games run on gamescope's own Xwayland, so they map as gamescope.
   gaming.windowClasses = ["^(steam_app_[0-9]+)$" "^(gamescope)$"];
 
   home.packages = with pkgs; [
-    mangohud
+    mangohud # FPS, temperature and load overlay
   ];
 
-  # Proton bakes dirname(sys.argv[0]) into each prefix, never realpath'd, so
-  # these names must stay stable; a store path dies with its last generation.
+  # Proton bakes these unresolved paths into each prefix, so the names must stay stable.
   xdg.dataFile."Steam/compatibilitytools.d/GE-Proton".source =
     pkgs.proton-ge-bin.steamcompattool;
   xdg.dataFile."Steam/compatibilitytools.d/proton-cachyos-native".source = "${customPkgs.proton-cachyos}/share/steam/compatibilitytools.d/proton-cachyos-native";
 
-  # Disable the desktop entry for Protontricks since steam gives me that option anyway
-  #
-  # Written to $XDG_DATA_HOME directly (not via xdg.desktopEntries) because
-  # walker's elephant backend dedupes .desktop files by basename and scans
-  # $XDG_DATA_HOME before $XDG_DATA_DIRS — so a file here masks the system
-  # entry; one in the HM profile share dir doesn't reliably win.
+  # Steam offers Protontricks already; written to XDG_DATA_HOME because walker's elephant dedupes by basename there first.
   xdg.dataFile."applications/protontricks.desktop".text = ''
     [Desktop Entry]
     Type=Application

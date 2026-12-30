@@ -1,6 +1,4 @@
-# Fix nixpkgs addPlugins on Darwin: the substitute loop only patches
-# $out/<rootDir>/bin/* (inside the .app bundle) but misses $out/bin/* where the
-# convenience launcher lives, leaving a disallowed reference to the unwrapped IDE.
+# addPlugins on darwin patches the .app's bin/ but not $out/bin, leaving a disallowed reference to the unwrapped IDE.
 _: _final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
   jetbrains =

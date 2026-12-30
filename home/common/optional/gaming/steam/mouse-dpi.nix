@@ -1,21 +1,11 @@
-# Per-game mouse DPI. Returns `mouseDpi :: int -> wrappers list` that captures
-# the baseline, sets the per-game value, runs the game, and restores on exit.
-#
-# Restore can't simply wait on the wrapped process: Proton games sit behind
-# a launcher/anti-cheat (Overwatch's BattlEye belauncher, Battle.net, the EA
-# app) that stays alive after the game window closes, so the wrapped process
-# only returns much later. Steam points STEAM_COMPAT_INSTALL_PATH at the
-# game's own files while the launcher lives in the wine prefix — so we watch
-# the executables shipped with the game and restore when the last one exits.
-# Native games have no such indirection, so we just wait on the process.
-# Usage: `wrappers = mouseDpi 800 ++ [gamemoderun] ++ gamescope;`
+# Per-game DPI on Razer mice through openrazer: `wrappers = mouseDpi 800 ++ [gamemoderun];`.
+# Restores when the game's own executables exit, since launchers and anti-cheat outlive a Proton game.
 {
   lib,
   pkgs,
   razerEnabled,
 }: let
-  # Print the D-Bus object path of the first openrazer device that supports
-  # DPI control, or exit nonzero if no such device is connected.
+  # Prints the D-Bus path of the first openrazer device with DPI control; nonzero exit when there is none.
   razerMousePath = pkgs.writeShellApplication {
     name = "razer-mouse-path";
     runtimeInputs = with pkgs; [glib gnugrep coreutils];

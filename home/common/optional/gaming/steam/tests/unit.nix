@@ -1,5 +1,4 @@
-# games.nix entries to steam-config-nix apps: ReShade setups applied always or per host opt-in, game-folder
-# files handed to the host on a shared library, and Wine Wayland games' window app-ids.
+# games.nix to steam-config-nix apps: ReShade opt-ins, shared-library files and Wine Wayland app-ids.
 {lib, ...}: let
   reshade = import ../reshade.nix {
     inherit lib;

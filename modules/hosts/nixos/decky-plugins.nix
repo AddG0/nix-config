@@ -1,10 +1,4 @@
-# Declarative Decky Loader plugins and loader settings. Jovian has no such
-# options — both are normally set imperatively via the Steam UI. The plugins
-# dir is made authoritative: declared plugins are synced in and any other folder
-# (e.g. a hand-installed plugin, or one dropped from this set) is pruned, so
-# every host matches the config exactly. `settings` is deep-merged into
-# loader.json each boot, so declared keys win over in-app changes while any
-# undeclared keys Decky writes are preserved.
+# Declarative plugins (any others pruned) for Decky Loader, the Steam UI plugin loader, and settings deep-merged into loader.json each boot; Jovian has neither.
 {
   config,
   lib,
@@ -15,8 +9,7 @@
 
   overrides = (pkgs.formats.json {}).generate "decky-loader-overrides.json" cfg.settings;
 
-  # Ordered before decky-loader so the seeded keys are present before the loader
-  # reads them. jq `*` merges, so keys Decky owns (store-url, pluginOrder, …) survive.
+  # jq `*` merges, so keys Decky owns (store-url, pluginOrder, …) survive.
   syncSettings = pkgs.writeShellApplication {
     name = "decky-settings-sync";
     runtimeInputs = [pkgs.coreutils pkgs.jq];
@@ -32,10 +25,7 @@
     '';
   };
 
-  # Ordered before decky-loader but NOT required by it, so a provisioning
-  # failure leaves the last good copy on disk and the loader still starts.
-  # Staged in a sibling dir (not under plugins/) then mv'd in — atomic, and
-  # Decky never scans a half-copied temp dir.
+  # Not required by decky-loader, so a failed sync keeps the last good copy; staged beside plugins/, then mv'd in atomically.
   syncPlugins = pkgs.writeShellApplication {
     name = "decky-plugin-sync";
     runtimeInputs = [pkgs.coreutils pkgs.findutils];
@@ -101,8 +91,7 @@ in {
           };
         };
 
-        # Reload plugin backends when the pinned set changes; otherwise a rebuild
-        # syncs new files but decky-loader keeps running the old ones.
+        # Otherwise a rebuild syncs new files but decky-loader keeps running the old ones.
         decky-loader.restartTriggers = builtins.attrValues cfg.plugins;
       };
     })

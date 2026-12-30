@@ -1,15 +1,8 @@
-# Guard: the standalone nvim (`nix run .#nvim`) must keep evaluating on
-# aarch64-darwin (Apple Silicon). The regression we hit once — a Linux-only
-# package (kotlin-lsp) sneaking into the nixvim closure — fails at *eval*
-# (meta.platforms refusal), not at build. So we force the darwin derivation's
-# drvPath to evaluate; `builtins.seq` discards the result so the darwin output is
-# never built, letting this run in CI / pre-commit on Linux with no Mac.
-#
-# The auto-generated `package-nvim` check (checks/packages.nix) can't cover this:
-# it only evaluates packages for the system running the check.
+# Evaluates the standalone nvim's aarch64-darwin drvPath on Linux, catching Linux-only packages packages.nix misses.
 {self, ...}: {
   perSystem = {pkgs, ...}: {
     checks.nvim-aarch64-darwin-evals = pkgs.runCommandLocal "nvim-aarch64-darwin-evals" {
+      # seq evaluates the derivation without building it; an unsupported platform already fails at eval.
       forced = builtins.seq self.packages.aarch64-darwin.nvim.drvPath "ok";
     } "touch $out";
   };

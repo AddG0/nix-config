@@ -14,8 +14,7 @@ in {
   config = lib.mkIf cfg.enable {
     home.packages = [cfg.package];
 
-    # After browser sign-in, Autodesk calls back via adskidmgr://; route it to the
-    # Wine app or Fusion hangs at "Opening product".
+    # Autodesk's adskidmgr:// sign-in callback must reach the Wine app or Fusion hangs at "Opening product".
     xdg.desktopEntries.fusion360-adskidmgr = {
       name = "Autodesk Fusion Login Callback";
       exec = "${lib.getExe cfg.package} --adskidmgr %u";

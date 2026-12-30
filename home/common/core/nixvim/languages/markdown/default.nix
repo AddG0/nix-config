@@ -1,3 +1,4 @@
+# Markdown in nvim: LSP, lint, rendering and a stylix-themed browser preview.
 {
   config,
   lib,
@@ -8,10 +9,7 @@
   ...
 }: let
   c = colors;
-  # Prepend a :root block defining stylix colors + fonts as CSS variables, which
-  # the sibling .css templates reference via var(--baseNN)/var(--font-*). Using
-  # real CSS vars (rather than @placeholder@ substitution) keeps the templates
-  # valid CSS that prettier can format without mangling.
+  # Real CSS vars, not @placeholder@ substitution, keep the templates valid CSS for prettier.
   themeCss = name: file:
     pkgs.writeText name ''
       :root {
@@ -45,11 +43,10 @@
   });
 in
   lib.mkIf config.languages.markdown.enable {
+    # Markdown LSP: links, headings and references.
     plugins.lsp.servers.marksman = {
       enable = true;
-      # FLAKE-UPDATE: drop with the identical gate in ../nix.nix (neovim#32074,
-      # milestone 0.13). On didClose marksman reloads the doc from disk; a
-      # diffview:// URI's path doesn't exist, and the IO error kills the server.
+      # FLAKE-UPDATE: drop with the identical gate in ../nix.nix (neovim#32074, milestone 0.13): marksman reloads diffview:// docs from disk on didClose, and the IO error kills it.
       extraOptions.root_dir.__raw = ''
         function(bufnr, on_dir)
           local uri = vim.uri_from_bufnr(bufnr)
@@ -73,31 +70,18 @@ in
       end)
     '';
 
-    # In-buffer prettifying of headings/tables/code — terminal-native, always on.
-    # This (plus snacks.image for diagrams) is the live, as-you-type view.
+    # In-buffer rendering; the live view, with snacks.image for diagrams.
     plugins.render-markdown.enable = true;
 
-    # Inline diagram/image/math rendering via snacks' image module (the
-    # snacks-native replacement for image.nvim + diagram.nvim): ```mermaid blocks
-    # render as images in the buffer over Ghostty's kitty graphics protocol, with
-    # a CURRENT mermaid (mmdc 11.x). Merges into the snacks settings in ../../ui.nix.
-    # Needs mmdc + imagemagick on PATH — see extraPackages. This is the primary
-    # mermaid path.
+    # ```mermaid blocks render inline via kitty graphics; needs mmdc + imagemagick (extraPackages).
     plugins.snacks.settings.image.enabled = true;
 
-    # Full-page browser preview (<leader>cp → :MarkdownPreview, open-only not
-    # toggle). It's a one-shot snapshot: this old plugin's live websocket refresh
-    # is broken on nvim 0.12. The maintained alternative (peek.nvim) is unusable
-    # via nixpkgs — its Deno client bundle isn't built in the package — so we keep
-    # this for whole-document reading and rely on render-markdown for the live view.
+    # One-shot snapshot: live refresh is broken on nvim 0.12; nixpkgs' peek.nvim lacks its Deno bundle.
     plugins.markdown-preview = {
       enable = true;
       settings = {
-        # Default auto_close=1 closes the preview the instant focus leaves the
-        # markdown buffer (e.g. when the browser opens) — kills it almost
-        # immediately. 0 keeps it open until :MarkdownPreviewStop.
+        # The default closes the preview as soon as focus moves to the browser.
         auto_close = 0;
-        # Theme the browser preview from stylix (page chrome + code highlighting).
         markdown_css = "${themeCss "markdown-preview.css" ./preview.css}";
         highlight_css = "${themeCss "markdown-preview-highlight.css" ./highlight.css}";
       };
@@ -105,16 +89,15 @@ in
 
     plugins.lint = {
       lintersByFt.markdown = ["markdownlint"];
-      # The linter is named `markdownlint`, its package is markdownlint-cli.
-      autoInstall.overrides.markdownlint = pkgs.markdownlint-cli;
+      autoInstall.overrides.markdownlint = pkgs.markdownlint-cli; # nvim-lint's name for it differs from the package's
       # Overriding args drops nvim-lint's default, so keep --stdin.
       linters.markdownlint.args = ["--config" "${markdownlintConfig}" "--stdin"];
     };
 
     extraPackages = with pkgs; [
-      mermaid-cli # mmdc — Snacks.image's mermaid converter (pulls headless chromium)
-      imagemagick # Snacks.image processing / rasterization
-      ghostscript # gs — imagemagick's PDF rasterizer (Snacks.image PDF preview)
+      mermaid-cli # mmdc, turns mermaid blocks into images
+      imagemagick # converts images for snacks.image
+      ghostscript # imagemagick's PDF rasterizer
     ];
 
     keymaps = [

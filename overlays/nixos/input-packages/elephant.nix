@@ -1,8 +1,4 @@
-# Pin elephant to walker's own elephant input, patched so the
-# desktopapplications provider never shows a matched Exec verbatim — on Nix
-# that's a /nix/store/<hash>-... path long enough to win the fuzzy match and
-# leak into the launcher's subtitle. Search still covers Exec; only the
-# display fallback changes (falls back to GenericName instead).
+# elephant, the walker launcher's data backend, from walker's own input, patched so a matched Exec (a long /nix/store path) never shows as the subtitle; search still covers it.
 {inputs, ...}: _final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux (let
   version = prev.lib.trim (builtins.readFile "${inputs.walker.inputs.elephant}/cmd/elephant/version.txt");

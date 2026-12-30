@@ -1,3 +1,4 @@
+# A floating btop (system monitor) popup on Hyprland: a dedicated ghostty window opened and closed by one key.
 {
   config,
   lib,

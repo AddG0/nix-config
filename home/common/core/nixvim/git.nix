@@ -1,3 +1,4 @@
+# Git in nvim: gitsigns (gutter hunks, blame), Flog (commit graph), diffview, Neogit (Magit-style UI) and their keymaps.
 {pkgs, ...}: {
   # Flog isn't a nixvim module, so add the plugin directly.
   extraPlugins = [pkgs.vimPlugins.vim-flog];
@@ -27,9 +28,7 @@
               vim.opt_local.relativenumber = true
             end
           '';
-          # Without a name, bufferline labels the tab from the diffview panel's buffer path.
-          # gitlab.nvim reviews render through diffview too, but its is_open/tabid are set
-          # only after DiffviewOpen returns, hence the defer.
+          # Name the tab, else bufferline uses the panel buffer path; deferred since gitlab.nvim sets tabid after DiffviewOpen.
           view_opened.__raw = ''
             function(view)
               vim.schedule(function()
@@ -62,7 +61,7 @@
   };
 
   keymaps = [
-    # ── Lazygit (LazyVim <leader>gg/<leader>gG) ──
+    # Lazygit (LazyVim <leader>gg/<leader>gG)
     {
       # Root Dir: open lazygit at the repo root, not the file's cwd.
       mode = "n";
@@ -77,7 +76,7 @@
       options.desc = "Lazygit (cwd)";
     }
 
-    # ── Extra full-UI tools (not in LazyVim; moved off their default keys) ──
+    # Extra full-UI tools (not in LazyVim; moved off their default keys)
     {
       mode = "n";
       key = "<leader>gN";
@@ -104,7 +103,7 @@
       options.desc = "Git tree (Flog)";
     }
 
-    # ── Git pickers (LazyVim scheme) ──
+    # Git pickers (LazyVim scheme)
     {
       mode = "n";
       key = "<leader>gl";
@@ -177,7 +176,7 @@
       options.desc = "Copy remote URL";
     }
 
-    # ── Hunks (gitsigns — LazyVim <leader>gh group) ──
+    # Hunks (gitsigns, LazyVim <leader>gh group)
     {
       # In a diff view, jump by diff change (]c); otherwise by gitsigns hunk.
       mode = "n";

@@ -1,11 +1,11 @@
+# Stylus note apps, rnote (infinite canvas) and xournalpp (PDF + LaTeX), with rnote's workspace in ~/Documents/rnote.
 {
   config,
   lib,
   pkgs,
   ...
 }: let
-  # rnote's default workspace is the relative path "./" (resolves to the launch
-  # cwd), so pin it to a real folder.
+  # rnote's default workspace "./" resolves to the launch cwd.
   rnoteDir = "${config.home.homeDirectory}/Documents/rnote";
   inherit (lib.hm.gvariant) mkArray mkTuple mkUint32 mkString type;
 
@@ -17,7 +17,6 @@
     __toString = _: "b'" + lib.escape ["'" "\\"] s + "'";
   };
 in {
-  # Stylus/drawing-tablet note apps: rnote (infinite canvas), xournalpp (PDF + LaTeX).
   home.packages = with pkgs; [rnote xournalpp];
 
   home.activation.rnoteWorkspace = lib.hm.dag.entryAfter ["writeBoundary"] ''

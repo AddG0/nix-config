@@ -1,3 +1,4 @@
+# VS Code fragment: Claude Code extension pointed at the default profile.
 {
   config,
   lib,
@@ -15,8 +16,7 @@ in {
     {
       "claudeCode.preferredLocation" = "sidebar";
 
-      # Not ~/.claude/rules: that is where a profile-less install would put them,
-      # and it stays empty here. The relative entry is per-repo rules.
+      # Not ~/.claude/rules: that stays empty under profiles.
       "chat.instructionsFilesLocations" =
         {
           ".claude/rules" = true;
@@ -26,9 +26,7 @@ in {
         };
     }
     // lib.optionalAttrs profiles.enable {
-      # The extension's bundled binary is dynamically linked and won't run on
-      # NixOS. Points at the profile wrapper, not the bare CLI, so the extension
-      # gets the same CLAUDE_CONFIG_DIR, MCP servers and plugins as the shell.
+      # The bundled binary won't run on NixOS; the wrapper brings the profile's config, MCP servers and plugins.
       "claudeCode.claudeProcessWrapper" = lib.getExe' profiles.wrapperPackage "claude";
     };
   keybindings = [

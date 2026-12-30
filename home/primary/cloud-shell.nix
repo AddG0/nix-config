@@ -1,4 +1,4 @@
-# To test building: nix build .#homeConfigurations.cloud-shell.activationPackage --impure
+# The primary user's home in a `kubectl-cloud-shell` pod; test with `nix build .#homeConfigurations.cloud-shell.activationPackage --impure`.
 {lib, ...}: {
   imports = lib.flatten [
     (with lib.custom.optional.home; [helper-scripts])

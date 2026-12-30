@@ -1,3 +1,4 @@
+# Reads Claude Code agent, command and skill files (frontmatter and body) into attrsets.
 {
   frontmatter,
   lib,

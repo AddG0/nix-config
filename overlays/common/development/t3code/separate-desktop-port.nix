@@ -1,8 +1,6 @@
 # The desktop app's own port. postFixup of `unwrapped`: see README.md.
 _: _final: prev: let
-  # The app forks its own backend instead of attaching to a running one, so it
-  # needs a port of its own; 3773 stays with the server unit (home
-  # .../development/ai/t3code-server.nix).
+  # The app forks its own backend, so it can't share 3773 with the server unit (home t3code-server.nix).
   desktopPort = 3774;
 in {
   t3code = prev.t3code.override {

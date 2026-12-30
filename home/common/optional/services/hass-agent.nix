@@ -1,26 +1,5 @@
-#
-# First-time setup (once per machine):
-#
-#   1. Get a Home Assistant access token
-#      Open your Home Assistant in a browser (same URL you use day-to-day —
-#      e.g. http://homeassistant.local:8123, your LAN IP, or Nabu Casa URL).
-#      Click your profile avatar (bottom-left) → Security tab →
-#      Long-Lived Access Tokens → Create Token. Copy it immediately.
-#
-#   2. Register this device
-#        go-hass-agent register
-#      It will ask for the same HA URL and the token from step 1.
-#
-#   3. Start it
-#        systemctl --user enable --now hass-agent
-#
-#   4. (Optional) Keep running without being logged in
-#        sudo loginctl enable-linger $USER
-#
-#   5. MQTT controls (volume, suspend, lock, the buttons below) connect as
-#      the host's broker user, with its password at hass-agent/mqtt/<host> in
-#      the user's personal.yaml.
-#
+# go-hass-agent: this machine as a Home Assistant device, with display on/off buttons over MQTT.
+# First run: `go-hass-agent register` with a long-lived token (HA profile → Security), then `systemctl --user enable --now hass-agent`.
 {
   config,
   inputs,

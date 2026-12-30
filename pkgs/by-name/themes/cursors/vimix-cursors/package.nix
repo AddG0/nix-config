@@ -1,3 +1,4 @@
+# The Vimix cursor theme from git, installed as icon themes.
 {
   lib,
   stdenv,

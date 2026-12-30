@@ -1,8 +1,4 @@
-#############################################################
-#
-#  Apache Druid - Real-time Analytics Database
-#
-###############################################################
+# Apache Druid, a real-time analytics database.
 {
   pkgs,
   lib,

@@ -1,8 +1,4 @@
-# Walker — Wayland GTK4 launcher. Replaces anyrun (slow upstream, brittle
-# plugin API); its daemon model + provider system is the closest match.
-#
-# Layout intent: an M3 search view on the shell's glass — the popup surface (base01) at
-# stylix's popup opacity over Hyprland blur, primary state layers on rows.
+# Walker app launcher, replacing the anyrun launcher (slow upstream, brittle plugin API), styled as an M3 search view on the shell's glass.
 {
   inputs,
   config,
@@ -30,9 +26,9 @@ in {
     elephant = lib.mkMerge [config.lib.waylandWm.startWithSession elephantRestartTrigger];
   };
 
+  # elephant: the service that feeds walker its results (apps, files, calculator, web search).
   programs.elephant = {
-    # Patched in overlays/nixos/input-packages/elephant.nix to stop showing raw
-    # Exec paths in search results.
+    # Patched in overlays/nixos/input-packages/elephant.nix to hide raw Exec paths.
     package = pkgs.elephant-with-providers;
     # Clipboard history writes every copy to ~/.cache/elephant unfiltered.
     providers = lib.remove "clipboard" options.programs.elephant.providers.default;
@@ -42,24 +38,18 @@ in {
 
   programs.walker = {
     enable = true;
-    # HM module manages a systemd --user service for the daemon, so first
-    # keystroke is instant.
+    # Daemon kept running so the first keystroke is instant.
     runAsService = true;
 
     config = {
       theme = "material";
 
-      # Layer-shell mode (default); leave `as_window = false` so the
-      # launcher floats above other surfaces with no window-decoration.
       close_when_open = true;
       click_to_close = true;
       single_click_activation = true;
       force_keyboard_focus = true;
       selection_wrap = false;
-      # Show the bottom action-hint row — Walker populates it with the
-      # keybinds for the currently selected item (↵ open, ⌘↵ open-new,
-      # etc.). Custom .keybinds CSS rule below tames the default jarring
-      # accent chips into subtle on-surface-variant labels.
+      # Hint row lists the selected item's keybinds; the .keybinds CSS below tones down its chips.
       hide_action_hints = false;
 
       placeholders."default" = {
@@ -68,9 +58,7 @@ in {
       };
 
       providers = {
-        # Apps + math (rink-equivalent) + websearch — mirrors the anyrun
-        # plugin set. `files` is opt-in via the "/" prefix to avoid noisy
-        # filesystem hits on every keystroke.
+        # `files` is opt-in via the "/" prefix to avoid filesystem hits on every keystroke.
         default = ["desktopapplications" "calc" "websearch"];
         empty = ["desktopapplications"];
         max_results = 5; # Same density as anyrun (maxEntries = 5).
@@ -100,11 +88,7 @@ in {
     };
 
     themes.material = {
-      # Walker GTK4 stylesheet. Selectors verified against walker's default
-      # theme — the `* { all: unset; }` reset is REQUIRED, without it GTK
-      # default styling (focus rings, entry borders, button chrome) leaks
-      # through and overrides everything below. Debug with
-      # `GTK_DEBUG=interactive walker` if a rule misses.
+      # The `* { all: unset; }` reset is required or GTK's default chrome leaks through; debug with `GTK_DEBUG=interactive walker`.
       style =
         ''
           /* Kill GTK defaults so our rules are the only source of truth. */
@@ -289,8 +273,7 @@ in {
   wayland.windowManager.hyprland = {
     settings.bind = ["SUPER,space,exec,walker"];
 
-    # Scale up in place rather than slide from an edge. Only the style can be
-    # overridden per-layer — timing/curve still come from the global layersIn.
+    # Only the style is per-layer; timing and curve still come from the global layersIn.
     settings.layerrule =
       ["animation popin 88%, match:namespace walker"]
       ++ lib.optionals (popupOpacity < 1) [

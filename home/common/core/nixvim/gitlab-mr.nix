@@ -1,9 +1,4 @@
-# GitLab MR review/management — the VSCode "GitLab Workflow" equivalent.
-# Reviews render through the diffview already configured in ./git.nix.
-#
-# Auth: a GITLAB_TOKEN env var (or a `.gitlab.nvim` file in the repo root). It
-# must be a Personal Access Token (scope `api`) — gitlab.nvim sends it as a
-# PRIVATE-TOKEN header, which GitLab rejects (401) for OAuth tokens.
+# GitLab MR review via diffview; GITLAB_TOKEN (or a repo's .gitlab.nvim file) must be a PAT with scope api, since OAuth tokens get a 401.
 {
   pkgs,
   customPkgs,
@@ -12,7 +7,7 @@
 }: {
   extraPlugins = [
     customPkgs.gitlab-nvim
-    pkgs.vimPlugins.nui-nvim
+    pkgs.vimPlugins.nui-nvim # UI components gitlab.nvim depends on
   ];
 
   # binary set => upstream skips its build-and-version-check path and uses ours.

@@ -1,3 +1,4 @@
+# Hyprland's home half shared by every Hyprland variant: imports its parts and wires the greetd session.
 {
   config,
   lib,
@@ -38,7 +39,7 @@
   };
 
   lib.hyprland = let
-    # UWSM names it after the desktop ID; the hyprland-uwsm session starts hyprland.desktop.
+    # UWSM (runs the compositor as a systemd unit) names it after the desktop ID; the hyprland-uwsm session starts hyprland.desktop.
     sessionUnit = "wayland-wm@hyprland.desktop.service";
   in {
     inherit sessionUnit;
@@ -52,11 +53,8 @@
   systemd.user.targets.bare-compositor-session.Install.WantedBy = [config.lib.hyprland.sessionUnit];
   systemd.user.services.hyprpolkitagent = config.lib.hyprland.startWithHyprland;
 
-  services.hyprpolkitagent.enable = true;
+  services.hyprpolkitagent.enable = true; # password prompts for apps asking for root
 
-  # Provides org.gnome.keyring.SystemPrompter D-Bus service.
-  # Without it, apps like 1Password fail to store credentials:
-  # "The name org.gnome.keyring.SystemPrompter was not provided by any .service files"
-  # gnome-keyring itself is started via PAM (see nixos/desktops/hyprland)
+  # Provides gnome-keyring's SystemPrompter D-Bus service; without it apps like 1Password can't store credentials.
   home.packages = [pkgs.gcr_3];
 }

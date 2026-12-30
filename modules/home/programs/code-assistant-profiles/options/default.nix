@@ -1,3 +1,4 @@
+# The top-level option schema for `programs.code-assistant-profiles`.
 {
   lib,
   profileSchema,

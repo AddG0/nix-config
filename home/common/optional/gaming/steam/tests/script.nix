@@ -1,5 +1,4 @@
-# game-defaults' wrapper chain, the default compat tool, focused-output's compositor queries, game-output's HDR lookup,
-# ReShade preset rewriting and require-controller's pad detection, each against stubs; the cases live in the .bats files beside this.
+# Steam wrapper scripts against stubs; cases live in the .bats files beside this.
 {
   harness,
   pkgs,

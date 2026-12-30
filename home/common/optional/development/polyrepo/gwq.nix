@@ -1,3 +1,4 @@
+# gwq (git worktree manager) worktrees beside their clone, and gwadd (Alt-W) to open one in a sesh session.
 {
   config,
   pkgs,
@@ -23,17 +24,7 @@
 in {
   home.packages = [customPkgs.gwq gwadd];
 
-  # Worktrees live next to clones, with `--<branch>` suffix for disambiguation.
-  # e.g. ~/Projects/code/.../ai-eng-framework clone →
-  #      ~/Projects/code/.../ai-eng-framework--ENG-123 worktree
-  #
-  # `--` separator (not `=`) avoids the `-javaagent:<path>=<args>` collision
-  # that breaks JaCoCo in Gradle/Maven test runs.
-  #
-  # The template here is gwq's fallback; `gwadd` is the preferred entrypoint
-  # because gwq's URL parser drops GitLab subgroups (d-kuro/gwq#85, partially
-  # fixed in PR #87) and gets fooled by insteadOf URL rewrites. The wrapper
-  # passes an explicit path so neither comes into play.
+  # `--`, since a `=` in the path breaks JaCoCo's -javaagent:<path>=<args>; gwadd is the entrypoint since gwq drops GitLab subgroups (d-kuro/gwq#85).
   xdg.configFile."gwq/config.toml".text = ''
     [worktree]
     basedir = "${config.polyrepo.ghqRoot}"
@@ -42,9 +33,7 @@ in {
     template = "{{.Host}}/{{.Owner}}/{{.Repository}}--{{.Branch}}"
   '';
 
-  # Alt-W: create/enter a gwq worktree for the current repo (worktree-side Alt-G).
-  # Dispatches via BUFFER+accept-line, not a direct call, so gwadd's create prompt
-  # and its `sesh connect` handoff run in the foreground shell.
+  # Alt-W goes through BUFFER+accept-line so gwadd's prompt and sesh handoff run in the foreground shell.
   programs.zsh.initContent = ''
     gwq-add-fzf-widget() {
       git rev-parse --is-inside-work-tree >/dev/null 2>&1 || {

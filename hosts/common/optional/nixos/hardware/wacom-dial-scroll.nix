@@ -1,11 +1,10 @@
+# Wacom Intuos Pro pad under Hyprland: evsieve turns the dials into scrolling and the express keys into shortcuts.
 {
   pkgs,
   lib,
   ...
 }: let
-  # Hyprland has no global pad remap and Qt's Wayland pad support is unreliable, so
-  # evsieve drives the pad entirely: dials -> scroll, express keys -> shortcuts, via
-  # separate virtual devices that work in every app. btn codes are from a press-test.
+  # Hyprland has no pad remap, so evsieve drives the pad: dials scroll, express keys send shortcuts; btn codes are from a press-test.
   evsieveArgs = [
     "--input /dev/input/wacom-pad grab"
 
@@ -24,15 +23,12 @@
     "--output key name=wacom-pad-keys"
   ];
 in {
-  # LIBINPUT_IGNORE_DEVICE keeps Hyprland from seeing the pad at all (otherwise it
-  # interprets the express keys as button events). evsieve opens the evdev node
-  # directly, so it still reads the dials and buttons.
+  # Hides the pad from Hyprland, which would read the express keys as buttons; evsieve opens the evdev node directly.
   services.udev.extraRules = ''
     SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Wacom Intuos Pro M Pad", SYMLINK+="input/wacom-pad", ENV{LIBINPUT_IGNORE_DEVICE}="1", TAG+="systemd", ENV{SYSTEMD_WANTS}="wacom-dial-scroll.service"
   '';
 
-  # Bound to the pad's device unit, so it starts when the tablet is plugged in
-  # and stops when it's removed (no restart-spam when absent).
+  # Bound to the pad's device unit: runs while the tablet is plugged in, with no restart spam when it's absent.
   systemd.services.wacom-dial-scroll = {
     description = "Wacom pad dials -> scroll + express keys -> shortcuts (evsieve)";
     bindsTo = ["dev-input-wacom\\x2dpad.device"];

@@ -1,3 +1,4 @@
+# Local Redis for development: a disposable localhost cache with no persistence.
 {pkgs, ...}: {
   # Default unnamed instance → /run/redis/redis.sock + 127.0.0.1:6379
   services.redis.servers."" = {
@@ -27,5 +28,5 @@
     };
   };
 
-  environment.systemPackages = [pkgs.iredis];
+  environment.systemPackages = [pkgs.iredis]; # redis-cli alternative with completion
 }

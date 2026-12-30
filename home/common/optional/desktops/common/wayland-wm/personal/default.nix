@@ -1,3 +1,4 @@
+# The personal Wayland session kit: Noctalia (bar, panels, notifications), walker (launcher), hyprlock and wallpapers.
 {
   lib,
   pkgs,

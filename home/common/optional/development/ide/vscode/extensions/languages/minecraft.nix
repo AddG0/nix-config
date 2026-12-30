@@ -6,12 +6,12 @@
   };
 
   extensions = with pkgs.vscode-marketplace; [
-    tnze.snbt # SNBT syntax highlighting
-    spgoding.datapack-language-server # Datapack Helper Plus - command autocomplete, diagnostics
-    chencmd.mc-datapack-utility # Datapack utility features
-    hujohner.mc-datapack # Datapack creation helper
-    exatom.better-datapack # Datapack quality-of-life tweaks
-    minecraftcommands.syntax-mcfunction # mcfunction syntax highlighting (required by Spyglass)
-    misodee.vscode-nbt # NBT viewer for .litematic, .nbt, .dat files
+    tnze.snbt # highlights SNBT, Minecraft's text form of its NBT data
+    spgoding.datapack-language-server # Datapack Helper Plus by Spyglass: command completion and diagnostics
+    chencmd.mc-datapack-utility # datapack utility features
+    hujohner.mc-datapack # datapack creation helper
+    exatom.better-datapack # datapack quality-of-life tweaks
+    minecraftcommands.syntax-mcfunction # .mcfunction highlighting, required by Spyglass
+    misodee.vscode-nbt # viewer for .litematic, .nbt and .dat files
   ];
 }

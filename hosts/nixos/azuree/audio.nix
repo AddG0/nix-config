@@ -1,3 +1,4 @@
+# azuree's low-latency audio: realtime limits for @audio and PipeWire tuned for it.
 {pkgs, ...}: {
   security.pam.loginLimits = [
     {
@@ -34,8 +35,6 @@
     alsa.support32Bit = true;
     pulse.enable = true;
     wireplumber.enable = true;
-    # Uncomment if you use JACK applications
-    # jack.enable = true;
 
     # Configure PipeWire to support high sample rates
     extraConfig.pipewire = {

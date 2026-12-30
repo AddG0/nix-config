@@ -1,3 +1,4 @@
+# herald-1's boot splash: a static logo centered on black.
 {pkgs, ...}: let
   logo-theme =
     pkgs.runCommand "plymouth-theme-logo" {
@@ -35,8 +36,6 @@ in {
     themePackages = [logo-theme];
   };
 
-  # Load Intel KMS in initrd so plymouth draws directly to i915 from the start.
-  # Otherwise plymouth attaches to the EFI simpledrm framebuffer, which i915
-  # then takes over a fraction of a second later, leaving plymouth invisible.
+  # On the EFI simpledrm framebuffer plymouth goes invisible once i915 takes over, so load i915 in the initrd.
   boot.initrd.kernelModules = ["i915"];
 }

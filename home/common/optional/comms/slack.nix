@@ -1,3 +1,4 @@
+# Slack desktop recoloured from Stylix through a preload script, glass when application opacity is below 1.
 {
   config,
   lib,

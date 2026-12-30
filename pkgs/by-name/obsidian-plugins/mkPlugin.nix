@@ -1,5 +1,4 @@
-# Plugins are published as three loose release assets, never an archive. `manifestId` spares
-# home-manager reading manifest.json at eval time, which forces a build for the target platform.
+# Builds an Obsidian plugin from its three loose release assets; plugins never ship an archive.
 {
   lib,
   stdenvNoCC,
@@ -13,7 +12,7 @@
   version,
   repo,
   hashes,
-  manifestId,
+  manifestId, # spares home-manager reading manifest.json at eval time, which forces a build for the target platform
   meta,
   postInstall ? "",
   passthru ? {},

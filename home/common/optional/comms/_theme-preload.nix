@@ -6,12 +6,11 @@
 }: {
   cssVariables = selector: tokens: "${selector} {\n${lib.concatStrings (lib.mapAttrsToList (k: v: "  --${k}: ${v} !important;\n") tokens)}}\n";
 
-  # A user-origin `!important` sheet outranks every author rule, including the app's own `!important` ones and styles injected later.
-  # inlineFills selects elements the app colours inline, which recolor retints in place.
+  # A user-origin `!important` sheet outranks the app's own `!important` and later-injected styles.
   themePreload = {
     name,
     css,
-    inlineFills ? null,
+    inlineFills ? null, # selector for elements the app colours inline, which recolor retints in place
   }:
     pkgs.writeText "${name}-stylix-theme.js" ''
 

@@ -1,3 +1,4 @@
+# Nushell's env: home.sessionVariables, and the Nix PATH on macOS.
 {
   pkgs,
   lib,

@@ -1,5 +1,4 @@
-# The state directory and key encoding must match ./prune.nix; ./tests/prune.bats
-# round-trips the two to catch drift.
+# Stamps a tmux session's last-attached time for ./prune.nix to age it by.
 {
   writeShellApplication,
   coreutils,
@@ -7,6 +6,7 @@
 writeShellApplication {
   name = "tmux-record-session-attach";
   runtimeInputs = [coreutils];
+  # State dir and key encoding must match ./prune.nix; ./tests/prune.bats round-trips the two.
   text = ''
     state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/tmux/last-attached"
     install -d -m 700 "$state_dir"

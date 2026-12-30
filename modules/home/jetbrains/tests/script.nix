@@ -1,9 +1,4 @@
-# Suites over the REAL merge-settings.py, driven through its CLI against a
-# synthetic plugin jar: ./merge.bats.
-#
-# These exist because the theme was written into options/ui.lnf.xml — IntelliJ's
-# UISettings storage, not its look-and-feel storage — and nothing failed loudly:
-# the editor scheme landed correctly, so only the chrome fell back to stock.
+# ./merge.bats over the real merge-settings.py; a theme once landed in ui.lnf.xml (UISettings, not look-and-feel) and nothing failed loudly.
 {
   harness,
   pkgs,
@@ -11,8 +6,7 @@
 }: let
   inherit (pkgs) coreutils diffutils gnugrep python3;
 
-  # Stand-in for the Catppuccin plugin: themeProvider -> theme json ->
-  # bundledColorScheme is the indirection the editor scheme resolves through.
+  # Stand-in Catppuccin plugin: themeProvider -> theme json -> bundledColorScheme, the chain the editor scheme resolves.
   mkFixture = pkgs.writeText "make-plugin-jar.py" ''
     import json, os, zipfile
 

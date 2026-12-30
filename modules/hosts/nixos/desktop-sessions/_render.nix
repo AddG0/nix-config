@@ -19,8 +19,7 @@
       ''))
     .overrideAttrs (_: {passthru.providedSessions = [session.sessionName];});
 
-  # Which desktops a host has and where an unpicked session lands. primaryDesktop is primarySession when that is a
-  # desktop, else the first one: standalone Gaming Mode makes primarySession gaming-mode, which is not.
+  # primaryDesktop falls back to the first desktop when primarySession isn't one (standalone Gaming Mode).
   plan = {
     sessions,
     primarySession,

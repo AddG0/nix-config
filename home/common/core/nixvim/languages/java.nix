@@ -1,3 +1,4 @@
+# Java support in nvim: nvim-jdtls with Lombok, debugging and JUnit test runs.
 {
   config,
   pkgs,
@@ -7,26 +8,16 @@
   jdtlsBin = "${pkgs.jdt-language-server}/bin/jdtls";
   javaDebug = pkgs.vscode-extensions.vscjava.vscode-java-debug;
   javaTest = pkgs.vscode-extensions.vscjava.vscode-java-test;
-  # Lombok is distributed as a prebuilt jar, so pkgs.lombok.src IS the jar.
-  # jdtls needs it as a -javaagent or it flags false errors for Lombok-generated
-  # members (@Getter/@Data/@Builder etc.).
+  # Lombok's src is the prebuilt jar; without it as -javaagent jdtls flags Lombok-generated members.
   lombokJar = pkgs.lombok.src;
-  # Real GRADLE_HOME inside the nixpkgs gradle wrapper (bin/, lib/, gradle.properties).
+  # Real GRADLE_HOME inside the nixpkgs gradle wrapper.
   gradleHome = "${pkgs.gradle}/libexec/gradle";
 in
   lib.mkIf config.languages.java.enable {
-    # Java via nvim-jdtls — the rich jdtls integration (NOT the lspconfig jdtls,
-    # which is why no `lsp.servers.jdtls` exists). Feeding it the java-debug +
-    # java-test bundle jars (from nixpkgs) makes nvim-jdtls auto-register a Java
-    # debug adapter with nvim-dap (../dap.nix) and wire the JUnit test runner.
-    # nvim-jdtls starts per-buffer on the `java` filetype; jdk21 is its runtime.
-    #
-    # Still not covered: Spring Boot (separate language server, no nvim equiv).
+    # nvim-jdtls, not lspconfig's jdtls; the debug/test bundles wire nvim-dap and JUnit.
     plugins.jdtls = {
       enable = true;
-      # nvim-jdtls' sha1() (used by wipe_data_and_restart) shells out to bare
-      # `python3`, which forced a python onto nvim's PATH where it shadowed
-      # basedpyright's project interpreter. Absolutize it so none is needed on PATH.
+      # Its sha1() shells out to bare python3, which would shadow basedpyright's interpreter on PATH.
       package = pkgs.vimPlugins.nvim-jdtls.overrideAttrs (old: {
         postPatch =
           (old.postPatch or "")
@@ -37,10 +28,7 @@ in
           '';
       });
       settings = {
-        # jdtls reprocesses on every change before it can answer position queries
-        # (gd/grr/gri), which is why nav lags ~a second right after editing. It's a
-        # heavy server; the Eclipse-recommended JVM tuning (bigger heap + parallel
-        # GC) cuts that reindex time — reduces the lag, doesn't eliminate it.
+        # Eclipse-recommended JVM tuning shortens the reindex lag on gd/grr after edits.
         cmd = [
           jdtlsBin
           "--jvm-arg=-javaagent:${lombokJar}"
@@ -50,8 +38,7 @@ in
           "--jvm-arg=-XX:AdaptiveSizePolicyWeight=90"
           "--jvm-arg=-Dsun.zip.disableMemoryMapping=true"
         ];
-        # jacocoagent.jar and the test-runner fat jar aren't OSGi bundles — jdtls'
-        # BundleUtils.loadBundles() throws "Failed to load extension bundles" on them.
+        # These two jars aren't OSGi bundles; jdtls fails to load extension bundles on them.
         init_options.bundles.__raw = ''
           vim.tbl_filter(
             function(jar)
@@ -66,33 +53,21 @@ in
             )
           )
         '';
-        # Without a checked-in wrapper Buildship falls back to its bundled Gradle 8.9,
-        # too old for our Spring Boot 4 services (need ≥8.14) → import fails, no
-        # classpath. Pin the nixpkgs Gradle (9.5.1) as the floor; a project wrapper
-        # still wins (wrapper.enabled defaults true). Register both JDKs as toolchain
-        # candidates so a project pinning either a Java 21 or 25 toolchain resolves
-        # without foojay auto-download (blocked in the nix sandbox).
+        # Buildship, jdtls' Gradle importer, bundles Gradle 8.9, too old for Spring Boot 4 without this; a project wrapper still wins.
         settings.java.import.gradle = {
           home = gradleHome;
           java.home = "${pkgs.jdk21.home}";
-          # A bare string throws in jdtls' MapFlattener.getList and aborts
-          # Preferences.updateFrom, so every setting read after this one (gradle
-          # home, runtimes, search.scope, symbols) silently never applies.
+          # Offers Gradle both JDKs as toolchains, so it need not download one.
+          # Must be a list: a bare string aborts jdtls' settings parse, silently dropping later ones.
           jvmArguments = ["-Dorg.gradle.java.installations.paths=${pkgs.jdk21.home},${pkgs.jdk25.home}"];
         };
-        # jdtls' "interactive" default wants to prompt before re-importing on a
-        # build-file change, but nvim-jdtls surfaces no prompt UI — so it silently
-        # never syncs, and a dependency added after the first import (e.g. gitlab4j)
-        # stays off the classpath until the workspace is wiped by hand.
+        # The "interactive" default needs a prompt UI nvim-jdtls lacks, so a dependency added later never reaches the classpath.
         settings.java.configuration.updateBuildConfiguration = "automatic";
-        # workspace/symbol excludes method declarations by default — only types
-        # (classes/interfaces/enums) come back, so a method-name search returns nothing.
+        # Otherwise workspace/symbol returns only types, never methods.
         settings.java.symbols.includeSourceMethodDeclarations = true;
-        # "main" drops test sources from grr, but narrows gri + workspace symbols too;
-        # rename still covers tests (JDT refactoring ignores this scope).
+        # Drops test sources from grr (and gri/symbols); rename still covers tests.
         settings.java.search.scope = "main";
-        # Default JavaSE-25 (current work targets it); JavaSE-21 kept for older
-        # projects. Independent of the jdtls server JVM, which stays jdk21.
+        # Independent of the jdtls server JVM, which stays jdk21.
         settings.java.configuration.runtimes = [
           {
             name = "JavaSE-25";
@@ -106,8 +81,7 @@ in
         ];
       };
     };
-    # jdtls-only maps, buffer-local on jdtls buffers — so <leader>co overrides the
-    # generic one in ../lsp.nix without a global collision.
+    # Buffer-local, so <leader>co overrides the generic one in ../lsp.nix.
     autoGroups.jdtls-keymaps.clear = true;
     autoCmd = [
       {
@@ -134,16 +108,12 @@ in
       }
     ];
 
-    # Without an entry here conform's `_` catch-all (../lsp.nix) counts as a formatter, so `lsp_format = "fallback"` never reaches jdtls.
+    # Otherwise conform's `_` catch-all counts as a formatter and jdtls is never the fallback.
     plugins.conform-nvim.settings.formatters_by_ft.java = ["google-java-format"];
 
-    # jdtls JVM runtime.
     extraPackages = [pkgs.jdk21];
 
-    # jdtls indexes generated sources under Gradle's build/ or Maven's target/
-    # (e.g. protobuf/gRPC) as real symbols, often duplicating a hand-written
-    # class of the same name. Used by the workspace symbol pickers in ../editor.nix
-    # (<leader>sf/<leader>sc) to filter them back out.
+    # Generated sources in build/ or target/ duplicate real symbols; ../editor.nix filters them.
     extraConfigLua = ''
       function _G.SnacksExcludeBuildOutput(item)
         return not (item.file and (item.file:find("/build/", 1, true) or item.file:find("/target/", 1, true)))

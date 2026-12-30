@@ -1,3 +1,4 @@
+# Deckcord (Discord as a Decky Loader plugin), from its rolling upstream build, with its voice backend run in an FHS env that has PyGObject.
 {
   lib,
   stdenvNoCC,
@@ -18,9 +19,7 @@
   mesa,
   dbus,
 }: let
-  # Rolling "dev" build — the only artifact upstream ships (no release zips),
-  # and the only one carrying the pacman-built gstreamer stack in ./bin.
-  # Re-pin when https://tzatzikiweeb.moe/Deckcord.zip is republished.
+  # Upstream ships only this rolling build; re-pin when https://tzatzikiweeb.moe/Deckcord.zip is republished.
   version = "0-unstable-2026-03-22";
 
   src = fetchzip {
@@ -29,10 +28,7 @@
     stripRoot = false;
   };
 
-  # The voice backend (gst_webrtc.py) is spawned as a separate `/usr/bin/python`
-  # that dlopen's the bundled SteamOS gstreamer libs in ./bin. NixOS has neither
-  # /usr/bin/python nor the FHS base libs those .so's link against, so run it in
-  # an FHS sandbox providing a Python with PyGObject plus that runtime stack.
+  # The voice backend runs /usr/bin/python against bundled SteamOS gstreamer libs, so it needs an FHS env with PyGObject.
   webrtcPython = buildFHSEnv {
     name = "deckcord-python";
     targetPkgs = _:

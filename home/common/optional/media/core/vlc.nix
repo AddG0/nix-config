@@ -1,3 +1,4 @@
+# VLC as the default video player on Linux.
 {
   pkgs,
   lib,

@@ -1,3 +1,4 @@
+# Crystal support in nvim: tree-sitter grammar, crystalline LSP and ameba lint.
 {
   config,
   lib,
@@ -6,8 +7,7 @@
 }: let
   tsCrystal = pkgs.tree-sitter-grammars.tree-sitter-crystal;
 
-  # Not an nvim-treesitter language; its nvim queries sit in queries/nvim/, a
-  # level deeper than grammarToPlugin looks, so re-lay them out by hand.
+  # Its queries sit in queries/nvim/, deeper than grammarToPlugin looks.
   crystalGrammar = pkgs.vimUtils.toVimPlugin (
     pkgs.runCommandLocal "nvim-treesitter-grammar-crystal" {} ''
       mkdir -p $out/parser $out/queries/crystal
