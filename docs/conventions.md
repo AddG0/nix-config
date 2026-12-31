@@ -170,11 +170,16 @@ Script tests are `.bats` files run by `harness.bats`. Why: ADR 0019.
 
 ## Hiding a Hyprland window
 
-To send a window out of sight, tag it rather than writing `workspace special silent`
-or `float on` for it:
+To send a window out of sight, tag it rather than giving it its own
+`workspace = "special silent"` or `float` rule:
 
 ```nix
-wayland.windowManager.hyprland.settings.windowrule = ["tag +hidden, match:class ^(App)$"];
+wayland.windowManager.hyprland.settings.window_rule = [
+  {
+    match.class = "^(App)$";
+    tag = "+hidden";
+  }
+];
 ```
 
 `home/common/optional/desktops/hyprland/_common/hidden-windows.nix` sends every

@@ -14,7 +14,10 @@ in {
   home.packages = [davinci];
 
   # No frame callbacks on inactive workspaces stalls Resolve's loop mid-render.
-  wayland.windowManager.hyprland.settings.windowrule = [
-    "render_unfocused on, match:class ^(resolve)$"
+  wayland.windowManager.hyprland.settings.window_rule = [
+    {
+      match.class = "^(resolve)$";
+      render_unfocused = true;
+    }
   ];
 }

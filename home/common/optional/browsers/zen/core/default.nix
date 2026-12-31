@@ -172,8 +172,11 @@ in {
   };
 
   # mkBefore so the tag lands before its consumers — Hyprland applies rules in order.
-  wayland.windowManager.hyprland.settings.windowrule = lib.mkBefore [
-    "tag +browser, match:class ^(zen|zen-alpha|zen-beta)$"
+  wayland.windowManager.hyprland.settings.window_rule = lib.mkBefore [
+    {
+      match.class = "^(zen|zen-alpha|zen-beta)$";
+      tag = "+browser";
+    }
   ];
 
   # setAsDefaultBrowser only writes xdg.mimeApps; macOS needs LaunchServices. No-op (no prompt) when already default.

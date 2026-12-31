@@ -30,6 +30,6 @@ in {
     filename_template = "%Y-%m-%d_%H-%M-%S"
   '';
 
-  wayland.windowManager.hyprland.settings.bind = ["SUPER,a,exec,${lib.concatStringsSep " " toggle}"];
+  wayland.windowManager.hyprland.settings.bind = [(lib.custom.hyprland.bind "SUPER + a" (lib.custom.hyprland.exec (lib.concatStringsSep " " toggle)))];
   programs.niri.settings.binds."Mod+A".action.spawn = toggle;
 }

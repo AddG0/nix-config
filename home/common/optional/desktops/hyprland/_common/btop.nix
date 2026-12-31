@@ -6,8 +6,9 @@
   ...
 }: let
   cfg = config.modules.hyprland.btop;
+  hypr = lib.custom.hyprland;
 
-  # Own app-id so the windowrules below can't catch a regular ghostty window.
+  # Own app-id so the window rule below can't catch a regular ghostty window.
   appId = "dev.addg.btop";
 
   toggle = pkgs.writeShellApplication {
@@ -22,13 +23,13 @@
       )
 
       if [ -n "$addr" ]; then
-        hyprctl dispatch closewindow "address:$addr"
+        hyprctl dispatch "hl.dsp.window.close({ window = \"address:$addr\" })"
         exit 0
       fi
 
       # 80x24 is btop's floor; in cells it holds at any font size and gives the
       # clamp below its baseline. confirm-close-surface off: btop counts as a
-      # running process, so `closewindow` would only pop a dialog.
+      # running process, so closing the window would only pop a dialog.
       setsid ${lib.getExe pkgs.ghostty} \
         --class="$appId" \
         --title=btop \
@@ -38,14 +39,14 @@
         -e ${config.programs.btop.package}/bin/btop &
 
       # Ghostty commits its own cell-derived size just after map, clobbering a
-      # `size` windowrule — so sizing has to wait for the window. Hyprland
-      # resizes around the center point, so `center 1` still holds afterwards.
+      # `size` window rule — so sizing has to wait for the window. Hyprland
+      # resizes around the center point, so `center` still holds afterwards.
       floor=""
       for _ in $(seq 1 60); do
         floor=$(
           hyprctl clients -j \
             | jq -r --arg c "$appId" \
-                'first(.[] | select(.class == $c) | [.address, .size[0], .size[1]] | @tsv) // ""'
+                'first(.[] | select(.class == $c) | [.address, .size[0], .size[1], .monitor] | @tsv) // ""'
         )
         [ -n "$floor" ] && break
         sleep 0.05
@@ -55,43 +56,44 @@
         echo "hypr-btop-toggle: no $appId window appeared within 3s" >&2
         exit 1
       fi
-      IFS=$'\t' read -r addr minWidth minHeight <<<"$floor"
-
-      hyprctl dispatch resizewindowpixel "exact ${cfg.size},address:$addr"
+      IFS=$'\t' read -r addr minWidth minHeight monitor <<<"$floor"
 
       # A percentage of a small screen can land under btop's floor.
-      sized=$(
-        hyprctl clients -j \
-          | jq -r --arg a "$addr" \
-              'first(.[] | select(.address == $a) | [.size[0], .size[1]] | @tsv) // ""'
+      size=$(
+        hyprctl monitors -j \
+          | jq -r --argjson id "$monitor" --argjson minWidth "$minWidth" --argjson minHeight "$minHeight" \
+              '.[] | select(.id == $id) | . as $m
+               | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end | map(. / $m.scale)) as [$width, $height]
+               | [([$width * ${toString cfg.size.width} / 100, $minWidth] | max | floor), ([$height * ${toString cfg.size.height} / 100, $minHeight] | max | floor)]
+               | "x = \(.[0]), y = \(.[1])"'
       )
-      [ -n "$sized" ] || exit 0
-      IFS=$'\t' read -r width height <<<"$sized"
-
-      if [ "$width" -lt "$minWidth" ] || [ "$height" -lt "$minHeight" ]; then
-        hyprctl dispatch resizewindowpixel \
-          "exact $((width > minWidth ? width : minWidth)) $((height > minHeight ? height : minHeight)),address:$addr"
+      if [ -z "$size" ]; then
+        echo "hypr-btop-toggle: no monitor $monitor to size $appId on" >&2
+        exit 1
       fi
+      hyprctl dispatch "hl.dsp.window.resize({ $size, window = \"address:$addr\" })"
     '';
   };
 in {
   options.modules.hyprland.btop = {
     toggleKey = lib.mkOption {
       type = lib.types.str;
-      default = "SUPERSHIFT,t";
-      example = "CTRL_SHIFT,escape";
-      description = ''
-        Hyprland bind prefix for the floating btop toggle. Format: "MODS,KEY".
-      '';
+      default = "SUPER + SHIFT + t";
+      example = "CTRL + SHIFT + escape";
+      description = "Keys that toggle the floating btop, as Hyprland's hl.bind takes them.";
     };
 
-    size = lib.mkOption {
-      type = lib.types.str;
-      default = "65% 70%";
-      description = ''
-        Window size, in `resizewindowpixel exact` syntax (pixels or percentages
-        of the monitor). Clamped up to btop's 80x24 minimum.
-      '';
+    size = {
+      width = lib.mkOption {
+        type = lib.types.ints.between 1 100;
+        default = 65;
+        description = "Window width in percent of the monitor's, at least btop's 80 columns.";
+      };
+      height = lib.mkOption {
+        type = lib.types.ints.between 1 100;
+        default = 70;
+        description = "Window height in percent of the monitor's, at least btop's 24 rows.";
+      };
     };
 
     toggleCommand = lib.mkOption {
@@ -108,12 +110,15 @@ in {
     modules.hyprland.btop.toggleCommand = lib.getExe toggle;
 
     wayland.windowManager.hyprland.settings = {
-      windowrule = [
-        "float on, match:class ^(${lib.escapeRegex appId})$"
-        "center 1, match:class ^(${lib.escapeRegex appId})$"
+      window_rule = [
+        {
+          match.class = "^(${lib.escapeRegex appId})$";
+          float = true;
+          center = true;
+        }
       ];
 
-      bind = ["${cfg.toggleKey},exec,${cfg.toggleCommand}"];
+      bind = [(hypr.bind cfg.toggleKey (hypr.exec cfg.toggleCommand))];
     };
   };
 }

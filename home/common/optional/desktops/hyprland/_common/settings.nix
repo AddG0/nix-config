@@ -6,116 +6,165 @@
 }: let
   package = pkgs.hyprland;
 
+  hypr = lib.custom.hyprland;
   hyprLib = import ./lib.nix {inherit lib;};
   primaryMonitor = lib.findFirst (m: m.primary) null config.display.monitors;
 in {
   wayland.windowManager.hyprland = {
     inherit package;
     enable = true;
-    # Hyprland 0.55 added a Lua config backend, and home-manager defaults
-    # configType to "lua" for stateVersion >= 26.05. Our
-    # whole config — including the hy3 binds — is written in hyprlang, so
-    # pin the backend to hyprlang to keep writing hyprland.conf.
-    configType = "hyprlang";
+    configType = "lua";
     # Portals come from the system; HM's would point NIX_XDG_DESKTOP_PORTAL_DIR at a dir holding only xdph.
     portalPackage = null;
     settings = {
-      env = [
-        "NIXOS_OZONE_WL,1"
-        "MOZ_ENABLE_WAYLAND,1"
-        "MOZ_WEBRENDER,1"
-        "_JAVA_AWT_WM_NONREPARENTING,1"
-        "QT_WAYLAND_DISABLE_WINDOWDECORATION,1"
-        "QT_QPA_PLATFORM,wayland"
+      env = hypr.env {
+        NIXOS_OZONE_WL = "1";
+        MOZ_ENABLE_WAYLAND = "1";
+        MOZ_WEBRENDER = "1";
+        _JAVA_AWT_WM_NONREPARENTING = "1";
+        QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
+        QT_QPA_PLATFORM = "wayland";
 
-        "GDK_BACKEND,wayland"
-        "OGL_DEDICATED_HW_STATE_PER_CONTEXT,ENABLE_ROBUST"
+        GDK_BACKEND = "wayland";
+        OGL_DEDICATED_HW_STATE_PER_CONTEXT = "ENABLE_ROBUST";
 
         # Hyprland's setcap (cap_sys_nice) wrapper makes glibc strip TZDIR
         # (unsecvars.h), so children can't resolve a bare TZ name and fall to
         # UTC. See nixpkgs#526193.
-        "TZDIR,/etc/zoneinfo"
-      ];
-
-      # Monitor
-      # monitorv2 applies after every monitor line, so a monitor line for a declared output is ignored.
-      monitorv2 = map hyprLib.monitorv2 config.display.monitors;
-      monitor = lib.optional config.display.defaultMonitor.enable ",preferred,auto,1";
-
-      # Layout
-      general = {
-        gaps_in = 5;
-        gaps_out = 10;
+        TZDIR = "/etc/zoneinfo";
       };
 
-      # Misc
-      misc = {
-        disable_hyprland_logo = true;
-        disable_splash_rendering = true;
-      };
-
-      # This always shows up after updates, and on impermanent systems
-      ecosystem = {
-        no_update_news = true;
-        no_donation_nag = true;
-      };
-
-      debug.disable_logs = false;
-
-      # Input
-      input = {
-        kb_layout = "us";
-        kb_options = "caps:escape";
-        follow_mouse = 1;
-        mouse_refocus = false;
-        natural_scroll = false;
-        touchpad = {
-          natural_scroll = true;
-          disable_while_typing = true;
+      monitor =
+        map hyprLib.monitorRule config.display.monitors
+        ++ lib.optional config.display.defaultMonitor.enable {
+          output = "";
+          mode = "preferred";
+          position = "auto";
+          scale = 1;
         };
-        force_no_accel = false;
-        numlock_by_default = true;
-        # "current" binds the pad to the focused monitor; empty spans (and distorts) across all.
-        tablet.output = "current";
-      };
 
-      # Variables
-      "$term" = "ghostty";
-      "$browser" = "firefox";
+      config = {
+        # Layout
+        general = {
+          gaps_in = 5;
+          gaps_out = 10;
+        };
+
+        # Misc
+        misc = {
+          disable_hyprland_logo = true;
+          disable_splash_rendering = true;
+        };
+
+        # This always shows up after updates, and on impermanent systems
+        ecosystem = {
+          no_update_news = true;
+          no_donation_nag = true;
+        };
+
+        debug.disable_logs = false;
+
+        # Input
+        input = {
+          kb_layout = "us";
+          kb_options = "caps:escape";
+          follow_mouse = 1;
+          mouse_refocus = false;
+          natural_scroll = false;
+          touchpad = {
+            natural_scroll = true;
+            disable_while_typing = true;
+          };
+          force_no_accel = false;
+          numlock_by_default = true;
+          # "current" binds the pad to the focused monitor; empty spans (and distorts) across all.
+          tablet.output = "current";
+        };
+      };
 
       # Window Rules
-      windowrule = [
-        "float on, match:class ^(foot-float)$"
-        "float on, match:class ^(yad|nm-connection-editor|pavucontrol)$"
-        "float on, match:class ^(xfce-polkit|kvantummanager|qt5ct)$"
-        "float on, match:class ^(feh|imv|Gpicview|Gimp|nomacs)$"
-        "float on, match:class ^(VirtualBox Manager|qemu|Qemu-system-x86_64)$"
-        "float on, match:class ^(xfce4-appfinder)$"
+      window_rule = [
+        {
+          match.class = "^(foot-float)$";
+          float = true;
+        }
+        {
+          match.class = "^(yad|nm-connection-editor|pavucontrol)$";
+          float = true;
+        }
+        {
+          match.class = "^(xfce-polkit|kvantummanager|qt5ct)$";
+          float = true;
+        }
+        {
+          match.class = "^(feh|imv|Gpicview|Gimp|nomacs)$";
+          float = true;
+        }
+        {
+          match.class = "^(VirtualBox Manager|qemu|Qemu-system-x86_64)$";
+          float = true;
+        }
+        {
+          match.class = "^(xfce4-appfinder)$";
+          float = true;
+        }
         # IntelliJ / JetBrains (splash leaks the coroutine class)
-        "float on, match:class ^(jetbrains-idea)$, match:title ^(IntelliJ IDEA User Agreement)$"
-        "float on, match:class ^(kotlinx-coroutines-scheduling-CoroutineScheduler\\$Worker)$"
-        "tag +hidden, match:title ^(Gateway to .*)$"
-        "float on, match:title ^(foot-full)$"
-        "move 0 0, match:title ^(foot-full)$"
-        "size 100% 100%, match:title ^(foot-full)$"
-        "float on, match:title ^(Select what to share)$"
-        "tag +hidden, match:class ^(AWS VPN Client)$"
-        "tag +hidden, match:class ^(me\\.kavishdevar\\.librepods|librepods|applinux)$"
+        {
+          match = {
+            class = "^(jetbrains-idea)$";
+            title = "^(IntelliJ IDEA User Agreement)$";
+          };
+          float = true;
+        }
+        {
+          match.class = "^(kotlinx-coroutines-scheduling-CoroutineScheduler\\$Worker)$";
+          float = true;
+        }
+        {
+          match.title = "^(Gateway to .*)$";
+          tag = "+hidden";
+        }
+        {
+          match.title = "^(foot-full)$";
+          float = true;
+          move = [0 0];
+          size = ["monitor_w" "monitor_h"];
+        }
+        {
+          match.title = "^(Select what to share)$";
+          float = true;
+        }
+        {
+          match.class = "^(AWS VPN Client)$";
+          tag = "+hidden";
+        }
+        {
+          match.class = "^(me\\.kavishdevar\\.librepods|librepods|applinux)$";
+          tag = "+hidden";
+        }
         # Slack huddle — its title changes once connected, so match the initial one
-        "float on, match:class ^(slack)$, match:initial_title ^(Slack - Huddle Preview)$"
-        "size 506 392, match:class ^(slack)$, match:initial_title ^(Slack - Huddle Preview)$"
+        {
+          match = {
+            class = "^(slack)$";
+            initial_title = "^(Slack - Huddle Preview)$";
+          };
+          float = true;
+          size = [506 392];
+        }
         # Spotify — size/center resolve once, against whichever monitor it maps on
-        "tag +hidden, match:class ^(Spotify|spotify)$"
-        "size 45% 64%, match:class ^(Spotify|spotify)$"
-        "center 1, match:class ^(Spotify|spotify)$"
+        {
+          match.class = "^(Spotify|spotify)$";
+          tag = "+hidden";
+          size = ["monitor_w*0.45" "monitor_h*0.64"];
+          center = true;
+        }
       ];
 
-      # Exec Once
       # Set the X11 primary monitor so the Steam overlay picks the right
       # output/scale.
-      exec-once =
+      on =
         lib.optional (primaryMonitor != null)
-        "${lib.getExe pkgs.xrandr} --output ${primaryMonitor.output} --primary";
+        (hypr.onStart "${lib.getExe pkgs.xrandr} --output ${primaryMonitor.output} --primary");
     };
     systemd = {
       enable = false; # UWSM handles session management

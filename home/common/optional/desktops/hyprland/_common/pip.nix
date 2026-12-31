@@ -6,6 +6,7 @@
   ...
 }: let
   cfg = config.modules.hyprland.pip;
+  hypr = lib.custom.hyprland;
 
   # With a size enforced, use the literals: `window_w` can resolve to the browser's initial PiP request before `size` applies.
   moveWidth =
@@ -17,42 +18,58 @@
     then "window_h"
     else toString cfg.size.height;
 
-  # monitor_w/monitor_h make the rule re-resolve per monitor.
-  moveExpr =
-    if cfg.corner == "top-right"
-    then "(monitor_w-${moveWidth}-${toString cfg.margin}) ${toString cfg.margin}"
-    else if cfg.corner == "top-left"
-    then "${toString cfg.margin} ${toString cfg.margin}"
-    else if cfg.corner == "bottom-right"
-    then "(monitor_w-${moveWidth}-${toString cfg.margin}) (monitor_h-${moveHeight}-${toString cfg.margin})"
-    else "${toString cfg.margin} (monitor_h-${moveHeight}-${toString cfg.margin})";
+  onRight = lib.hasSuffix "right" cfg.corner;
+  onTop = lib.hasPrefix "top" cfg.corner;
 
-  # Absolute coords for the toggle's `movewindowpixel exact`, over the work area the script reads.
+  # monitor_w/monitor_h make the rule re-resolve per monitor.
+  moveExpr = [
+    (
+      if onRight
+      then "monitor_w-${moveWidth}-${toString cfg.margin}"
+      else cfg.margin
+    )
+    (
+      if onTop
+      then cfg.margin
+      else "monitor_h-${moveHeight}-${toString cfg.margin}"
+    )
+  ];
+
+  # Absolute coords for the toggle's move, over the work area the script reads.
   scriptX =
-    if cfg.corner == "top-right" || cfg.corner == "bottom-right"
+    if onRight
     then "$((wx+ww-${toString cfg.size.width}-${toString cfg.margin}))"
     else "$((wx+${toString cfg.margin}))";
   scriptY =
-    if cfg.corner == "top-right" || cfg.corner == "top-left"
+    if onTop
     then "$((wy+${toString cfg.margin}))"
     else "$((wy+wh-${toString cfg.size.height}-${toString cfg.margin}))";
 
   # `override` bypasses inactive_opacity so video stays opaque while unfocused.
   overrideKw = lib.optionalString cfg.opacity.override " override";
-  opacityRule = "opacity ${toString cfg.opacity.focused}${overrideKw} ${toString cfg.opacity.unfocused}${overrideKw}";
+  opacity = "${toString cfg.opacity.focused}${overrideKw} ${toString cfg.opacity.unfocused}${overrideKw}";
 
-  matchTitle = "match:title ${cfg.titleRegex}";
+  # Batch entries for one window; each ends in the batch separator.
+  windowDispatch = ''
+    window_dispatch() { printf 'dispatch hl.dsp.window.%s({ %s, window = "address:%s" }) ; ' "$1" "$3" "$2"; }
+    toggle_pin() { window_dispatch pin "$1" 'action = "toggle"'; }
+    toggle_float() { window_dispatch float "$1" 'action = "toggle"'; }
+    resize_to() { window_dispatch resize "$1" "x = $2, y = $3"; }
+    move_to() { window_dispatch move "$1" "x = $2, y = $3"; }
+    move_to_workspace() { window_dispatch move "$1" "workspace = \"$2\", follow = false"; }
+  '';
 
   pip-toggle = pkgs.writeShellScriptBin "hypr-pip-toggle" ''
     set -eu
     PATH="${pkgs.hyprland}/bin:${pkgs.jq}/bin:$PATH"
+    ${windowDispatch}
 
     dir="''${XDG_RUNTIME_DIR:-/tmp}/hypr-pip"
     mkdir -p "$dir"
 
-    read -r addr fl pin fs x y w h mon < <(
+    read -r addr fl pin fs client x y w h mon < <(
       hyprctl activewindow -j \
-        | jq -r '[.address,.floating,.pinned,.fullscreen,.at[0],.at[1],.size[0],.size[1],.monitor]|@tsv'
+        | jq -r '[.address,.floating,.pinned,.fullscreen,.fullscreenClient,.at[0],.at[1],.size[0],.size[1],.monitor]|@tsv'
     )
     case "$addr" in ""|null|0x0) exit 0 ;; esac
     f="$dir/$addr"
@@ -60,14 +77,14 @@
     if [ -e "$f" ]; then
       read -r O_fl O_pin O_x O_y O_w O_h < "$f"
       b=""
-      [ "$pin" != "$O_pin" ] && b+="dispatch pin address:$addr"
-      [ "$fl"  != "$O_fl"  ] && b+="''${b:+ ; }dispatch togglefloating address:$addr"
-      [ "$O_fl" = true ] && b+="''${b:+ ; }dispatch resizewindowpixel exact $O_w $O_h,address:$addr ; dispatch movewindowpixel exact $O_x $O_y,address:$addr"
-      [ -n "$b" ] && hyprctl --batch "$b"
+      [ "$pin" != "$O_pin" ] && b+=$(toggle_pin "$addr")
+      [ "$fl"  != "$O_fl"  ] && b+=$(toggle_float "$addr")
+      [ "$O_fl" = true ] && b+="$(resize_to "$addr" "$O_w" "$O_h")$(move_to "$addr" "$O_x" "$O_y")"
+      [ -n "$b" ] && hyprctl --batch "''${b% ; }"
       rm -f "$f"
     else
       # Fullscreen windows silently reject pin/float/resize — exit first.
-      [ "$fs" != 0 ] && hyprctl dispatch fullscreenstate 0 -1
+      [ "$fs" != 0 ] && hyprctl dispatch "hl.dsp.window.fullscreen_state({ internal = 0, client = $client })"
       # hyprctl's .width/.height are the mode in physical px — transform and
       # scale are not folded in. .reserved is already logical.
       read -r wx wy ww wh < <(
@@ -81,11 +98,11 @@
       )
       printf '%s %s %s %s %s %s\n' "$fl" "$pin" "$x" "$y" "$w" "$h" > "$f"
       b=""
-      [ "$fl"  != true ] && b+="dispatch togglefloating address:$addr ; "
-      ${lib.optionalString cfg.pinned ''[ "$pin" != true ] && b+="dispatch pin address:$addr ; "''}
-      b+="dispatch resizewindowpixel exact ${toString cfg.size.width} ${toString cfg.size.height},address:$addr"
-      b+=" ; dispatch movewindowpixel exact ${scriptX} ${scriptY},address:$addr"
-      hyprctl --batch "$b"
+      [ "$fl"  != true ] && b+=$(toggle_float "$addr")
+      ${lib.optionalString cfg.pinned ''[ "$pin" != true ] && b+=$(toggle_pin "$addr")''}
+      b+=$(resize_to "$addr" ${toString cfg.size.width} ${toString cfg.size.height})
+      b+=$(move_to "$addr" "${scriptX}" "${scriptY}")
+      hyprctl --batch "''${b% ; }"
     fi
   '';
 
@@ -94,6 +111,7 @@
   pip-hide = pkgs.writeShellScriptBin "hypr-pip-hide" ''
     set -eu
     PATH="${pkgs.hyprland}/bin:${pkgs.jq}/bin:$PATH"
+    ${windowDispatch}
 
     hidden="special:pip-hidden"
 
@@ -119,12 +137,12 @@
       IFS=$'\t' read -r addr ws pin <<<"$r"
       if [ "$mode" = hide ]; then
         [ "$ws" = "$hidden" ] && continue
-        [ "$pin" = true ] && b+="dispatch pin address:$addr ; "
-        b+="dispatch movetoworkspacesilent $hidden,address:$addr ; "
+        [ "$pin" = true ] && b+=$(toggle_pin "$addr")
+        b+=$(move_to_workspace "$addr" "$hidden")
       else
         [ "$ws" != "$hidden" ] && continue
-        b+="dispatch movetoworkspacesilent $cur,address:$addr ; "
-        ${lib.optionalString cfg.pinned ''[ "$pin" != true ] && b+="dispatch pin address:$addr ; "''}
+        b+=$(move_to_workspace "$addr" "$cur")
+        ${lib.optionalString cfg.pinned ''[ "$pin" != true ] && b+=$(toggle_pin "$addr")''}
       fi
     done
     b="''${b% ; }"
@@ -161,7 +179,7 @@ in {
       type = lib.types.bool;
       default = false;
       description = ''
-        For browser PiP windows, skip the size-enforcement windowrule so the
+        For browser PiP windows, skip the size-enforcement window rule so the
         browser keeps the video's native aspect ratio (no letterboxing). The
         manual `toggleKey` toggle still uses `size.{width,height}` since it
         applies to arbitrary windows, not video.
@@ -227,7 +245,7 @@ in {
       default = null;
       description = ''
         Override inactive border color for PiP. Only applied if
-        `activeBorderColor` is also set (Hyprland's `bordercolor` rule expects
+        `activeBorderColor` is also set (Hyprland's `border_color` rule expects
         both or one color).
       '';
     };
@@ -243,49 +261,51 @@ in {
 
     toggleKey = lib.mkOption {
       type = lib.types.str;
-      default = "SUPER,p";
-      example = "SUPER SHIFT,p";
+      default = "SUPER + p";
+      example = "SUPER + SHIFT + p";
       description = ''
-        Hyprland bind prefix for the manual PiP toggle (applies to whatever
-        window is currently active). Format: "MODS,KEY".
+        Keys for the manual PiP toggle, as Hyprland's hl.bind takes them. It
+        applies to whatever window is currently active.
       '';
     };
 
     hideKey = lib.mkOption {
       type = lib.types.str;
-      default = "SUPER ALT,p";
-      example = "SUPER,backslash";
+      default = "SUPER + ALT + p";
+      example = "SUPER + backslash";
       description = ''
-        Hyprland bind prefix for temporarily hiding the browser PiP window.
-        Press once to stash it out of sight, again to bring it back. Applies
-        to windows matching `titleRegex`, not the active window. Format:
-        "MODS,KEY".
+        Keys for temporarily hiding the browser PiP window, as Hyprland's
+        hl.bind takes them. Press once to stash it out of sight, again to bring
+        it back. Applies to windows matching `titleRegex`, not the active
+        window.
       '';
     };
   };
 
   # Title rules catch browser PiP; the toggle bind applies the same treatment to any window via pip-toggle.
   config.wayland.windowManager.hyprland.settings = {
-    windowrule =
-      [
-        "float on, ${matchTitle}"
-        "move ${moveExpr}, ${matchTitle}"
-        "${opacityRule}, ${matchTitle}"
-        # Browsers recreate the PiP surface on video transitions, which can steal focus and drop a game's fullscreen.
-        "no_initial_focus on, ${matchTitle}"
-        "suppress_event activate activatefocus fullscreen maximize fullscreenoutput, ${matchTitle}"
-      ]
-      ++ lib.optional (!cfg.respectSourceSize) "size ${toString cfg.size.width} ${toString cfg.size.height}, ${matchTitle}"
-      ++ lib.optional cfg.pinned "pin on, ${matchTitle}"
-      ++ lib.optional (cfg.rounding != null) "rounding ${toString cfg.rounding}, ${matchTitle}"
-      ++ lib.optional (cfg.borderSize != null) "bordersize ${toString cfg.borderSize}, ${matchTitle}"
-      ++ lib.optional (cfg.activeBorderColor != null) "bordercolor ${cfg.activeBorderColor}${
-        lib.optionalString (cfg.inactiveBorderColor != null) " ${cfg.inactiveBorderColor}"
-      }, ${matchTitle}";
+    window_rule = [
+      ({
+          match.title = cfg.titleRegex;
+          float = true;
+          move = moveExpr;
+          inherit opacity;
+          # Browsers recreate the PiP surface on video transitions, which can steal focus and drop a game's fullscreen.
+          no_initial_focus = true;
+          suppress_event = "activate activatefocus fullscreen maximize fullscreenoutput";
+        }
+        // lib.optionalAttrs (!cfg.respectSourceSize) {size = [cfg.size.width cfg.size.height];}
+        // lib.optionalAttrs cfg.pinned {pin = true;}
+        // lib.optionalAttrs (cfg.rounding != null) {inherit (cfg) rounding;}
+        // lib.optionalAttrs (cfg.borderSize != null) {border_size = cfg.borderSize;}
+        // lib.optionalAttrs (cfg.activeBorderColor != null) {
+          border_color = cfg.activeBorderColor + lib.optionalString (cfg.inactiveBorderColor != null) " ${cfg.inactiveBorderColor}";
+        })
+    ];
 
     bind = [
-      "${cfg.toggleKey},exec,${pip-toggle}/bin/hypr-pip-toggle"
-      "${cfg.hideKey},exec,${pip-hide}/bin/hypr-pip-hide"
+      (hypr.bind cfg.toggleKey (hypr.exec "${pip-toggle}/bin/hypr-pip-toggle"))
+      (hypr.bind cfg.hideKey (hypr.exec "${pip-hide}/bin/hypr-pip-hide"))
     ];
   };
 }

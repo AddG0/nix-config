@@ -15,7 +15,7 @@
       *Suspend)  systemctl suspend ;;
       *Reboot)   systemctl reboot ;;
       *Shutdown) systemctl poweroff ;;
-      *Log\ Out) hyprctl dispatch exit ;;
+      *Log\ Out) hyprctl dispatch 'hl.dsp.exit()' ;;
     esac
   '';
 in {

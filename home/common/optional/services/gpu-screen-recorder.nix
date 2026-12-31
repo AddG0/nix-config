@@ -67,7 +67,7 @@ in {
     ];
   };
 
-  wayland.windowManager.hyprland.settings.bind = ["SUPER,x,exec,save-gsr-replay"];
+  wayland.windowManager.hyprland.settings.bind = [(lib.custom.hyprland.bind "SUPER + x" (lib.custom.hyprland.exec "save-gsr-replay"))];
   programs.niri.settings.binds = {
     "Mod+X".action.spawn = "save-gsr-replay";
     "Mod+F10".action.spawn = ["systemctl" "--user" "stop" replayUnit];

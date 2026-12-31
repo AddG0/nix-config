@@ -20,14 +20,12 @@ pkgs.writeShellApplication {
       esac
     done
 
-    # A second press while a shot is open would stack overlays and save the swapped border colours as the originals.
+    # A second press while a shot is open would stack overlays and save the swapped look as the original.
     exec 9>"''${XDG_RUNTIME_DIR:-/tmp}/screenshot.lock"
     if ! flock -n 9; then exit 0; fi
 
-    # One hyprctl round-trip; mon is the monitor under the cursor, not the focused one.
-    IFS=$'\t' read -r border shadow border_idle shadow_idle anims_was mon < <(
-      hyprctl --batch -j "cursorpos ; getoption general:col.active_border ; getoption decoration:shadow:color ; getoption general:col.inactive_border ; getoption decoration:shadow:color_inactive ; getoption animations:enabled ; monitors" | jq -sr -f ${./capture-state.jq}
-    )
+    # The monitor under the cursor, not the focused one.
+    mon=$(hyprctl --batch -j "cursorpos ; monitors" | jq -s -f ${./monitor-under-cursor.jq})
     name=$(jq -r '.name' <<<"$mon")
 
     case "$mode" in
@@ -47,18 +45,40 @@ pkgs.writeShellApplication {
         ;;
     esac
 
+    # hyprctl exits non-zero only on some rejections, so go by the reply.
+    hypr_eval() {
+      local reply
+      reply=$(hyprctl eval "$1" 2>&1) || true
+      if [ "$reply" != ok ]; then
+        echo "Hyprland rejected the screenshot look: $reply" >&2
+        return 1
+      fi
+    }
+
     # Set the EXIT trap before mutating anything, so state is restored even
     # on grim failure or Ctrl-C.
     freeze_pid=""
     restore() {
       if [ -n "$freeze_pid" ]; then kill "$freeze_pid" 2>/dev/null || true; fi
-      hyprctl --batch "keyword animations:enabled $anims_was ; keyword general:col.active_border $border ; keyword decoration:shadow:color $shadow" >/dev/null
+      hypr_eval 'if look_before_shot then hl.config(look_before_shot); look_before_shot = nil end'
     }
     trap restore EXIT
 
     # Draw the focused window as unfocused, so its highlight stays out of the shot
     # without touching focus; animations off so the border doesn't fade mid-capture.
-    hyprctl --batch "keyword animations:enabled 0 ; keyword general:col.active_border $border_idle ; keyword decoration:shadow:color $shadow_idle" >/dev/null
+    # A reload clears the saved look, and has restored it already.
+    hypr_eval '
+      local function look(border, shadow, animate)
+        return {
+          general = { ["col.active_border"] = border },
+          decoration = { shadow = { color = shadow } },
+          animations = { enabled = animate },
+        }
+      end
+      local get = hl.get_config
+      look_before_shot = look(get("general.col.active_border"), get("decoration.shadow.color"), get("animations.enabled"))
+      hl.config(look(get("general.col.inactive_border"), get("decoration.shadow.color_inactive"), false))
+    '
     sleep 0.05
 
     outdir="$HOME/Pictures/Screenshots"

@@ -2,15 +2,15 @@
 
 setup() {
   load "$common"
-  held=$XDG_RUNTIME_DIR/steamvr-monitor-layout.conf
-  main=$BATS_TEST_TMPDIR/DP-3-at-vr-layout.conf
-  left=$BATS_TEST_TMPDIR/DP-2-at-vr-layout.conf
-  printf 'monitorv2 {\n  output=DP-3\n  mode=3840x2160@144.0\n  sdr_max_luminance=203\n}\n' >"$main"
-  printf 'monitorv2 {\n  output=DP-2\n  mode=3840x2160@120.0\n}\n' >"$left"
+  held=$XDG_RUNTIME_DIR/steamvr-monitor-layout.lua
+  main=$BATS_TEST_TMPDIR/DP-3-at-vr-layout.lua
+  left=$BATS_TEST_TMPDIR/DP-2-at-vr-layout.lua
+  printf 'hl.monitor({ output = "DP-3", mode = "3840x2160@144.0", sdr_max_luminance = 203 })\n' >"$main"
+  printf 'hl.monitor({ output = "DP-2", mode = "3840x2160@120.0" })\n' >"$left"
   : >"$held"
 }
 
-@test "apply fills the fragment with every monitor's VR-layout block before its reload" {
+@test "apply fills the fragment with every monitor's VR-layout rule before its reload" {
   run "$hyprland_layout" apply "$main" "$left"
 
   assert_success

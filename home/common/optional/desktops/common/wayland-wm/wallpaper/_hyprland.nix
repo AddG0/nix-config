@@ -3,17 +3,20 @@
   lib,
   ...
 }: {
-  wayland.windowManager.hyprland = {
+  wayland.windowManager.hyprland.settings = {
     # Not SUPER+SHIFT+W: it sits beside SUPER+SHIFT+E (exit), and a slip there is unrecoverable.
-    settings.bind = ["SUPER,w,exec,${lib.getExe config.wallpapers.picker}"];
+    bind = [(lib.custom.hyprland.bind "SUPER + w" (lib.custom.hyprland.exec (lib.getExe config.wallpapers.picker)))];
 
     # Hyprland #9408: its texture expansion draws wpaperd wrong on rotated outputs.
-    settings.render.expand_undersized_textures = false;
+    config.render.expand_undersized_textures = false;
 
-    settings.windowrule = [
-      "float on, match:title ^(Wallpaper picker)$"
-      "size 1600 900, match:title ^(Wallpaper picker)$"
-      "center 1, match:title ^(Wallpaper picker)$"
+    window_rule = [
+      {
+        match.title = "^(Wallpaper picker)$";
+        float = true;
+        size = [1600 900];
+        center = true;
+      }
     ];
   };
 }

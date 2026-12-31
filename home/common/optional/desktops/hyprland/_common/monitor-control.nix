@@ -5,27 +5,7 @@
   customPkgs,
   ...
 }: let
-  # Parse "1, monitor:DP-3, default:true" → { ws = "1"; mon = "DP-3"; }
-  wsRules = let
-    rules = config.wayland.windowManager.hyprland.settings.workspace or [];
-    parseRule = rule: let
-      parts = lib.splitString "," rule;
-      wsId = lib.trim (builtins.head parts);
-      monPart = lib.findFirst (p: lib.hasPrefix "monitor:" (lib.trim p)) null (builtins.tail parts);
-      mon =
-        if monPart != null
-        then lib.removePrefix "monitor:" (lib.trim monPart)
-        else null;
-    in
-      if mon != null
-      then {
-        ws = wsId;
-        inherit mon;
-      }
-      else null;
-  in
-    builtins.filter (x: x != null) (map parseRule rules);
-
+  hyprLib = import ./lib.nix {inherit lib;};
   primaryNames = map (m: m.output) (builtins.filter (m: m.primary) config.display.monitors);
 
   monitor = customPkgs.hypr-monitor-control.override {
@@ -34,12 +14,7 @@
       then null
       else {
         primaryMonitor = lib.findFirst (_: true) "" primaryNames;
-        workspaceMonitors =
-          map (r: {
-            workspace = r.ws;
-            monitor = r.mon;
-          })
-          wsRules;
+        workspaceMonitors = map (lib.getAttrs ["workspace" "monitor"]) (hyprLib.pinnedWorkspaces config.wayland.windowManager.hyprland.settings);
       };
   };
 in {
@@ -47,6 +22,6 @@ in {
 
   # Re-applies the declared layout when a hot-plug or crashed Sunshine stream wedges it; ./binds.nix reloads Hyprland on the same keys.
   wayland.windowManager.hyprland.settings.bind = [
-    "SUPERSHIFT,r,exec,${lib.getExe monitor} recover"
+    (lib.custom.hyprland.bind "SUPER + SHIFT + r" (lib.custom.hyprland.exec "${lib.getExe monitor} recover"))
   ];
 }

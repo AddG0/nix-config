@@ -29,6 +29,9 @@ clients() { jq -s . >"$CLIENTS"; }
 
 opens() { printf 'openwindow>>%s,%s,%s,%s\n' "${1#0x}" "$2" "$3" "$4" >>"$EVENTS"; }
 
+# lowered ADDRESS: the dispatch that puts the window under the others
+lowered() { printf 'hl.dsp.window.alter_zorder({ mode = "bottom", window = "address:%s" })\n' "$1"; }
+
 video_fullscreen_on_6() {
   player firefox.instance_1_1 4242 Playing
   client 0xvideo 6 false 2 false 2 4242
@@ -43,7 +46,7 @@ video_fullscreen_on_6() {
 
   run "$listener"
 
-  assert_equal "$(cat "$DISPATCHED")" "alterzorder bottom,address:0xprompt"
+  assert_equal "$(cat "$DISPATCHED")" "$(lowered 0xprompt)"
 }
 
 @test "leaves a floating window above when its workspace has no fullscreen window" {
@@ -181,7 +184,7 @@ video_fullscreen_on_6() {
 
   run "$listener"
 
-  assert_equal "$(cat "$DISPATCHED")" "alterzorder bottom,address:0xprompt"
+  assert_equal "$(cat "$DISPATCHED")" "$(lowered 0xprompt)"
 }
 
 @test "reports a refused lowering and keeps handling later windows" {
@@ -197,7 +200,10 @@ video_fullscreen_on_6() {
   run --separate-stderr "$listener"
 
   assert_stderr --partial "lowering window 0xfirst under fullscreen failed (hyprctl exit 0): window not found"
-  assert_equal "$(cat "$DISPATCHED")" $'alterzorder bottom,address:0xfirst\nalterzorder bottom,address:0xsecond'
+  assert_equal "$(cat "$DISPATCHED")" "$(
+    lowered 0xfirst
+    lowered 0xsecond
+  )"
 }
 
 @test "reports an unreadable playback status and leaves the window above" {

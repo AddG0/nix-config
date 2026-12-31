@@ -45,9 +45,9 @@ _monitor_complete() {
     local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/hypr-monitor-control"
     if [ -d "$state_dir" ]; then
       local f n
-      for f in "$state_dir"/*.spec; do
+      for f in "$state_dir"/*.lua; do
         [ -e "$f" ] || continue
-        n=$(basename "$f" .spec)
+        n=$(basename "$f" .lua)
         # Skip if currently active.
         case "|$active" in *"|$n|"*) continue ;; esac
         mons="$mons"$'\n'"$n"

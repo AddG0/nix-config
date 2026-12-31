@@ -1,6 +1,7 @@
 # Software brightness for Hyprland through hyprsunset gamma, dimmed on a night schedule.
 {
   config,
+  lib,
   pkgs,
   ...
 }: let
@@ -63,15 +64,15 @@ in {
   # hyprsunset's CTM (colour matrix) path, unlike a shader, isn't captured by screencopy, so screenshots aren't dimmed.
   services.hyprsunset.enable = true;
 
-  # Reload-recovery handled by autostart.nix's exec-once relauncher.
-  wayland.windowManager.hyprland.settings.exec-once = ["${gammaScript} restore"];
+  # Recovery mode reruns it through _common/recovery.nix.
+  wayland.windowManager.hyprland.settings.on = [(lib.custom.hyprland.onStart "${gammaScript} restore")];
 
   wayland.windowManager.hyprland.extraConfig = ''
-    unbind = ,XF86MonBrightnessUp
-    unbind = ,XF86MonBrightnessDown
-    binde = ,XF86MonBrightnessUp,exec,${gammaScript} up
-    binde = ,XF86MonBrightnessDown,exec,${gammaScript} down
-    bind = SUPERSHIFT,backslash,exec,${gammaScript} reset
+    hl.unbind("XF86MonBrightnessUp")
+    hl.unbind("XF86MonBrightnessDown")
+    hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("${gammaScript} up"), { repeating = true })
+    hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("${gammaScript} down"), { repeating = true })
+    hl.bind("SUPER + SHIFT + backslash", hl.dsp.exec_cmd("${gammaScript} reset"))
   '';
 
   services.hyprsunset.systemdTarget = config.lib.hyprland.sessionUnit;

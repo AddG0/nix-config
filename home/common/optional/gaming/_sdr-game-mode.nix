@@ -1,18 +1,15 @@
-# SDR game mode's daemon and its session toggle; `hyprland` supplies hyprctl, `vrLayoutFragment` the SteamVR fragment's shell path and `vrLayout` every monitor as SteamVR holds it, so tests can pass fakes.
+# SDR game mode's daemon and its session toggle; `hyprland` supplies hyprctl, so tests can pass a fake.
 {
   lib,
   pkgs,
   hyprland,
   hdrMonitors,
-  vrLayoutFragment,
-  vrLayout,
 }: let
   hyprLib = import ../desktops/hyprland/_common/lib.nix {inherit lib;};
 
   # Session-wide opt-out, like Windows' Win+Alt+B; the per-game one is the keep-hdr window tag.
   pauseFlag = "$XDG_RUNTIME_DIR/sdr-game-mode.paused";
-  atVrLayout = m: lib.findFirst (vr: vr.output == m.output) m vrLayout;
-  ruleMap = rule: lib.concatMapStringsSep "\n  " (m: "[${m.output}]=\"${rule m}\"") hdrMonitors;
+  sdrRule = m: "hl.monitor(${lib.custom.hyprland.toLua (hyprLib.sdrMonitorRule m)})";
 in {
   # SDR buffers only scan out on an SDR output; XWayland windows can't carry HDR, so an XWayland game is SDR,
   # as is a gamescope started without --hdr-enabled.
@@ -21,16 +18,12 @@ in {
     runtimeInputs = [hyprland pkgs.jq pkgs.socat];
     text = ''
       hypr="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"
+      # Merged into the monitor's live rule, so a VR layout SteamVR holds stays.
       declare -A sdr_rule=(
-        ${ruleMap hyprLib.sdrMonitorRule}
+        ${lib.concatMapStringsSep "\n  " (m: "[${m.output}]=${lib.escapeShellArg (sdrRule m)}") hdrMonitors}
       )
-      # A monitor line replaces the monitor's whole rule, so while SteamVR holds the VR layout it carries that too.
-      declare -A vr_sdr_rule=(
-        ${ruleMap (m: hyprLib.sdrMonitorRule (atVrLayout m))}
-      )
-      vr_layout_held() { [ -s "${vrLayoutFragment}" ]; }
 
-      # Back to HDR for the monitors named; the reload keeps any VR layout, since hyprland.conf sources their fragment.
+      # Back to HDR for the monitors named; the reload keeps any VR layout, since hyprland.lua loads its fragment.
       restore_hdr() {
         if hyprctl_accepted reload; then
           switched=()
@@ -38,7 +31,7 @@ in {
         fi
       }
 
-      # hyprctl exits 0 when Hyprland rejects a command, so the reply is the only signal.
+      # hyprctl exits non-zero only on some rejections, so go by the reply.
       hyprctl_accepted() {
         local reply
         reply=$(hyprctl "$@" 2>&1) || true
@@ -54,7 +47,7 @@ in {
       declare -A switched=()
 
       reconcile() {
-        local monitors clients workspaces sdr_gamescope pid cmdline paused state mon wants_sdr cm holding specials special other rule
+        local monitors clients workspaces sdr_gamescope pid cmdline paused state mon wants_sdr cm holding specials special other
         local -a to_restore=()
         if ! monitors=$(hyprctl -j monitors) || ! clients=$(hyprctl -j clients) || ! workspaces=$(hyprctl -j workspaces); then
           echo "sdr-game-mode: could not query Hyprland at $hypr — leaving monitors as they are" >&2
@@ -95,15 +88,13 @@ in {
               && other=$(jq -r --arg mon "$mon" '[.[] | select(.name != $mon and (.disabled | not))][0].name // empty' <<<"$monitors"); then
               for special in $specials; do
                 if [ -n "$other" ]; then
-                  hyprctl_accepted dispatch moveworkspacetomonitor "$special" "$other" || true
+                  hyprctl_accepted dispatch "hl.dsp.workspace.move({ workspace = \"$special\", monitor = \"$other\" })" || true
                 fi
               done
             else
               echo "sdr-game-mode: could not list special workspaces on $mon — direct scanout may stay blocked" >&2
             fi
-            rule=''${sdr_rule[$mon]}
-            if vr_layout_held; then rule=''${vr_sdr_rule[$mon]}; fi
-            if hyprctl_accepted keyword monitor "$rule"; then
+            if hyprctl_accepted eval "''${sdr_rule[$mon]}"; then
               switched[$mon]=1
               echo "sdr-game-mode: SDR game on $mon — switched it to sRGB"
             fi
@@ -164,7 +155,7 @@ in {
         touch "${pauseFlag}"
         message="SDR games stay in HDR for this session"
       fi
-      if ! reply=$(hyprctl dispatch event sdr-game-mode 2>&1) || [ "$reply" != ok ]; then
+      if ! reply=$(hyprctl dispatch 'hl.dsp.event("sdr-game-mode")' 2>&1) || [ "$reply" != ok ]; then
         echo "sdr-game-mode-toggle: could not signal sdr-game-mode through Hyprland: $reply" >&2
         notify-send -u critical "SDR game mode" "Toggled, but sdr-game-mode was not told: $reply"
         exit 1

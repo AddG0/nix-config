@@ -39,6 +39,18 @@ opens() {
   run bash -euo pipefail -c "printf 'openwindow>>%s,6,x,y\n' $* | bash -euo pipefail $hyprland_policy ${target-DP-3}"
 }
 
+# fullscreened ADDRESS: the batch entries that tile, focus and fullscreen the window
+fullscreened() {
+  printf 'dispatch hl.dsp.window.float({ action = "disable", window = "address:%s" });' "$1"
+  printf 'dispatch hl.dsp.focus({ window = "address:%s" });' "$1"
+  printf 'dispatch hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" })'
+}
+
+# moved_to_workspace WORKSPACE ADDRESS: the batch entry that sends the window there without following it
+moved_to_workspace() {
+  printf 'dispatch hl.dsp.window.move({ workspace = "%s", follow = false, window = "address:%s" })' "$1" "$2"
+}
+
 @test "fullscreens Rocket League's game window and leaves its 800x450 pre-load window alone" {
   shows "$(window a1 steam_app_252950 'Rocket League' 3 800 true)"
   (
@@ -50,7 +62,7 @@ opens() {
 
   assert_success
   assert_output --partial 'left it alone as a splash or launcher'
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xb2;dispatch focuswindow address:0xb2;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xb2)"
 }
 
 @test "leaves ARK's untitled splash alone though it outlives 4 s, and fullscreens the game window that replaces it" {
@@ -66,7 +78,7 @@ opens() {
 
   assert_success
   assert_output --partial 'steam_app_2399830 "" opened small and floating; left it alone as a splash or launcher'
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xb3;dispatch focuswindow address:0xb3;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xb3)"
 }
 
 @test "fullscreens Scrap Mechanic's only window, tiled when it opens" {
@@ -75,7 +87,7 @@ opens() {
   opens c3
 
   assert_success
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xc3;dispatch focuswindow address:0xc3;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xc3)"
 }
 
 @test "fullscreens a game that reuses the address of a window that closed, as Overwatch did" {
@@ -88,7 +100,7 @@ opens() {
   run bash -euo pipefail -c "{ echo 'openwindow>>a9,6,zenity,ProtonFixes'; sleep 0.2; echo 'closewindow>>a9'; sleep 0.4; echo 'openwindow>>a9,6,steam_app_2357570,Overwatch'; } | bash -euo pipefail $hyprland_policy DP-3"
 
   assert_success
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xa9;dispatch focuswindow address:0xa9;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xa9)"
 }
 
 @test "fullscreens modded Lethal Company and leaves its BepInEx console on the special workspace" {
@@ -102,7 +114,7 @@ opens() {
 
   assert_success
   assert_output --partial 'opened hidden; left it alone'
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xc2;dispatch focuswindow address:0xc2;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xc2)"
 }
 
 @test "fullscreens a game on a named workspace, which Hyprland also gives a negative id" {
@@ -111,7 +123,7 @@ opens() {
   opens c4
 
   assert_success
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xc4;dispatch focuswindow address:0xc4;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xc4)"
 }
 
 @test "leaves Cyberpunk's REDlauncher alone while it waits on Play, and fullscreens the game window that follows" {
@@ -125,7 +137,7 @@ opens() {
 
   assert_success
   assert_output --partial 'steam_app_1091500 "REDlauncher" opened small and floating; left it alone as a splash or launcher'
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xe4;dispatch focuswindow address:0xe4;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xe4)"
 }
 
 @test "leaves a game window that opened fullscreen, as R.E.P.O.'s gamescope window does" {
@@ -143,7 +155,7 @@ opens() {
   opens f6
 
   assert_success
-  assert_equal "$(cat commands.log)" "dispatch movetoworkspacesilent 6,address:0xf6;dispatch settiled address:0xf6;dispatch focuswindow address:0xf6;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(moved_to_workspace 6 0xf6);$(fullscreened 0xf6)"
 }
 
 @test "fullscreens a game where it opened when there is no target, as on a laptop" {
@@ -153,7 +165,7 @@ opens() {
   opens a7
 
   assert_success
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xa7;dispatch focuswindow address:0xa7;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xa7)"
 }
 
 @test "fullscreens where the game opened, and says so, when the target is not connected" {
@@ -164,7 +176,7 @@ opens() {
 
   assert_success
   assert_output --partial "HDMI-A-1 is not connected"
-  assert_equal "$(cat commands.log)" "dispatch settiled address:0xa8;dispatch focuswindow address:0xa8;dispatch fullscreen 0 set"
+  assert_equal "$(cat commands.log)" "$(fullscreened 0xa8)"
 }
 
 @test "leaves windows that are not games" {

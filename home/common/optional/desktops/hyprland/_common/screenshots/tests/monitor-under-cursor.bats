@@ -1,5 +1,5 @@
-# The REAL capture-state.jq (see ./script.nix) over a hyprctl batch reply: cursorpos, five getoptions, then monitors.
-#   $captureState  the filter under test
+# The REAL monitor-under-cursor.jq (see ./script.nix) over a hyprctl batch reply: cursorpos, then monitors.
+#   $monitorUnderCursor  the filter under test
 
 setup() {
   bats_load_library bats-support
@@ -21,23 +21,12 @@ reply() {
   )
   cat <<EOF
 {"x": $x, "y": $y}
-{"option": "general:col.active_border", "custom": "66cdd6f4 3389b4fa 90deg", "set": true }
-{"option": "decoration:shadow:color", "custom": "99000000 0deg", "set": true }
-{"option": "general:col.inactive_border", "custom": "dcdd6f4 0deg", "set": true }
-{"option": "decoration:shadow:color_inactive", "custom": "26000000 0deg", "set": true }
-{"option": "animations:enabled", "int": 1, "set": true }
 $monitors
 EOF
 }
 
-# The monitor name in the TSV row's last column.
 picked() {
-  jq -sr -f "$captureState" | cut -f6 | jq -r .name
-}
-
-# The border and shadow colours, active then inactive.
-colours() {
-  jq -sr -f "$captureState" | cut -f1-4
+  jq -sr -f "$monitorUnderCursor" | jq -r .name
 }
 
 landscape=$(monitor DP-3 0 0 1.0 0 true)
@@ -60,10 +49,4 @@ portrait=$(monitor HDMI-A-1 3840 -732 1.2 3 false)
   run picked < <(reply 6000 2000 "$landscape" "$portrait")
   assert_success
   assert_output DP-3
-}
-
-@test "prefixes colours with 0x so keyword can parse them back" {
-  run colours < <(reply 100 100 "$landscape" "$portrait")
-  assert_success
-  assert_output "$(printf '0x66cdd6f4 0x3389b4fa 90deg\t0x99000000\t0xdcdd6f4 0deg\t0x26000000')"
 }

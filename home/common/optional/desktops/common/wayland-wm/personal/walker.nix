@@ -270,17 +270,21 @@ in {
 
   desktop.session.reload.commands.elephant = "systemctl --user try-restart elephant.service";
 
-  wayland.windowManager.hyprland = {
-    settings.bind = ["SUPER,space,exec,walker"];
+  wayland.windowManager.hyprland.settings = {
+    bind = [(lib.custom.hyprland.bind "SUPER + space" (lib.custom.hyprland.exec "walker"))];
 
     # Only the style is per-layer; timing and curve still come from the global layersIn.
-    settings.layerrule =
-      ["animation popin 88%, match:namespace walker"]
-      ++ lib.optionals (popupOpacity < 1) [
-        "blur on, match:namespace walker"
-        # Between the shadow's alpha and the panel's, so only the panel frosts.
-        "ignore_alpha ${toString ((shadowAlpha + popupOpacity) / 2)}, match:namespace walker"
-      ];
+    layer_rule = [
+      ({
+          match.namespace = "walker";
+          animation = "popin 88%";
+        }
+        // lib.optionalAttrs (popupOpacity < 1) {
+          blur = true;
+          # Between the shadow's alpha and the panel's, so only the panel frosts.
+          ignore_alpha = (shadowAlpha + popupOpacity) / 2;
+        })
+    ];
   };
 
   programs.niri.settings.binds."Mod+Space".action.spawn = "walker";

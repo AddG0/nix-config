@@ -50,10 +50,22 @@
   };
 in {
   # A splash it leaves floating opens mid-monitor, not at a stale spot off-screen in the VR layout.
-  wayland.windowManager.hyprland.settings.windowrule = [
-    "center 1, match:tag game, match:float 1"
+  wayland.windowManager.hyprland.settings.window_rule = [
+    {
+      match = {
+        tag = "game";
+        float = true;
+      };
+      center = true;
+    }
     # Windowed-mode games unfullscreen themselves; gamescope unmaps when its -f is ignored.
-    "suppress_event fullscreen, match:tag game, match:class negative:^(gamescope)$"
+    {
+      match = {
+        tag = "game";
+        class = "negative:^(gamescope)$";
+      };
+      suppress_event = "fullscreen";
+    }
   ];
 
   systemd.user.services = {

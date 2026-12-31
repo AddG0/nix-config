@@ -146,5 +146,5 @@ if [[ -z $addr ]] && command -v tmux >/dev/null; then
   fi
 fi
 
-[[ -n $addr ]] && hyprctl dispatch focuswindow "address:$addr" >/dev/null
+[[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
 exit 0

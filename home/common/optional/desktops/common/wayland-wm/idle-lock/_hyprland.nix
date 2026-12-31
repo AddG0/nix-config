@@ -1,5 +1,5 @@
-_: {
+{lib, ...}: {
   wayland.windowManager.hyprland.settings.bind = [
-    "SUPER,escape,exec,pidof hyprlock || hyprlock"
+    (lib.custom.hyprland.bind "SUPER + escape" (lib.custom.hyprland.exec "pidof hyprlock || hyprlock"))
   ];
 }

@@ -12,14 +12,14 @@
         else path
       ))
     (lib.filterAttrs (name: type:
-      !(lib.hasPrefix "_" name)
-      && ((type == "directory" && name != "tests") || (lib.hasSuffix ".nix" name && name != "default.nix")))
-    (builtins.readDir dir));
+        !(lib.hasPrefix "_" name)
+        && ((type == "directory" && name != "tests") || (lib.hasSuffix ".nix" name && name != "default.nix")))
+      (builtins.readDir dir));
 
   # Every home/<user>/common/optional besides home/common is that user's tree, found by its folder.
   userTrees = lib.mapAttrs (name: _: ../home + "/${name}/common/optional") (lib.filterAttrs (name: type:
-    type == "directory" && name != "common" && builtins.pathExists (../home + "/${name}/common/optional"))
-  (builtins.readDir ../home));
+      type == "directory" && name != "common" && builtins.pathExists (../home + "/${name}/common/optional"))
+    (builtins.readDir ../home));
 
   trees =
     {
@@ -36,9 +36,9 @@
   in
     lib.optional (entries ? "_suites.nix") (dir + "/_suites.nix")
     ++ lib.concatLists (lib.mapAttrsToList (name: type:
-      lib.optionals (type == "directory" && !lib.hasPrefix "_" name && !builtins.pathExists (dir + "/${name}/default.nix"))
-      (suiteFiles (dir + "/${name}")))
-    entries);
+        lib.optionals (type == "directory" && !lib.hasPrefix "_" name && !builtins.pathExists (dir + "/${name}/default.nix"))
+        (suiteFiles (dir + "/${name}")))
+      entries);
 
   mergeSuites = acc: file:
     acc
@@ -73,18 +73,18 @@
   suitesFromDeclarations = optional: decls:
     lib.fix (self:
       builtins.foldl' mergeSuites {} (map (d:
-        halvesFrom d.tree (d.declare {
-          inherit optional;
-          suites = self;
-        }))
-      decls));
+          halvesFrom d.tree (d.declare {
+            inherit optional;
+            suites = self;
+          }))
+        decls));
 
   suites = suitesFromDeclarations optional (lib.concatLists (lib.mapAttrsToList (tree: dir:
-    map (f: {
-      inherit tree;
-      declare = import f;
-    }) (suiteFiles dir))
-  trees));
+      map (f: {
+        inherit tree;
+        declare = import f;
+      }) (suiteFiles dir))
+    trees));
 
   treeOf = hostSpec: user:
     if user == hostSpec.primaryUsername
@@ -104,12 +104,12 @@
       else m;
     placeOf = m:
       lib.findFirst (place: place != null) null (lib.mapAttrsToList (_: root: let
-        prefix = toString root + "/";
-      in
-        if builtins.isPath m && lib.hasPrefix prefix (toString m)
-        then lib.splitString "/" (lib.removeSuffix ".nix" (lib.removePrefix prefix (toString m)))
-        else null)
-      roots);
+          prefix = toString root + "/";
+        in
+          if builtins.isPath m && lib.hasPrefix prefix (toString m)
+          then lib.splitString "/" (lib.removeSuffix ".nix" (lib.removePrefix prefix (toString m)))
+          else null)
+        roots);
     leavesAt = place: lib.filter builtins.isPath (map (name: lib.attrByPath place null optional.${name}) (builtins.attrNames roots));
     extrasOf = m: let
       place = placeOf m;
@@ -198,6 +198,7 @@ in {
   mkHookSchema = import ./hook-schema.nix {inherit lib;};
   mkJsonSettingsMerge = import ./json-settings-merge {inherit lib;};
   colors = import ./colors.nix {inherit lib;};
+  hyprland = import ./hyprland.nix {inherit lib;};
   inherit (import ./eqFilterGraph.nix {inherit lib;}) eqShapes mkEqFilterGraph;
   ai = import ./ai {
     inherit frontmatter lib;

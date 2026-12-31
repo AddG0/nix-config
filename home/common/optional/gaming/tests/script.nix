@@ -44,17 +44,11 @@
     printf '%s' "''${REJECT:-ok}"
   '';
 
-  inherit
-    (import ../_sdr-game-mode.nix {
-      inherit lib pkgs;
-      hyprland = fakeHyprctl;
-      hdrMonitors = [(monitor "DP-3" 3840)];
-      vrLayoutFragment = "$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf";
-      # DP-2 at its VR scale moves DP-3 left, so the VR rule has to carry DP-3's new position.
-      vrLayout = (import ../vr/_monitor-layout.nix {inherit lib;}).layout [(monitor "DP-2" 0 // {vrScale = 2;}) (monitor "DP-3" 3840)];
-    })
-    switch
-    ;
+  inherit (import ../_sdr-game-mode.nix {
+    inherit lib pkgs;
+    hyprland = fakeHyprctl;
+    hdrMonitors = [(monitor "DP-3" 3840)];
+  }) switch;
 
   monitorsWith = cm: [
     {

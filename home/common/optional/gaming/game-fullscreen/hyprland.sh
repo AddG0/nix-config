@@ -34,10 +34,14 @@ fullscreen_on() {
     monitors=$(hyprctl -j monitors)
     if [ "$(jq -r --arg a "$1" '.[] | select(.address == $a) | .monitor' <<<"$(hyprctl -j clients)")" != "$(jq -r --arg o "$2" '.[] | select(.name == $o) | .id' <<<"$monitors")" ]; then
       workspace=$(jq -r --arg o "$2" '.[] | select(.name == $o) | .activeWorkspace.id' <<<"$monitors")
-      commands+=("dispatch movetoworkspacesilent $workspace,address:$1")
+      commands+=("dispatch hl.dsp.window.move({ workspace = \"$workspace\", follow = false, window = \"address:$1\" })")
     fi
   fi
-  commands+=("dispatch settiled address:$1" "dispatch focuswindow address:$1" "dispatch fullscreen 0 set")
+  commands+=(
+    "dispatch hl.dsp.window.float({ action = \"disable\", window = \"address:$1\" })"
+    "dispatch hl.dsp.focus({ window = \"address:$1\" })"
+    'dispatch hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" })'
+  )
   reply=$(IFS=';' && hyprctl --batch "${commands[*]}" 2>&1) || true
   # hyprctl exits 0 when Hyprland rejects a command, so the reply is the only signal.
   if tr -s ' ' '\n' <<<"$reply" | grep -qvx -e ok -e ''; then

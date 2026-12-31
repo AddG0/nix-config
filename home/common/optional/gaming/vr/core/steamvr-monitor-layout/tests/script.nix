@@ -11,8 +11,8 @@
     grep -qx -- "$2" "$RUNNING"
   '';
 
-  # Each backend's held file: the fragment Hyprland sources, non-empty while held, and niri's marker.
-  hyprlandHeld = "$XDG_RUNTIME_DIR/steamvr-monitor-layout.conf";
+  # Each backend's held file: the fragment Hyprland loads, non-empty while held, and niri's marker.
+  hyprlandHeld = "$XDG_RUNTIME_DIR/steamvr-monitor-layout.lua";
   niriHeld = "$XDG_RUNTIME_DIR/steamvr-monitor-layout.held";
 
   # Records a command in $COMMANDS, and in $HELD_COMMANDS too while `held` (a test expression) holds.

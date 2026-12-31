@@ -34,8 +34,8 @@
   desktop.session.dpms.Hyprland = let
     hyprctl = lib.getExe' config.wayland.windowManager.hyprland.package "hyprctl";
   in {
-    off = "${hyprctl} dispatch dpms off";
-    on = "${hyprctl} dispatch dpms on";
+    off = "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"off\" })'";
+    on = "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"on\" })'";
   };
 
   lib.hyprland = let

@@ -1,10 +1,13 @@
-# After Hyprland boots into its recovery config, rerun what `hyprctl reload` skips; invoked from extraConfig to avoid recursing on settings.workspace.
+# After Hyprland boots into its recovery config, rerun what `hyprctl reload` skips; hooked in from extraConfig since it reads `settings`.
 {
   config,
   pkgs,
   lib,
   ...
 }: let
+  hypr = lib.custom.hyprland;
+  hyprLib = import ./lib.nix {inherit lib;};
+  inherit (config.wayland.windowManager.hyprland) settings;
   hyprctl = "${pkgs.hyprland}/bin/hyprctl";
   systemctl = "${pkgs.systemd}/bin/systemctl";
 
@@ -22,54 +25,29 @@
     done
   '';
 
-  # exec-once dispatched against the recovery config, so the real entries never fire on their own.
-  execOnceRelaunch = pkgs.writeShellScript "hyprland-recovery-exec-once" ''
+  # hyprland.start fires against the recovery config, so our own start handlers never run on their own.
+  startHandlers = lib.filter (entry: lib.head entry._args == "hyprland.start") (settings.on or []);
+  startRelaunch = pkgs.writeShellScript "hyprland-recovery-start" ''
     set -eu
-    config="''${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.conf"
-    [ -r "$config" ] || exit 0
-    ${pkgs.gnused}/bin/sed -n 's/^[[:space:]]*exec-once[[:space:]]*=[[:space:]]*//p' "$config" \
-      | while IFS= read -r line; do
-          [ -n "$line" ] || continue
-          setsid sh -c "$line" >/dev/null 2>&1 &
-        done
+    ${lib.concatMapStringsSep "\n" (entry: "${hyprctl} eval ${lib.escapeShellArg "(${(lib.last entry._args).expr})()"}") startHandlers}
   '';
 
   # Workspace monitor rules bind only at creation, so ones made during recovery sit on the wrong output.
-  trim = s: lib.removePrefix " " (lib.removeSuffix " " s);
-  parsePin = wsString: let
-    parts = lib.splitString "," wsString;
-    workspace = trim (builtins.head parts);
-    monitorPart =
-      lib.findFirst
-      (p: lib.hasPrefix "monitor:" (trim p))
-      null
-      (builtins.tail parts);
-  in
-    if monitorPart == null
-    then null
-    else {
-      inherit workspace;
-      monitor = lib.removePrefix "monitor:" (trim monitorPart);
-    };
-  workspaces = config.wayland.windowManager.hyprland.settings.workspace or [];
-  pins = lib.filter (x: x != null) (map parsePin workspaces);
   workspaceRepin = pkgs.writeShellScript "hyprland-recovery-workspaces" ''
     set -eu
     ${lib.concatMapStringsSep "\n"
-      (p: "${hyprctl} dispatch moveworkspacetomonitor ${p.workspace} ${p.monitor}")
-      pins}
+      (pin: "${hyprctl} dispatch ${lib.escapeShellArg (hypr.dsp "workspace.move" (lib.getAttrs ["workspace" "monitor"] pin)).expr}")
+      (hyprLib.pinnedWorkspaces settings)}
   '';
 
-  # Runs once per instance (marker keyed on $HYPRLAND_INSTANCE_SIGNATURE), only if its log shows recoverycfg.conf.
+  # Runs once per instance (marker keyed on $HYPRLAND_INSTANCE_SIGNATURE), only if Hyprland wrote it a recovery config.
   recoveryHandler = pkgs.writeShellScript "hyprland-recovery-handler" ''
     set -eu
     runtime_dir="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     sig="''${HYPRLAND_INSTANCE_SIGNATURE:-unknown}"
     marker="$runtime_dir/hyprland-recovery-handled-$sig"
-    log="$runtime_dir/hypr/$sig/hyprland.log"
     [ -e "$marker" ] && exit 0
-    [ -r "$log" ] || exit 0
-    ${pkgs.gnugrep}/bin/grep -qF "recoverycfg.conf" "$log" || exit 0
+    [ -e "$runtime_dir/hypr/$sig/recoverycfg.lua" ] || exit 0
     # GC orphan markers from dead Hyprland instances before planting ours.
     for m in "$runtime_dir"/hyprland-recovery-handled-*; do
       [ -e "$m" ] || continue
@@ -77,12 +55,12 @@
       [ -d "$runtime_dir/hypr/$osig" ] || rm -f "$m"
     done
     ${serviceRelaunch} || true
-    ${execOnceRelaunch} || true
+    ${startRelaunch} || true
     ${workspaceRepin} || true
     touch "$marker"
   '';
 in {
   wayland.windowManager.hyprland.extraConfig = lib.mkAfter ''
-    exec = ${recoveryHandler}
+    hl.on("config.reloaded", function() hl.exec_cmd("${recoveryHandler}") end)
   '';
 }

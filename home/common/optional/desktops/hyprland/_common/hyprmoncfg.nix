@@ -4,22 +4,12 @@
   lib,
   pkgs,
   ...
-}: let
-  monitorsConf = "${config.xdg.configHome}/hypr/hyprmoncfg-monitors.conf";
-in
-  lib.mkIf (config.hostSpec.hostType == "laptop") {
-    home.packages = [pkgs.hyprmoncfg];
+}:
+lib.mkIf (config.hostSpec.hostType == "laptop") {
+  home.packages = [pkgs.hyprmoncfg];
 
-    # Hyprland's source directive errors on a missing file before the first apply.
-    home.activation.createHyprmoncfgMonitorsConf = lib.hm.dag.entryAfter ["writeBoundary"] ''
-      if [ ! -f ${lib.escapeShellArg monitorsConf} ]; then
-        run mkdir -p ${lib.escapeShellArg (dirOf monitorsConf)}
-        run touch ${lib.escapeShellArg monitorsConf}
-      fi
-    '';
-
-    # hyprmoncfg appends this to hyprland.conf itself, which is read-only here; sourced last so its layout wins.
-    wayland.windowManager.hyprland.extraConfig = ''
-      source = ${monitorsConf}
-    '';
-  }
+  # hyprmoncfg would add this line to hyprland.lua itself, which is read-only here, so it must match its own spelling; last so its layout wins.
+  wayland.windowManager.hyprland.extraConfig = ''
+    do local path = (os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config") .. "/hypr/hyprmoncfg-monitors.lua"; local file = io.open(path, "r"); if file then file:close(); dofile(path) end end
+  '';
+}

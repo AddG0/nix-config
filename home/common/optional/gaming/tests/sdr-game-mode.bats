@@ -14,8 +14,8 @@ setup() {
   : >commands.log
   unset REJECT
   pids=()
-  sdr_rule="DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,cm,srgb"
-  vr_sdr_rule="DP-3,3840x2160@144.0,1920x0,1.000000,transform,0,vrr,0,cm,srgb"
+  # Only what changes: Hyprland merges it into the live rule, so mode and position stay, SteamVR's included.
+  sdr_rule='hl.monitor({ ["bitdepth"] = 8, ["cm"] = "srgb", ["output"] = "DP-3", ["sdr_max_luminance"] = 80 })'
 }
 
 teardown() {
@@ -69,7 +69,7 @@ expect_commands() {
 
 @test "switches an HDR monitor to sRGB for a fullscreen XWayland game" {
   scenario switches
-  expect_commands "keyword monitor $sdr_rule"
+  expect_commands "eval $sdr_rule"
 }
 
 @test "leaves the monitor in HDR for a game tagged keep-hdr" {
@@ -93,7 +93,7 @@ expect_commands() {
   sleep 60 3>&- &
   pids+=("$!")
   scenario gamescope-sdr "$!"
-  expect_commands "keyword monitor $sdr_rule"
+  expect_commands "eval $sdr_rule"
 }
 
 @test "leaves the monitor in HDR for a game in a gamescope started with HDR" {
@@ -116,23 +116,23 @@ expect_commands() {
 @test "moves a special workspace off the monitor before switching, since it blocks direct scanout" {
   scenario special
   expect_commands \
-    "dispatch moveworkspacetomonitor special:special HDMI-A-1" \
-    "keyword monitor $sdr_rule"
+    'dispatch hl.dsp.workspace.move({ workspace = "special:special", monitor = "HDMI-A-1" })' \
+    "eval $sdr_rule"
 }
 
 @test "keeps the monitor in sRGB when a notification takes the game out of fullscreen" {
   scenario unfullscreened
-  expect_commands "keyword monitor $sdr_rule" reload
+  expect_commands "eval $sdr_rule" reload
 }
 
 @test "restores HDR once the game that switched the monitor closes" {
   scenario closed
-  expect_commands "keyword monitor $sdr_rule" reload
+  expect_commands "eval $sdr_rule" reload
 }
 
 @test "restores HDR once the game that switched the monitor moves to another monitor" {
   scenario moved
-  expect_commands "keyword monitor $sdr_rule" reload
+  expect_commands "eval $sdr_rule" reload
 }
 
 @test "restores HDR when a game closes on a monitor already in sRGB when the daemon started" {
@@ -153,30 +153,12 @@ expect_commands() {
 @test "reports a rejected switch instead of claiming it switched" {
   export REJECT="invalid resolution"
   scenario rejected
-  expect_commands "keyword monitor $sdr_rule"
+  expect_commands "eval $sdr_rule"
   assert_output --partial "was rejected: invalid resolution"
   refute_output --partial "switched it to sRGB"
 }
 
 @test "switches again when a config reload puts the monitor back in HDR under the game" {
   scenario reloaded
-  expect_commands "keyword monitor $sdr_rule" "keyword monitor $sdr_rule"
-}
-
-@test "switches at the monitor's VR rate and position while SteamVR holds the VR layout" {
-  echo "monitorv2 {" >"$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf"
-  scenario switches
-  expect_commands "keyword monitor $vr_sdr_rule"
-}
-
-@test "switches at the declared rate when the SteamVR fragment is empty" {
-  : >"$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf"
-  scenario switches
-  expect_commands "keyword monitor $sdr_rule"
-}
-
-@test "restores HDR with a reload while SteamVR holds the VR layout, since the sourced fragment keeps them" {
-  echo "monitorv2 {" >"$XDG_RUNTIME_DIR/steamvr-refresh-rates.conf"
-  scenario closed
-  expect_commands "keyword monitor $vr_sdr_rule" reload
+  expect_commands "eval $sdr_rule" "eval $sdr_rule"
 }

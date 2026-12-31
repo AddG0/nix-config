@@ -6,19 +6,35 @@
 }: let
   primaryMonitor = lib.findFirst (m: m.primary) null config.display.monitors;
 in {
-  wayland.windowManager.hyprland.settings.windowrule =
+  wayland.windowManager.hyprland.settings.window_rule =
     [
       # Steam maps this dialog as a normal window, so it tiles full-height.
-      "float on, match:class ^([Ss]team)$, match:title ^(Authorize Device)$"
-      "center 1, match:class ^([Ss]team)$, match:title ^(Authorize Device)$"
-      "float on, match:title ^(ProtonFixes)$"
+      {
+        match = {
+          class = "^([Ss]team)$";
+          title = "^(Authorize Device)$";
+        };
+        float = true;
+        center = true;
+      }
+      {
+        match.title = "^(ProtonFixes)$";
+        float = true;
+      }
       # BepInEx's console; class too, since gamescope's window can map with the same title.
-      "tag +hidden, match:class ^(steam_app_1966720)$, match:title .*Lethal Company\\.exe"
+      {
+        match = {
+          class = "^(steam_app_1966720)$";
+          title = ".*Lethal Company\\.exe";
+        };
+        tag = "+hidden";
+      }
     ]
     # Steam toasts ignore the X11 primary; without "silent" they drag the cursor along.
-    ++ lib.optionals (primaryMonitor != null) [
-      "float on, match:title ^(notificationtoasts.*)$"
-      "monitor ${primaryMonitor.output} silent, match:title ^(notificationtoasts.*)$"
-      "move 100%-w-20 100%-h-20, match:title ^(notificationtoasts.*)$"
-    ];
+    ++ lib.optional (primaryMonitor != null) {
+      match.title = "^(notificationtoasts.*)$";
+      float = true;
+      monitor = "${primaryMonitor.output} silent";
+      move = ["monitor_w-window_w-20" "monitor_h-window_h-20"];
+    };
 }

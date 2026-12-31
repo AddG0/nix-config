@@ -27,7 +27,7 @@ plays_media() {
   return 1
 }
 
-# Hyprland maps every new floating window above a fullscreen one; alterzorder bottom clears that.
+# Hyprland maps every new floating window above a fullscreen one; sending it to the bottom clears that.
 lower_if_over_video() {
   local window=$1 clients fullscreen_pids reply status=0
   if ! clients=$(hyprctl -j clients); then
@@ -50,7 +50,7 @@ lower_if_over_video() {
   # shellcheck disable=SC2086 # one PID per word
   [ -n "$fullscreen_pids" ] && plays_media $fullscreen_pids || return 0
 
-  reply=$(hyprctl dispatch alterzorder "bottom,address:$window" 2>&1) || status=$?
+  reply=$(hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = \"bottom\", window = \"address:$window\" })" 2>&1) || status=$?
   if [ "$status" -ne 0 ] || [ "$reply" != ok ]; then
     echo "lowering window $window under fullscreen failed (hyprctl exit $status): $reply" >&2
   fi

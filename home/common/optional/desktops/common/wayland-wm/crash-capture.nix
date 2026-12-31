@@ -11,7 +11,7 @@
   # null both when code-assistant-profiles is off and when no target is enabled.
   hasAgent = launcher != null && agentCfg.defaultAgent != null;
 
-  # Fixed app-id so a windowrule can single out the diagnosis window.
+  # Fixed app-id so a window rule can single out the diagnosis window.
   appId = "dev.crash-capture.diagnosis";
 
   # The flake nh builds from, resolved here because user units get no session vars.

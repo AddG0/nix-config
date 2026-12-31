@@ -19,7 +19,7 @@
             window="0x''${window%%,*}"
             # --batch exits 0 even when a dispatch fails, so check each reply line.
             status=0
-            reply=$(hyprctl --batch "dispatch focuswindow address:$window; dispatch fullscreen 0 set" 2>&1) || status=$?
+            reply=$(hyprctl --batch "dispatch hl.dsp.focus({ window = \"address:$window\" }) ; dispatch hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"set\" })" 2>&1) || status=$?
             if [ "$status" -ne 0 ] || grep -qvE '^(ok)?$' <<<"$reply"; then
               echo "failed to fullscreen Safe Eyes window $window (hyprctl exit $status): $(tr '\n' ' ' <<<"$reply")" >&2
             fi

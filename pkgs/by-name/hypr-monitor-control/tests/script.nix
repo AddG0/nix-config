@@ -5,7 +5,7 @@
   runCommand,
   writeShellScriptBin,
 }: let
-  # Queries print $MONITORS_JSON (plus monitors disabled through it), its active subset or $WORKSPACES_JSON; other calls log to $HYPRCTL_LOG, `keyword` replies $HYPRCTL_REPLY (default ok).
+  # Queries print $MONITORS_JSON (plus monitors disabled through it), its active subset or $WORKSPACES_JSON; other calls log to $HYPRCTL_LOG, `eval` replies $HYPRCTL_REPLY (default ok).
   fakeHyprland = writeShellScriptBin "hyprctl" ''
     disabled=$HYPRCTL_LOG.disabled
     touch "$disabled"
@@ -14,10 +14,10 @@
       "monitors all -j") monitors ;;
       "monitors -j") monitors | jq '[.[] | select(.disabled | not)]' ;;
       "-j workspaces") cat "$WORKSPACES_JSON" ;;
-      keyword*)
+      eval*)
         printf '%s\n' "$*" >>"$HYPRCTL_LOG"
         reply=''${HYPRCTL_REPLY:-ok}
-        if [ "$reply" = ok ] && [[ "$3" == *,disable ]]; then echo "''${3%,disable}" >>"$disabled"; fi
+        if [ "$reply" = ok ] && [[ "$2" =~ output\ =\ \"([^\"]+)\",\ disabled\ =\ true ]]; then echo "''${BASH_REMATCH[1]}" >>"$disabled"; fi
         echo "$reply"
         ;;
       reload | dispatch*) printf '%s\n' "$*" >>"$HYPRCTL_LOG" ;;
@@ -38,7 +38,7 @@
           monitor = "DP-1";
         }
         {
-          workspace = "2";
+          workspace = "name:F10";
           monitor = "DP-1";
         }
       ];

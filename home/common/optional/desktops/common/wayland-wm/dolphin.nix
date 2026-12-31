@@ -235,9 +235,17 @@ in {
     home.packages = [wrappedDolphin];
 
     wayland.windowManager.hyprland.settings = {
-      bind = ["CTRL_ALT,f,exec,dolphin"];
+      bind = [(lib.custom.hyprland.bind "CTRL + ALT + f" (lib.custom.hyprland.exec "dolphin"))];
       # KIO file-operation progress; its title tracks the job, so match the first one
-      windowrule = ["float on, match:class ^(org\\.kde\\.dolphin)$, match:initial_title ^(Copying|Creating directory|Deleting|Examining|Mounting|Moving|Renaming|Transferring|Unmounting) — Dolphin$"];
+      window_rule = [
+        {
+          match = {
+            class = "^(org\\.kde\\.dolphin)$";
+            initial_title = "^(Copying|Creating directory|Deleting|Examining|Mounting|Moving|Renaming|Transferring|Unmounting) — Dolphin$";
+          };
+          float = true;
+        }
+      ];
     };
     programs.niri.settings.binds."Ctrl+Alt+F".action.spawn = "dolphin";
   };

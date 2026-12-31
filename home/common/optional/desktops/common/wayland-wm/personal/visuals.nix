@@ -25,18 +25,36 @@
   medium = 1; # 100ms
   long = 3; # 300ms
   edgeGap = 8;
+
+  bezier = name: points: {
+    _args = [
+      name
+      {
+        type = "bezier";
+        inherit points;
+      }
+    ];
+  };
+  animate = leaf: speed: curve: {
+    inherit leaf speed;
+    enabled = true;
+    bezier = curve;
+  };
 in {
   wayland.windowManager.hyprland.settings = {
-    general = {
+    config.general = {
       border_size = 1;
       gaps_in = lib.mkForce 4;
       gaps_out = lib.mkForce edgeGap;
       # Lit from above: a light top edge fading into the accent.
-      "col.active_border" = lib.mkForce "rgba(${onSurface}66) rgba(${primary}33) 90deg";
+      "col.active_border" = lib.mkForce {
+        colors = ["rgba(${onSurface}66)" "rgba(${primary}33)"];
+        angle = 90;
+      };
       "col.inactive_border" = lib.mkForce "rgba(${onSurface}0d)";
     };
 
-    decoration = {
+    config.decoration = {
       rounding = windowRounding;
       rounding_power = 2.0;
       active_opacity = 1.0;
@@ -74,14 +92,16 @@ in {
     };
 
     # Special-workspace windows stay glass, so an accent rim marks them as the layer above.
-    windowrule = [
-      "no_blur on, match:workspace s[true]"
-      "border_color rgba(${primary}cc) rgba(${primary}33) 90deg rgba(${primary}66) rgba(${primary}1a) 90deg, match:workspace s[true]"
+    window_rule = [
+      {
+        match.workspace = "s[true]";
+        no_blur = true;
+        border_color = "rgba(${primary}cc) rgba(${primary}33) 90deg rgba(${primary}66) rgba(${primary}1a) 90deg";
+      }
     ];
 
-    # hy3's tabbed groups. hy3 0.55 renamed the flat `col.*` colour keys to `colors.*` (`colors.active_border`) and ignores the old ones;
-    # `hyprctl getoption plugin:hy3:tabs:colors:active` shows whether one is set.
-    plugin.hy3.tabs = {
+    # hy3's tabbed groups.
+    config.plugin.hy3.tabs = {
       # radius == height/2 gives M3 "full" shape.
       height = 32;
       padding = 6;
@@ -100,35 +120,37 @@ in {
       blur = false;
       opacity = 1.0;
 
-      "col.active" = "rgba(${primary}33)";
-      "col.active.border" = "rgba(${primary}ff)";
-      "col.active.text" = "rgba(${primary}ff)";
+      colors = {
+        active = "rgba(${primary}33)";
+        active_border = "rgba(${primary}ff)";
+        active_text = "rgba(${primary}ff)";
 
-      "col.active_alt_monitor" = "rgba(${primary}1a)";
-      "col.active_alt_monitor.border" = "rgba(${outline}ff)";
-      "col.active_alt_monitor.text" = "rgba(${onSurface}ff)";
+        active_alt_monitor = "rgba(${primary}1a)";
+        active_alt_monitor_border = "rgba(${outline}ff)";
+        active_alt_monitor_text = "rgba(${onSurface}ff)";
 
-      # hy3 "focused" = group has focus but this tab isn't the active one.
-      "col.focused" = "rgba(${primary}1a)";
-      "col.focused.border" = "rgba(${outline}ff)";
-      "col.focused.text" = "rgba(${onSurface}ff)";
+        # hy3 "focused" = group has focus but this tab isn't the active one.
+        focused = "rgba(${primary}1a)";
+        focused_border = "rgba(${outline}ff)";
+        focused_text = "rgba(${onSurface}ff)";
 
-      "col.inactive" = "rgba(${surfaceContainer}ff)";
-      "col.inactive.border" = "rgba(${outlineVariant}ff)";
-      "col.inactive.text" = "rgba(${onSurfaceVariant}ff)";
+        inactive = "rgba(${surfaceContainer}ff)";
+        inactive_border = "rgba(${outlineVariant}ff)";
+        inactive_text = "rgba(${onSurfaceVariant}ff)";
 
-      # The one role that breaks the accent pattern — urgency must read instantly.
-      "col.urgent" = "rgba(${error}ff)";
-      "col.urgent.border" = "rgba(${error}ff)";
-      "col.urgent.text" = "rgba(${c.base00}ff)";
+        # The one role that breaks the accent pattern — urgency must read instantly.
+        urgent = "rgba(${error}ff)";
+        urgent_border = "rgba(${error}ff)";
+        urgent_text = "rgba(${c.base00}ff)";
 
-      # Set by hy3:locktab; tertiary keeps "pinned" distinct from selected/urgent.
-      "col.locked" = "rgba(${tertiary}33)";
-      "col.locked.border" = "rgba(${tertiary}ff)";
-      "col.locked.text" = "rgba(${tertiary}ff)";
+        # Set by hy3:locktab; tertiary keeps "pinned" distinct from selected/urgent.
+        locked = "rgba(${tertiary}33)";
+        locked_border = "rgba(${tertiary}ff)";
+        locked_text = "rgba(${tertiary}ff)";
+      };
     };
 
-    misc = {
+    config.misc = {
       animate_manual_resizes = true;
       animate_mouse_windowdragging = false;
       # Hides the terminal while a GUI app it launched is open.
@@ -144,9 +166,13 @@ in {
 
     # Three-finger workspace swipe; inert without a touchpad.
     gesture = [
-      "3, horizontal, workspace"
+      {
+        fingers = 3;
+        direction = "horizontal";
+        action = "workspace";
+      }
     ];
-    gestures = {
+    config.gestures = {
       # ~400px feels right; 300 is too sensitive, 500+ is sluggish.
       workspace_swipe_distance = 400;
       # Assumes natural scroll; a host without it should override this.
@@ -163,35 +189,35 @@ in {
       workspace_swipe_use_r = true;
     };
 
-    animations = {
-      enabled = true;
-      # M3's enter/exit easing split is what reads as Material.
-      bezier = [
-        "emphasized, 0.2, 0, 0, 1"
-        "emphasizedDecelerate, 0.05, 0.7, 0.1, 1"
-        "emphasizedAccelerate, 0.3, 0, 0.8, 0.15"
-      ];
-      # Retune speed via the short/medium/long tokens, not these lines.
-      animation = [
-        "windows, 1, ${toString medium}, emphasizedDecelerate, popin 92%"
-        "windowsOut, 1, ${toString short}, emphasizedAccelerate, popin 92%"
-        "fadeIn, 1, ${toString medium}, emphasizedDecelerate"
-        "fadeOut, 1, ${toString short}, emphasizedAccelerate"
-        # Focus-transition events.
-        "fadeSwitch, 1, ${toString short}, emphasized"
-        "fadeShadow, 1, ${toString medium}, emphasized"
-        "fadeDim, 1, ${toString short}, emphasized"
-        "workspaces, 1, ${toString medium}, emphasized, slidefade 20%"
-        # The full-height entrance reads better slower; the exit stays short.
-        "specialWorkspaceIn, 1, ${toString long}, emphasizedDecelerate, slidefadevert -100%"
-        "specialWorkspaceOut, 1, ${toString short}, emphasizedAccelerate, slidefadevert -100%"
-        "layersIn, 1, ${toString medium}, emphasizedDecelerate, slide"
-        "layersOut, 1, ${toString short}, emphasizedAccelerate, slide"
-        "fadeLayersIn, 1, ${toString short}, emphasizedDecelerate"
-        "fadeLayersOut, 1, ${toString short}, emphasizedAccelerate"
-        "border, 1, ${toString short}, emphasized"
-      ];
+    config.animations.enabled = true;
+
+    # M3's enter/exit easing split is what reads as Material.
+    curve = lib.mapAttrsToList bezier {
+      emphasized = [[0.2 0] [0 1]];
+      emphasizedDecelerate = [[0.05 0.7] [0.1 1]];
+      emphasizedAccelerate = [[0.3 0] [0.8 0.15]];
     };
+
+    # Retune speed via the short/medium/long tokens, not these lines.
+    animation = [
+      (animate "windows" medium "emphasizedDecelerate" // {style = "popin 92%";})
+      (animate "windowsOut" short "emphasizedAccelerate" // {style = "popin 92%";})
+      (animate "fadeIn" medium "emphasizedDecelerate")
+      (animate "fadeOut" short "emphasizedAccelerate")
+      # Focus-transition events.
+      (animate "fadeSwitch" short "emphasized")
+      (animate "fadeShadow" medium "emphasized")
+      (animate "fadeDim" short "emphasized")
+      (animate "workspaces" medium "emphasized" // {style = "slidefade 20%";})
+      # The full-height entrance reads better slower; the exit stays short.
+      (animate "specialWorkspaceIn" long "emphasizedDecelerate" // {style = "slidefadevert -100%";})
+      (animate "specialWorkspaceOut" short "emphasizedAccelerate" // {style = "slidefadevert -100%";})
+      (animate "layersIn" medium "emphasizedDecelerate" // {style = "slide";})
+      (animate "layersOut" short "emphasizedAccelerate" // {style = "slide";})
+      (animate "fadeLayersIn" short "emphasizedDecelerate")
+      (animate "fadeLayersOut" short "emphasizedAccelerate")
+      (animate "border" short "emphasized")
+    ];
   };
 
   # stylix maps this to base04 — 2.46:1 as label text. The muted tone is 7.37:1.

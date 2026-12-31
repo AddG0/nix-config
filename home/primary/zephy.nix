@@ -9,8 +9,13 @@
 
   desktops.defaultSession = "hyprland";
 
-  # The connector, not desc:, since recovery.nix passes the monitor to hyprctl unquoted.
-  wayland.windowManager.hyprland.settings.workspace = ["3, monitor:DP-3, default:true"];
+  wayland.windowManager.hyprland.settings.workspace_rule = [
+    {
+      workspace = "3";
+      monitor = "DP-3";
+      default = true;
+    }
+  ];
 
   # programs.plasma.input.mice = [
   #   {

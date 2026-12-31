@@ -40,7 +40,10 @@
   programs.rlbot.enable = true;
 
   # Match on title — the injector shares Rocket League's class (steam_app_252950).
-  wayland.windowManager.hyprland.settings.windowrule = [
-    "tag +hidden, match:title ^(BakkesModInjectorCpp)$"
+  wayland.windowManager.hyprland.settings.window_rule = [
+    {
+      match.title = "^(BakkesModInjectorCpp)$";
+      tag = "+hidden";
+    }
   ];
 }

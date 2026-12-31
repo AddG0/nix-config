@@ -10,22 +10,22 @@
   monitorLayout = import ../../_monitor-layout.nix {inherit lib;};
   declared = config.display.monitors;
   # Each enabled monitor the VR layout changes, as {declared, vr}.
-  changed = lib.filter ({
-    declared,
-    vr,
-  }:
-    declared.enabled && (vr.refreshRate != declared.refreshRate || vr.scale != declared.scale || vr.x != declared.x))
-  (lib.zipListsWith (declared: vr: {inherit declared vr;}) declared (monitorLayout.layout declared));
+  changed =
+    lib.filter ({
+      declared,
+      vr,
+    }:
+      declared.enabled && (vr.refreshRate != declared.refreshRate || vr.scale != declared.scale || vr.x != declared.x))
+    (lib.zipListsWith (declared: vr: {inherit declared vr;}) declared (monitorLayout.layout declared));
   vrMonitors = map (c: c.vr) changed;
   hyprlandFragment = monitorLayout.hyprlandFragment config;
   onHyprland = config.wayland.windowManager.hyprland.enable && vrMonitors != [];
 
-  # The monitor's declared monitorv2 block at its VR layout; hyprlang needs `output` first.
+  # The monitor's declared rule at its VR layout.
   hyprlandAtVrLayout = vr:
-    pkgs.writeText "${vr.output}-at-vr-layout.conf" (lib.hm.generators.toHyprconf {
-      attrs.monitorv2 = [(hyprLib.monitorv2 vr)];
-      inherit (config.wayland.windowManager.hyprland) importantPrefixes;
-    });
+    pkgs.writeText "${vr.output}-at-vr-layout.lua" ''
+      hl.monitor(${lib.custom.hyprland.toLua (hyprLib.monitorRule vr)})
+    '';
 
   target = config.programs.steamvr.session.target;
 
@@ -75,13 +75,13 @@
     };
   };
 in {
-  # Sourced last so it overrides the declared monitorv2 blocks key by key, and any reload keeps the VR rates.
+  # Loaded last so it overrides the declared monitor rules key by key, and any reload keeps the VR layout.
   wayland.windowManager.hyprland.extraConfig = lib.mkIf onHyprland ''
-    source = ${hyprlandFragment}
+    require("${hyprlandFragment}")
   '';
 
-  # Hyprland's source directive errors on a missing file, so it must exist before onFilesChange reloads.
-  home.activation.createSteamvrRefreshRatesFragment = lib.mkIf onHyprland (lib.hm.dag.entryBetween ["linkGeneration"] ["writeBoundary"] ''
+  # require errors on a missing file, so it must exist before onFilesChange reloads.
+  home.activation.createSteamvrMonitorLayoutFragment = lib.mkIf onHyprland (lib.hm.dag.entryBetween ["linkGeneration"] ["writeBoundary"] ''
     if [ ! -f ${lib.escapeShellArg hyprlandFragment} ]; then
       run mkdir -p ${lib.escapeShellArg (dirOf hyprlandFragment)}
       run touch ${lib.escapeShellArg hyprlandFragment}
@@ -109,12 +109,13 @@ in {
       held = "$XDG_RUNTIME_DIR/steamvr-monitor-layout.held";
       heldCondition.ConditionPathExists = "%t/steamvr-monitor-layout.held";
       # OUTPUT SIZE VR_RATE VR_SCALE VR_X Y RATE SCALE X: the VR layout, then what restoring puts back.
-      monitors = map ({
-        declared,
-        vr,
-      }:
-        lib.concatMapStringsSep " " toString [vr.output "${toString vr.width}x${toString vr.height}" vr.refreshRate vr.scale vr.x vr.y declared.refreshRate declared.scale declared.x])
-      changed;
+      monitors =
+        map ({
+          declared,
+          vr,
+        }:
+          lib.concatMapStringsSep " " toString [vr.output "${toString vr.width}x${toString vr.height}" vr.refreshRate vr.scale vr.x vr.y declared.refreshRate declared.scale declared.x])
+        changed;
     }))
   ]);
 }

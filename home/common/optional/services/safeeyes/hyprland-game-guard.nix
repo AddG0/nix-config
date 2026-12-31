@@ -16,7 +16,7 @@ lib.mkIf config.wayland.windowManager.hyprland.enable (lib.mkMerge [
     conditionFn = ''
       condition_active() {
         local count
-        # windowrule-applied tags report with a `*` suffix; hand-set ones don't.
+        # window-rule-applied tags report with a `*` suffix; hand-set ones don't.
         count=$(hyprctl clients -j 2>/dev/null \
           | jq '[.[] | select(.tags | any(rtrimstr("*") == "game"))] | length' 2>/dev/null) || return 1
         [ -n "$count" ] && [ "$count" -gt 0 ]

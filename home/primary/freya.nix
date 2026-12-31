@@ -95,8 +95,8 @@
     #   M4 → kernel KEY_F14 → keysym XF86Launch5   (hwdb, was 0x700d3)
     #   M5 → kernel KEY_F15 → keysym XF86Launch6   (keyd, was Meta+Alt+K)
     bind = [
-      ", XF86Launch5, exec, ${config.programs.noctalia.package}/bin/noctalia msg power-cycle"
-      ", XF86Launch6, exec, ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
+      (lib.custom.hyprland.bind "XF86Launch5" (lib.custom.hyprland.exec "${config.programs.noctalia.package}/bin/noctalia msg power-cycle"))
+      (lib.custom.hyprland.bind "XF86Launch6" (lib.custom.hyprland.exec "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
     ];
   };
 

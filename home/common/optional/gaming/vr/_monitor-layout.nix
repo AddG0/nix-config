@@ -34,6 +34,6 @@
       })
     monitors;
 
-  # The fragment hyprland.conf sources after the declared monitors; non-empty while SteamVR holds the VR layout, which SDR game mode reads.
-  hyprlandFragment = config: "${config.xdg.stateHome}/hypr/steamvr-refresh-rates.conf";
+  # The fragment hyprland.lua loads after the declared monitors; non-empty while SteamVR holds the VR layout.
+  hyprlandFragment = config: "${config.xdg.stateHome}/hypr/steamvr-monitor-layout.lua";
 }

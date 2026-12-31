@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# Hyprland backend: each monitor is a file holding its declared monitorv2 block at its VR layout; $held is the fragment hyprland.conf sources after the declared ones.
+# Hyprland backend: each monitor is a file holding its declared hl.monitor rule at its VR layout; $held is the fragment hyprland.lua loads after the declared ones.
 
-# hyprctl exits 0 when Hyprland rejects a command, so the reply is the only signal.
+# hyprctl exits non-zero only on some rejections, so go by the reply.
 hyprctl_accepted() {
   local reply
   reply=$(hyprctl "$@" 2>&1) || true

@@ -6,15 +6,12 @@
   ...
 }: let
   hdrMonitors = lib.filter (m: m.enabled && m.hdr) config.display.monitors;
-  vrMonitorLayout = import ./vr/_monitor-layout.nix {inherit lib;};
   sdrGameMode = import ./_sdr-game-mode.nix {
     inherit lib pkgs hdrMonitors;
     hyprland = config.wayland.windowManager.hyprland.package;
-    vrLayoutFragment = vrMonitorLayout.hyprlandFragment config;
-    vrLayout = vrMonitorLayout.layout config.display.monitors;
   };
 in {
-  wayland.windowManager.hyprland.settings.bind = lib.optional (hdrMonitors != []) "SUPER ALT,b,exec,${lib.getExe sdrGameMode.toggle}";
+  wayland.windowManager.hyprland.settings.bind = lib.optional (hdrMonitors != []) (lib.custom.hyprland.bind "SUPER + ALT + b" (lib.custom.hyprland.exec (lib.getExe sdrGameMode.toggle)));
 
   systemd.user.services.sdr-game-mode = lib.mkIf (hdrMonitors != [] && config.wayland.windowManager.hyprland.enable) {
     Unit = {
@@ -31,27 +28,56 @@ in {
   };
 
   # Forza's XWayland fullscreen-on-map crashes Hyprland 0.54.3; mkBefore so `tag +game` precedes its consumers.
-  wayland.windowManager.hyprland.settings.windowrule = lib.mkMerge [
+  wayland.windowManager.hyprland.settings.window_rule = lib.mkMerge [
     (lib.mkBefore ([
-        "suppress_event fullscreen, match:title ^(Forza Horizon \\d+)$"
-        "suppress_event fullscreen, match:class ^(steam_app_2483190)$" # Forza Horizon 6
+        {
+          match.title = "^(Forza Horizon \\d+)$";
+          suppress_event = "fullscreen";
+        }
+        # Forza Horizon 6
+        {
+          match.class = "^(steam_app_2483190)$";
+          suppress_event = "fullscreen";
+        }
         # Scrap Mechanic maps its X11 window as a dialog, so Hyprland auto-floats it tiny.
-        "float off, match:class ^(steam_app_387990)$"
+        {
+          match.class = "^(steam_app_387990)$";
+          float = false;
+        }
         # Hyprland stops frame callbacks on inactive workspaces, freezing gamescope until a resize.
-        "render_unfocused on, match:class ^(gamescope)$"
+        {
+          match.class = "^(gamescope)$";
+          render_unfocused = true;
+        }
       ]
-      ++ map (class: "tag +game, match:class ${class}") config.gaming.windowClasses
+      ++ map (class: {
+        match = {inherit class;};
+        tag = "+game";
+      })
+      config.gaming.windowClasses
       ++ [
         # direct_scanout = 2 only scans out windows of content type game; gamescope's buffer shows garbage that way.
-        "content game, match:tag game, match:class negative:^(gamescope)$"
+        {
+          match = {
+            tag = "game";
+            class = "negative:^(gamescope)$";
+          };
+          content = "game";
+        }
         # FLAKE-UPDATE: drop once hy3 pins Hyprland >= 0.57.1 (hyprwm/Hyprland#16013, #16732); Wine maps fixed-size windows maximized, and the unset_maximized toggle flips ARK's splash tiled/floating.
-        "suppress_event maximize, match:tag game"
+        {
+          match.tag = "game";
+          suppress_event = "maximize";
+        }
       ]))
     # SDR game mode leaves monitors in HDR for windows with this tag.
-    (lib.mapAttrsToList (id: _: "tag +keep-hdr, match:class ^(steam_app_${id})$") (lib.filterAttrs (_: app: app.keepHdr) (config.programs.steam.config.apps or {})))
+    (lib.mapAttrsToList (id: _: {
+      match.class = "^(steam_app_${id})$";
+      tag = "+keep-hdr";
+    }) (lib.filterAttrs (_: app: app.keepHdr) (config.programs.steam.config.apps or {})))
   ];
 
-  wayland.windowManager.hyprland.settings.render = {
+  wayland.windowManager.hyprland.settings.config.render = {
     direct_scanout = 2;
     # Default 3 ignores CM for scanout, so SDR games on an HDR output go oversaturated.
     non_shader_cm = 2;

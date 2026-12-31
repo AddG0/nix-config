@@ -124,8 +124,14 @@ in {
   };
 
   # Welcome window is fixed-size; tiling stretches it to the full column.
-  wayland.windowManager.hyprland.settings.windowrule = [
-    "float on, match:class ^(jetbrains-idea)$, match:title ^(Welcome to IntelliJ IDEA)$"
+  wayland.windowManager.hyprland.settings.window_rule = [
+    {
+      match = {
+        class = "^(jetbrains-idea)$";
+        title = "^(Welcome to IntelliJ IDEA)$";
+      };
+      float = true;
+    }
   ];
 
   programs.git.ignores = lib.custom.gitignoreFromTemplates inputs.github-gitignore-templates ["Global/JetBrains"];

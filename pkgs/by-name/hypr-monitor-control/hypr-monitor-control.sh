@@ -24,9 +24,9 @@ Usage: hypr-monitor-control <subcommand> [name...]
 
 Subcommands:
   list                List monitors known to Hyprland and their state.
-  disable <name...>   Save current spec then disable the monitor(s).
+  disable <name...>   Save current layout then disable the monitor(s).
                       Refuses the last active monitor; -f to force.
-  enable <name...>    Re-enable using saved spec, else preferred,auto.
+  enable <name...>    Re-enable at the saved layout, else preferred mode.
   toggle <name...>    Disable if active, enable if disabled.
   rate <name> <hz>    Switch an active monitor's refresh rate, keeping
                       the rest of its live layout.
@@ -64,36 +64,44 @@ known_hint() {
   [[ -n $names ]] && echo "  known monitors: $names" >&2 || true
 }
 
-# Full monitor keyword spec for active monitor $1, at refresh rate $2 if given (else its current one).
+# hl.monitor rule for active monitor $1, at refresh rate $2 if given (else its current one).
 # Covers resolution, position, scale, transform, VRR, 10-bit and HDR; mirror and custom modes aren't in hyprctl JSON.
-spec_for() {
+rule_for() {
   hyprctl monitors -j | jq -r --arg n "$1" --arg rate "${2:-}" '
     .[] | select(.name == $n)
-    | "\(.name),\(.width)x\(.height)@\(if $rate == "" then .refreshRate + 0 else $rate end),\(.x)x\(.y),\(.scale + 0),transform,\(.transform),vrr,\(if .vrr then 1 else 0 end)"
-      + (if (.currentFormat // "") | test("10") then ",bitdepth,10" else "" end)
-      + (if (.colorManagementPreset // "") == "hdr" then ",cm,hdr" else "" end)
+    | "hl.monitor({ output = \(.name | tojson), disabled = false"
+      + ", mode = \"\(.width)x\(.height)@\(if $rate == "" then .refreshRate + 0 else $rate end)\", position = \"\(.x)x\(.y)\""
+      + ", scale = \(.scale + 0), transform = \(.transform), vrr = \(if .vrr then 1 else 0 end)"
+      + (if (.currentFormat // "") | test("10") then ", bitdepth = 10" else "" end)
+      + (if (.colorManagementPreset // "") == "hdr" then ", cm = \"hdr\"" else "" end)
+      + " })"
   '
 }
 
-save_spec() {
-  local spec
-  spec=$(spec_for "$1")
-  if [[ -n $spec ]]; then
-    printf '%s\n' "$spec" >"$state_dir/$1.spec"
+save_rule() {
+  local rule
+  rule=$(rule_for "$1")
+  if [[ -n $rule ]]; then
+    printf '%s\n' "$rule" >"$state_dir/$1.lua"
   fi
 }
 
-# Apply a monitor keyword spec, swallowing hyprctl's raw "ok" and
+# Apply an hl.monitor rule, swallowing hyprctl's raw "ok" and
 # surfacing any error under our own formatting. $1 = monitor name
-# (for messages), $2 = full keyword spec.
-apply_spec() {
+# (for messages), $2 = the rule.
+apply_rule() {
   local out
-  out=$(hyprctl keyword monitor "$2" 2>&1)
+  out=$(hyprctl eval "$2" 2>&1)
   if [[ $out == "ok" ]]; then
     return 0
   fi
   err "$1: ${out:-hyprctl failed}"
   return 1
+}
+
+# move_workspace <workspace> <monitor>
+move_workspace() {
+  hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"$1\", monitor = \"$2\" })"
 }
 
 do_disable() {
@@ -103,23 +111,23 @@ do_disable() {
     err "$1 is the last active monitor; refusing (use 'disable -f' to force)"
     return 1
   fi
-  save_spec "$1"
-  apply_spec "$1" "$1,disable" || return 1
+  save_rule "$1"
+  apply_rule "$1" "hl.monitor({ output = \"$1\", disabled = true })" || return 1
   ok "$1 disabled"
 }
 
 do_enable() {
   local name="$1"
-  local spec_file="$state_dir/$name.spec"
-  if [[ -s $spec_file ]]; then
-    apply_spec "$name" "$(cat "$spec_file")" || return 1
+  local rule_file="$state_dir/$name.lua"
+  if [[ -s $rule_file ]]; then
+    apply_rule "$name" "$(cat "$rule_file")" || return 1
     ok "$name enabled (restored saved layout)"
   else
     # No saved state — fall back to Hyprland's preferred mode and
     # let auto-positioning pick a column to the right of existing
     # outputs. Works for fresh hot-plug; user can `hypr-monitor-control recover`
     # afterwards to re-establish the declared layout.
-    apply_spec "$name" "$name,preferred,auto,1" || return 1
+    apply_rule "$name" "hl.monitor({ output = \"$name\", disabled = false, mode = \"preferred\", position = \"auto\", scale = 1 })" || return 1
     ok "$name enabled (preferred mode, auto-positioned)"
   fi
 }
@@ -132,7 +140,7 @@ do_recover() {
     exit 1
   fi
 
-  # Reload drops runtime monitor keywords and re-applies the declared monitorv2 rules.
+  # Reload drops runtime monitor rules and re-applies the declared ones.
   hyprctl reload
   sleep 2
 
@@ -140,14 +148,14 @@ do_recover() {
   local rule ws
   # shellcheck disable=SC2154 # set by package.nix ahead of this script
   for rule in "${workspace_monitors[@]}"; do
-    hyprctl dispatch moveworkspacetomonitor "${rule%%:*}" "${rule#*:}"
+    move_workspace "${rule%:*}" "${rule##*:}"
   done
 
   # Sweep any remaining workspaces onto the primary monitor.
   if [[ -n $primary_monitor ]]; then
     for ws in $(hyprctl -j workspaces | jq -r '.[].id'); do
-      if ! printf '%s\n' "${workspace_monitors[@]%%:*}" | grep -qx -- "$ws"; then
-        hyprctl dispatch moveworkspacetomonitor "$ws" "$primary_monitor"
+      if ! printf '%s\n' "${workspace_monitors[@]%:*}" | grep -qx -- "$ws"; then
+        move_workspace "$ws" "$primary_monitor"
       fi
     done
   fi
@@ -161,7 +169,7 @@ do_rate() {
     known_hint
     return 1
   fi
-  apply_spec "$name" "$(spec_for "$name" "$hz")" || return 1
+  apply_rule "$name" "$(rule_for "$name" "$hz")" || return 1
   ok "$name at ${hz}Hz"
 }
 

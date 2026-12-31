@@ -24,11 +24,14 @@
   };
 in {
   wayland.windowManager.hyprland.settings = {
-    bind = ["SUPERSHIFT,c,exec,${lib.getExe toggle}"];
+    bind = [(lib.custom.hyprland.bind "SUPER + SHIFT + c" (lib.custom.hyprland.exec (lib.getExe toggle)))];
     # Blur smears it; and each reload recreates the surface, which would otherwise slide in from the edge.
-    layerrule = [
-      "blur off, match:namespace wlcrosshair"
-      "animation none, match:namespace wlcrosshair"
+    layer_rule = [
+      {
+        match.namespace = "wlcrosshair";
+        blur = false;
+        animation = "none";
+      }
     ];
   };
 }

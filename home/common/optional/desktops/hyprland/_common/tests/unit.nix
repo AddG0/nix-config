@@ -1,4 +1,4 @@
-# display.monitors entries rendered as Hyprland monitorv2 blocks, and as the monitor line the SDR game switch applies.
+# display.monitors entries rendered as hl.monitor tables, and as the change the SDR game switch applies on top.
 {
   harness,
   lib,
@@ -25,8 +25,8 @@
     .display
     .monitors;
 
-  render = monitor: hyprLib.monitorv2 (declared monitor);
-  sdrLine = monitor: hyprLib.sdrMonitorRule (declared monitor);
+  render = monitor: hyprLib.monitorRule (declared monitor);
+  renderSdr = monitor: hyprLib.sdrMonitorRule (declared monitor);
 in {
   "test a plain monitor renders only mode, position, scale, transform and vrr" = {
     expr = render base;
@@ -34,7 +34,7 @@ in {
       output = "DP-3";
       mode = "3840x2160@240.0";
       position = "3840x0";
-      scale = "1.000000";
+      scale = 1.0;
       transform = 0;
       vrr = 0;
     };
@@ -51,7 +51,7 @@ in {
       output = "DP-3";
       mode = "3840x2160@240.0";
       position = "3840x0";
-      scale = "1.000000";
+      scale = 1.0;
       transform = 0;
       vrr = 0;
       bitdepth = 10;
@@ -80,7 +80,7 @@ in {
     };
   };
 
-  "test reserved edges render in Hyprland's top, bottom, left, right order" = {
+  "test reserved edges left undeclared render as 0" = {
     expr =
       (render (base
         // {
@@ -89,8 +89,13 @@ in {
             right = 4;
           };
         }))
-      .addreserved;
-    expected = "40, 0, 0, 4";
+      .reserved;
+    expected = {
+      top = 40;
+      right = 4;
+      bottom = 0;
+      left = 0;
+    };
   };
 
   "test transform and vrr names map to Hyprland's numbers" = {
@@ -113,23 +118,34 @@ in {
     };
   };
 
-  "test the sRGB line keeps an HDR monitor's mode and position at 8-bit, so an SDR game's buffer scans out" = {
-    expr = sdrLine (base
+  "test the sRGB change is 8-bit, so an SDR game's buffer scans out, and leaves mode, position and scale to the live rule" = {
+    expr = renderSdr (base
       // {
         bitdepth = 10;
         hdr = true;
-        sdrMaxLuminance = 203;
       });
-    expected = "DP-3,3840x2160@240.0,3840x0,1.000000,transform,0,vrr,0,cm,srgb";
+    expected = {
+      output = "DP-3";
+      cm = "srgb";
+      bitdepth = 8;
+    };
   };
 
-  "test the sRGB line carries transform, vrr and mirror" = {
-    expr = sdrLine (base
+  "test the sRGB change resets the colour keys the monitor declares to Hyprland's defaults" = {
+    expr = renderSdr (base
       // {
-        transform = "270";
-        vrr = "fullscreen-game";
-        mirror = "DP-2";
+        hdr = true;
+        sdrMaxLuminance = 203;
+        maxLuminance = 603;
+        sdrEotf = "gamma22";
       });
-    expected = "DP-3,3840x2160@240.0,3840x0,1.000000,transform,3,vrr,3,mirror,DP-2,cm,srgb";
+    expected = {
+      output = "DP-3";
+      cm = "srgb";
+      bitdepth = 8;
+      sdr_max_luminance = 80;
+      max_luminance = -1;
+      sdr_eotf = "default";
+    };
   };
 }

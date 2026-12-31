@@ -116,19 +116,40 @@ in {
 
   wayland.windowManager.hyprland.settings = {
     # Auto picks software cursors on NVIDIA with the iGPU's edge output, and a visible one drops direct scanout.
-    cursor.no_hardware_cursors = 0;
+    config.cursor.no_hardware_cursors = 0;
     device = [
       {
         name = "wch.cn-touchscreen";
         output = edgeOutput;
       }
     ];
-    workspace = [
-      "1, monitor:DP-3, default:true"
-      "6, monitor:DP-3, default:true"
-      "2, monitor:DP-2, default:true"
-      "3, monitor:HDMI-A-1, default:true"
-      "name:F10, monitor:${edgeOutput}, default:true, persistent:true"
+    workspace_rule = [
+      {
+        workspace = "1";
+        monitor = "DP-3";
+        default = true;
+      }
+      {
+        workspace = "6";
+        monitor = "DP-3";
+        default = true;
+      }
+      {
+        workspace = "2";
+        monitor = "DP-2";
+        default = true;
+      }
+      {
+        workspace = "3";
+        monitor = "HDMI-A-1";
+        default = true;
+      }
+      {
+        workspace = "name:F10";
+        monitor = edgeOutput;
+        default = true;
+        persistent = true;
+      }
     ];
   };
 

@@ -42,7 +42,10 @@
   };
 
   # mkBefore so the tag lands before its consumers — Hyprland applies rules in order.
-  wayland.windowManager.hyprland.settings.windowrule = lib.mkBefore [
-    "tag +browser, match:class ^(chromium-browser)$"
+  wayland.windowManager.hyprland.settings.window_rule = lib.mkBefore [
+    {
+      match.class = "^(chromium-browser)$";
+      tag = "+browser";
+    }
   ];
 }

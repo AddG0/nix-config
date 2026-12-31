@@ -5,43 +5,27 @@
   pkgs,
   ...
 }: let
+  inherit (lib.custom.hyprland) dsp toLua;
+  hyprLib = import ./_common/lib.nix {inherit lib;};
   monitorNames = map (m: m.output) config.display.monitors;
   primaryNames = map (m: m.output) (builtins.filter (m: m.primary) config.display.monitors);
 
   disableMonitors =
     lib.concatMapStringsSep "\n" (name: ''
-      hyprctl keyword monitor "${name},disable"'')
+      hyprctl eval ${lib.escapeShellArg "hl.monitor(${toLua {
+        output = name;
+        disabled = true;
+      }})"}'')
     monitorNames;
 
   primaryMon = builtins.head primaryNames;
 
-  # Parse workspace rules like "1, monitor:DP-3, default:true" → { ws, mon }
-  wsRules = let
-    rules = config.wayland.windowManager.hyprland.settings.workspace or [];
-    parseRule = rule: let
-      parts = lib.splitString "," rule;
-      wsId = lib.trim (builtins.head parts);
-      monPart = lib.findFirst (p: lib.hasPrefix "monitor:" (lib.trim p)) null (builtins.tail parts);
-      mon =
-        if monPart != null
-        then lib.removePrefix "monitor:" (lib.trim monPart)
-        else null;
-    in
-      if mon != null
-      then {
-        ws = wsId;
-        inherit mon;
-      }
-      else null;
-  in
-    builtins.filter (x: x != null) (map parseRule rules);
+  pins = hyprLib.pinnedWorkspaces config.wayland.windowManager.hyprland.settings;
+  configuredWsIds = map (pin: pin.workspace) pins;
 
-  configuredWsIds = map (r: r.ws) wsRules;
+  moveConfiguredWs = lib.concatMapStringsSep "\n" (pin: "hyprctl dispatch ${lib.escapeShellArg (dsp "workspace.move" (lib.getAttrs ["workspace" "monitor"] pin)).expr}") pins;
 
-  moveConfiguredWs =
-    lib.concatMapStringsSep "\n" (r: ''
-      hyprctl dispatch moveworkspacetomonitor ${r.ws} ${r.mon}'')
-    wsRules;
+  sweepToPrimary = ''hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"$ws\", monitor = \"${primaryMon}\" })"'';
 
   # Bash case pattern for configured workspace IDs (e.g. "1|2|3")
   configuredPattern = lib.concatStringsSep "|" configuredWsIds;
@@ -86,7 +70,7 @@
       fi
 
       FPS=''${SUNSHINE_CLIENT_FPS:-60}
-      hyprctl keyword monitor "$HEADLESS,3840x2160@''${FPS},0x0,1"
+      hyprctl eval "hl.monitor({ output = \"$HEADLESS\", mode = \"3840x2160@$FPS\", position = \"0x0\", scale = 1 })"
 
       # Disable physical monitors
       ${disableMonitors}
@@ -106,7 +90,7 @@
     text = ''
       ${detectHyprSig}
 
-      # Reload drops the disable keywords and re-applies the declared monitorv2 rules.
+      # Reload drops the runtime rules and re-applies the declared ones.
       hyprctl reload
       sleep 2
 
@@ -119,9 +103,9 @@
         if configuredWsIds != []
         then ''          case "$ws" in
                     ${configuredPattern}) ;; # already moved
-                    *) hyprctl dispatch moveworkspacetomonitor "$ws" "${primaryMon}" ;;
+                    *) ${sweepToPrimary} ;;
                   esac''
-        else ''hyprctl dispatch moveworkspacetomonitor "$ws" "${primaryMon}"''
+        else sweepToPrimary
       }
       done
 
