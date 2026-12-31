@@ -14,7 +14,7 @@ _: _final: prev: let
     }
     # Repaints the main window opaque once the web app has loaded.
     {
-      anchor = "i.setBackgroundColor(fN(o,n.environment.clientEnvironment,!1))";
+      anchor = "i.setBackgroundColor(dP(o,n.environment.clientEnvironment,!1))";
       patch = "void 0";
     }
   ];

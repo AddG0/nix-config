@@ -54,8 +54,8 @@
   # Insert before the file manager: the first available entry wins, so an editor on PATH keeps winning.
   fileManagerEntry = "  { id: \"file-manager\", label: \"File Manager\", commands: null, launchStyle: \"direct-path\" },";
 
-  lucideImport = "import { ChevronDownIcon, FolderClosedIcon, SquareArrowOutUpRightIcon } from \"lucide-react\";";
-  lucideImportWithTerminal = "import { ChevronDownIcon, FolderClosedIcon, SquareArrowOutUpRightIcon, TerminalIcon } from \"lucide-react\";";
+  lucideImport = "import { FolderClosedIcon } from \"lucide-react\";";
+  lucideImportWithTerminal = "import { FolderClosedIcon, TerminalIcon } from \"lucide-react\";";
 
   # Labels come from the contracts EDITORS list since 0.0.38.
   pickerAnchor = "    {\n      Icon: isMacPlatform(platform)\n        ? FinderIcon";
@@ -70,7 +70,7 @@
           substituteInPlace packages/contracts/src/editor.ts \
             --replace-fail ${lib.escapeShellArg fileManagerEntry} ${lib.escapeShellArg "${editorEntry}\n${fileManagerEntry}"}
 
-          substituteInPlace apps/web/src/components/chat/OpenInPicker.tsx \
+          substituteInPlace apps/web/src/components/editorIcons.ts \
             --replace-fail ${lib.escapeShellArg lucideImport} ${lib.escapeShellArg lucideImportWithTerminal} \
             --replace-fail ${lib.escapeShellArg pickerAnchor} ${lib.escapeShellArg "${pickerEntry}${pickerAnchor}"}
         '';

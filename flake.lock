@@ -2266,17 +2266,17 @@
     "mt7927-driver": {
       "flake": false,
       "locked": {
-        "lastModified": 1787329668,
-        "narHash": "sha256-Xha4HBF6zuK+kxJ5d4pHTkJktH9WtpF/EYGN7Hv/S+I=",
+        "lastModified": 1797877947,
+        "narHash": "sha256-zuvH1bs8ZL3frOEm3+1KFURC8MwquwmPZMPyU+0bo1w=",
         "owner": "jetm",
         "repo": "mediatek-mt7927-dkms",
-        "rev": "05614ebc5dec99daef52098ab25b18d53473a936",
+        "rev": "947f133f739eb177cfa127f8a962e1f1d919100f",
         "type": "github"
       },
       "original": {
         "owner": "jetm",
         "repo": "mediatek-mt7927-dkms",
-        "rev": "05614ebc5dec99daef52098ab25b18d53473a936",
+        "rev": "947f133f739eb177cfa127f8a962e1f1d919100f",
         "type": "github"
       }
     },

@@ -4,10 +4,35 @@ _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 
   # Anchors carry real indentation: '' blocks strip the common indent and stop matching.
-  repoNameAnchor = "    // Resolve sub/.. before taking the basename.\n    const repoName = path.basename(path.resolve(input.cwd));\n";
-
-  # The full branch, not upstream's hash-shortened directoryName, so names match gwadd's.
-  worktreePathAnchor = "      worktreePath = path.join(parentDir, repoName, directoryName);";
+  # The full branch, not upstream's hash-shortened name, so names match gwadd's.
+  worktreePathAnchor = builtins.concatStringsSep "\n" [
+    "      // Resolve sub/.. before taking the basename."
+    "      const repoName = path.basename(path.resolve(input.cwd));"
+    "      const parentDir = resolveWorktreesDirectory("
+    "        options?.worktreesDirectory ?? \"\","
+    "        worktreesDir,"
+    "        path,"
+    "        yield* HostProcess.HomeDirectory,"
+    "      );"
+    "      if (parentDir === null) {"
+    "        return yield* new GitCommandError({"
+    "          operation: \"GitVcsDriver.createWorktree\","
+    "          command: \"git worktree add\","
+    "          cwd: input.cwd,"
+    "          detail: `The worktree location \"\${options?.worktreesDirectory}\" must be an absolute folder on this machine, not a drive root. Change it in Settings → Worktrees.`,"
+    "        });"
+    "      }"
+    "      const identity = `\${yield* resolveCommonDir}\\0\${targetBranch}`;"
+    "      const hash = yield* digest.digest(Digest.sha256, new TextEncoder().encode(identity));"
+    "      // UTF-8 bytes bound UTF-16 length too, leaving room for files on Windows."
+    "      let prefix = \"\";"
+    "      for (const character of targetBranch.replace(/\\//g, \"-\")) {"
+    "        if (Buffer.byteLength(prefix + character) > 23) break;"
+    "        prefix += character;"
+    "      }"
+    "      const basePath = path.join(parentDir, repoName, `\${prefix}-\${Hex.encode(hash).slice(0, 16)}`);"
+    "      return basePath;"
+  ];
   # Mirrors upstream's invalidateStatusStaticCaches; the cwd fallback keeps a failed resolve from soft-deleting the thread.
   worktreePathPatch = builtins.concatStringsSep "\n" [
     "      const repositoryPaths = yield* resolveRepositoryPaths(input.cwd).pipe("
@@ -17,7 +42,7 @@ _: _final: prev: let
     "        repositoryPaths && path.basename(repositoryPaths.gitCommonDir) === \".git\""
     "          ? path.dirname(repositoryPaths.gitCommonDir)"
     "          : path.resolve(input.cwd);"
-    "      worktreePath = `\${primaryWorktree}--\${targetBranch.replace(/\\//g, \"-\")}`;"
+    "      return `\${primaryWorktree}--\${targetBranch.replace(/\\//g, \"-\")}`;"
   ];
 in {
   t3code = prev.t3code.override {
@@ -26,7 +51,6 @@ in {
         (old.postPatch or "")
         + ''
           substituteInPlace apps/server/src/vcs/GitVcsDriverCore.ts \
-            --replace-fail ${escapeShellArg repoNameAnchor} "" \
             --replace-fail ${escapeShellArg worktreePathAnchor} ${escapeShellArg worktreePathPatch}
         '';
     });

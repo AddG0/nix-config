@@ -1,95 +1,158 @@
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-index fb7a2ffc..1d2f4896 100644
+index ec10ce3482..6155e2254d 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-@@ -1177,6 +1177,43 @@ it.effect("fetches the origin base from the remote it already resolved", () => {
-   }).pipe(Effect.provide(harness.layer));
- });
-
-+it.effect("checks out the base branch when the requested branch names it", () => {
-+  const harness = makeHarness({
-+    createWorktree: (input) =>
-+      Effect.succeed({
-+        worktree: {
-+          path: "/repo--feature",
-+          refName: input.newRefName ?? input.refName,
-+          headSha: "abc",
+@@ -987,6 +987,76 @@ it.live("refuses a new worktree whose explicit branch already exists", () =>
+   ),
+ );
+ 
++it.live("a worktree naming its base as the branch checks that branch out", () =>
++  withGitRepo("launch-checkout-branch-", ({ repo, git }) =>
++    Effect.gen(function* () {
++      yield* git.execute({ operation: "launch-test", cwd: repo, args: ["branch", "feature"] });
++      let namingCalls = 0;
++      const fixture = makeLaunchFixture({
++        workspaceRoot: repo,
++        generateBranchName: () => {
++          namingCalls++;
++          return Effect.succeed({ branch: "generated-branch" });
 +        },
-+      } as never),
-+  });
-+  return Effect.gen(function* () {
-+    const launches = yield* ThreadLaunch.ThreadLaunchService;
-+    const launched = yield* launches.launch(
-+      launchInput({
-+        command: "command:launch:checkout-branch",
-+        thread: "thread:launch:checkout-branch",
-+        message: "Build the feature",
-+        workspace: {
++      });
++      yield* Effect.gen(function* () {
++        const launches = yield* ThreadLaunch.ThreadLaunchService;
++        const workspaceStrategy = {
 +          type: "worktree",
 +          baseRef: "feature",
 +          branch: "feature",
-+          startFromOrigin: true,
-+        },
-+      }),
-+    );
-+    const projection = yield* preparationSettled(launched.threadId);
-+    const createInput = harness.createWorktree.mock.calls[0]?.[0];
-+    assert.equal(createInput?.refName, "feature");
-+    assert.isUndefined(createInput?.newRefName);
-+    assert.isUndefined(createInput?.baseRefName);
-+    assert.equal(projection.thread.branch, "feature");
-+    assert.equal(projection.thread.worktreePath, "/repo--feature");
-+    assert.equal(harness.generateBranchName.mock.calls.length, 0);
-+  }).pipe(Effect.provide(harness.layer));
-+});
++        } as const;
++        yield* launches.checkWorktreeBase({ projectId, workspaceStrategy });
++        const launched = yield* launches.launch(
++          launchInput({
++            command: "command:launch:checkout-branch",
++            thread: "thread:launch:checkout-branch",
++            message: "Build the feature",
++            workspace: workspaceStrategy,
++          }),
++        );
++        const settled = yield* preparationSettled(launched.threadId);
++        assert.equal(settled.runs[0]?.status, "starting");
++        assert.equal(settled.thread.branch, "feature");
++        assert.isNotNull(settled.thread.worktreePath);
++        assert.equal(yield* git.readCurrentBranch(settled.thread.worktreePath!), "feature");
++        assert.equal(namingCalls, 0);
++      }).pipe(Effect.provide(fixture.layer));
++    }),
++  ),
++);
 +
- it.effect("shows the fetch diagnosis when preparing a worktree from origin fails", () => {
-   const detail =
-     "Git could not authenticate with the remote. Check Git credentials or SSH access on the server, then retry.";
++it.live("a cancelled launch keeps the existing branch it checked out", () =>
++  withGitRepo("launch-checkout-cancel-", ({ repo, git }) =>
++    Effect.gen(function* () {
++      yield* git.execute({ operation: "launch-test", cwd: repo, args: ["branch", "feature"] });
++      const setupEntered = yield* Deferred.make<void>();
++      const fixture = makeLaunchFixture({
++        workspaceRoot: repo,
++        runSetup: () =>
++          Deferred.succeed(setupEntered, undefined).pipe(Effect.andThen(Effect.never)),
++      });
++      yield* Effect.gen(function* () {
++        const launches = yield* ThreadLaunch.ThreadLaunchService;
++        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
++        const threads = yield* ThreadManagement.ThreadManagementService;
++        const launched = yield* launches.launch(
++          launchInput({
++            command: "command:launch:checkout-cancel",
++            thread: "thread:checkout-cancel",
++            message: "Start",
++            workspace: { type: "worktree", baseRef: "feature", branch: "feature" },
++          }),
++        );
++        yield* Deferred.await(setupEntered);
++        assert.isTrue(yield* tracker.cancel(launched.threadId));
++        assert.isNull((yield* threads.getThreadProjection(launched.threadId)).thread.worktreePath);
++        assert.include(yield* git.listLocalBranchNames(repo), "feature");
++      }).pipe(Effect.provide(fixture.layer));
++    }),
++  ),
++);
++
+ it.live(
+   "a worktree child of a thread at the root of a plain folder with more than 8 repositories gets a checkout",
+   () =>
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-index 7e7829ba..75ed401f 100644
+index cf6b6d9d86..24e36b6da9 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-@@ -372,6 +372,10 @@ const make = Effect.gen(function* () {
-       );
-
+@@ -597,7 +597,8 @@ const make = Effect.gen(function* () {
+         workspaceRoot: project.workspaceRoot,
+         baseRef,
+       });
+-    if (branch === undefined) return;
++    // Naming the base checks that branch out instead of creating it.
++    if (branch === undefined || branch === baseRef) return;
+     if (localBranches.includes(branch))
+       return yield* new ThreadLaunchBranchExistsError({
+         projectId: project.id,
+@@ -800,6 +801,10 @@ const make = Effect.gen(function* () {
        const requestedBranch = input.workspaceStrategy.branch;
+       const generatedTemporaryBranch =
+         input.workspaceStrategy.type === "worktree" && requestedBranch === undefined;
 +      // `-b` would fail on an existing name, so a branch naming the base means "check it out".
 +      const checksOutBase =
 +        input.workspaceStrategy.type === "worktree" &&
 +        requestedBranch === input.workspaceStrategy.baseRef;
        let branch: string | null;
-       if (input.workspaceStrategy.type === "worktree" && requestedBranch === undefined) {
+       if (generatedTemporaryBranch) {
          const uuid = yield* randomUuidV4;
-@@ -398,7 +402,7 @@ const make = Effect.gen(function* () {
-         let startRef = input.workspaceStrategy.baseRef;
-         let baseRefName = input.workspaceStrategy.baseRef;
+@@ -862,7 +867,7 @@ const make = Effect.gen(function* () {
+         let startRef = requestedBaseRef;
+         let baseRefName = requestedBaseRef;
          const remote =
--          input.workspaceStrategy.startFromOrigin === true
-+          !checksOutBase && input.workspaceStrategy.startFromOrigin === true
+-          input.workspaceStrategy.startFromOrigin === true && projectIsRepository
++          !checksOutBase && input.workspaceStrategy.startFromOrigin === true && projectIsRepository
              ? yield* git
                  .resolveWorktreeBaseRemote({
                    cwd: project.workspaceRoot,
-@@ -423,6 +427,7 @@ const make = Effect.gen(function* () {
+@@ -928,6 +933,7 @@ const make = Effect.gen(function* () {
+           }
          }
-         if (shouldFetch) yield* setupTracker.stageStatus(threadId, "fetch", "done");
          if (
 +          !checksOutBase &&
            branch !== null &&
-           isTemporaryWorktreeBranch(branch) &&
-           (yield* git
-@@ -440,8 +445,7 @@ const make = Effect.gen(function* () {
-             {
-               cwd: project.workspaceRoot,
-               refName: startRef,
--              newRefName: branch!,
--              baseRefName,
-+              ...(checksOutBase ? {} : { newRefName: branch!, baseRefName }),
-               path: null,
-             },
-             {
-@@ -481,6 +485,7 @@ const make = Effect.gen(function* () {
-
+           projectIsRepository &&
+           (generatedTemporaryBranch || isTemporaryWorktreeBranch(branch))
+@@ -957,8 +963,8 @@ const make = Effect.gen(function* () {
+           onWorktreeClaimed: (path) =>
+             Effect.sync(() => {
+               createdWorktreePath = path;
+-              // A task folder has already claimed the name its repositories share.
+-              createdBranch ??= branch;
++              // A task folder already claimed its name; a checked-out existing branch is not ours to delete.
++              if (!checksOutBase) createdBranch ??= branch;
+             }),
+           onCheckoutProgress: (progress) =>
+             setupTracker.stage(threadId, "checkout", { percent: progress.percent }),
+@@ -999,8 +1005,7 @@ const make = Effect.gen(function* () {
+                   {
+                     cwd: project.workspaceRoot,
+                     refName: startRef,
+-                    newRefName: branch!,
+-                    baseRefName,
++                    ...(checksOutBase ? {} : { newRefName: branch!, baseRefName }),
+                     path: null,
+                   },
+                   { progress, preparedCheckout },
+@@ -1065,7 +1070,7 @@ const make = Effect.gen(function* () {
+         worktreePath = worktree.path;
+         branch = worktree.refName;
+         createdWorktreePath = worktreePath;
+-        createdBranch = branch;
++        if (!(checksOutBase && taskPlan === null)) createdBranch = branch;
+         yield* setupTracker.update(threadId, (snapshot) => ({
+           ...snapshot,
+           worktreePath,
+@@ -1113,6 +1118,7 @@ const make = Effect.gen(function* () {
+ 
        if (
          reused === undefined &&
 +        !checksOutBase &&
@@ -97,15 +160,15 @@ index 7e7829ba..75ed401f 100644
          branch !== null &&
          initialMessage !== undefined &&
 diff --git a/apps/web/src/components/BranchToolbar.logic.test.ts b/apps/web/src/components/BranchToolbar.logic.test.ts
-index 8b2222c4..a727925b 100644
+index eb8111666a..afda1fedf4 100644
 --- a/apps/web/src/components/BranchToolbar.logic.test.ts
 +++ b/apps/web/src/components/BranchToolbar.logic.test.ts
-@@ -2,8 +2,14 @@ import { type VcsRef } from "@t3tools/contracts";
+@@ -4,8 +4,14 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
  import { describe, expect, it } from "vite-plus/test";
  import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
  import {
 +  AUTO_NEW_WORKTREE_BRANCH_PLAN,
-   deriveLocalBranchNameFromRemoteRef,
+   isWorktreeChangeBlocked,
 +  parseWorktreeSelectValue,
    resolveBranchSelectionTarget,
 +  resolveBranchTriggerLabel,
@@ -113,10 +176,10 @@ index 8b2222c4..a727925b 100644
 +  resolveWorktreeOptions,
 +  worktreeSelectValue,
    resolveDraftEnvModeAfterBranchChange,
-   resolveEffectiveEnvMode,
-   resolveBranchToolbarPrBranch,
-@@ -286,3 +292,209 @@ describe("sanitizeNewRefName", () => {
-     expect(sanitizeNewRefName("foo--bar")).toBe("foo--bar");
+   resolveEnvironmentSelectionAfterBranchChange,
+   resolveBranchToolbarValue,
+@@ -295,3 +301,209 @@ describe("resolveConfirmedSelectedRef", () => {
+     );
    });
  });
 +
@@ -326,25 +389,31 @@ index 8b2222c4..a727925b 100644
 +  });
 +});
 diff --git a/apps/web/src/components/BranchToolbar.logic.ts b/apps/web/src/components/BranchToolbar.logic.ts
-index a967c317..6e741c8b 100644
+index 2b55a3a328..e01c9a7b79 100644
 --- a/apps/web/src/components/BranchToolbar.logic.ts
 +++ b/apps/web/src/components/BranchToolbar.logic.ts
-@@ -6,9 +6,10 @@ import type {
-   WorktreeSubmodules,
- } from "@t3tools/contracts";
+@@ -5,11 +5,16 @@ import { gitCommandErrorDetail, thrownErrorMessage } from "@t3tools/client-runti
+ import type { ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
  import * as Schema from "effect/Schema";
--import { sanitizeNewRefName } from "@t3tools/shared/git";
-+import { deriveLocalBranchNameFromRemoteRef, sanitizeNewRefName } from "@t3tools/shared/git";
+ import { type M, mSource, msg } from "gt-react";
+-import { refSearchMatches, sanitizeNewRefName } from "@t3tools/shared/git";
++import {
++  deriveLocalBranchNameFromRemoteRef,
++  refSearchMatches,
++  sanitizeNewRefName,
++} from "@t3tools/shared/git";
  import { workspaceRelativeFilePath } from "@t3tools/shared/path";
  import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+ import type { MessageResolver } from "../i18n/messages";
+ import { deriveCanInterruptRunningThread } from "../session-logic";
 +import { formatWorktreePathForDisplay } from "../worktreeCleanup";
  export { deriveLocalBranchNameFromRemoteRef, sanitizeNewRefName } from "@t3tools/shared/git";
-
- export interface EnvironmentOption {
-@@ -153,6 +154,80 @@ export function resolvePreviousWorktreeLabel(seed: PreviousWorktreeSeed): string
-   return seed.branch ? `Previous worktree (${seed.branch})` : "Previous worktree";
+ 
+ export function toBranchActionErrorMessage(error: unknown, m: M): string {
+@@ -188,6 +193,80 @@ export function resolvePreviousWorktreeLabel(
+     : resolve(msg("Previous worktree"));
  }
-
+ 
 +/** What branch a not-yet-created worktree ends up on; `auto` lets the server name one. */
 +export type NewWorktreeBranchPlan =
 +  | { kind: "auto" }
@@ -422,45 +491,46 @@ index a967c317..6e741c8b 100644
  export function resolveEffectiveEnvMode(input: {
    activeWorktreePath: string | null;
    hasServerThread: boolean;
-@@ -203,6 +278,7 @@ export function resolveBranchTriggerLabel(input: {
-   resolvedActiveBranch: string | null;
-   resolvedActiveBranchIsRemote: boolean | null;
-   startFromOrigin: boolean;
-+  newWorktreeBranchPlan?: NewWorktreeBranchPlan;
- }): string {
-   const {
-     activeWorktreePath,
-@@ -210,15 +286,21 @@ export function resolveBranchTriggerLabel(input: {
+@@ -291,6 +370,7 @@ export function resolveBranchTriggerLabel(
+     resolvedActiveBranch: string | null;
+     resolvedActiveBranchIsRemote: boolean | null;
+     startFromOrigin: boolean;
++    newWorktreeBranchPlan?: NewWorktreeBranchPlan;
+   },
+   resolve: MessageResolver = mSource,
+ ): string {
+@@ -300,13 +380,24 @@ export function resolveBranchTriggerLabel(
      resolvedActiveBranch,
      resolvedActiveBranchIsRemote,
      startFromOrigin,
 +    newWorktreeBranchPlan = AUTO_NEW_WORKTREE_BRANCH_PLAN,
    } = input;
    if (!resolvedActiveBranch) {
--    return "Select ref";
-+    return newWorktreeBranchPlan.kind === "named" ? newWorktreeBranchPlan.name : "Select ref";
+-    return resolve(msg("Select ref"));
++    return newWorktreeBranchPlan.kind === "named"
++      ? newWorktreeBranchPlan.name
++      : resolve(msg("Select ref"));
    }
    if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
 +    if (newWorktreeBranchPlan.kind === "checkout") return resolvedActiveBranch;
      // Only the server can determine a local branch's configured remote.
 -    return startFromOrigin && resolvedActiveBranchIsRemote === false
--      ? `From ${resolvedActiveBranch} (remote)`
--      : `From ${resolvedActiveBranch}`;
-+    const base =
-+      startFromOrigin && resolvedActiveBranchIsRemote === false
-+        ? `${resolvedActiveBranch} (remote)`
-+        : resolvedActiveBranch;
-+    return newWorktreeBranchPlan.kind === "named"
-+      ? `${newWorktreeBranchPlan.name} from ${base}`
-+      : `From ${base}`;
++    const fromRemote = startFromOrigin && resolvedActiveBranchIsRemote === false;
++    if (newWorktreeBranchPlan.kind === "named") {
++      const name = newWorktreeBranchPlan.name;
++      return fromRemote
++        ? resolve(msg`${{ name }} from ${{ branch: resolvedActiveBranch }} (remote)`)
++        : resolve(msg`${{ name }} from ${{ branch: resolvedActiveBranch }}`);
++    }
++    return fromRemote
+       ? resolve(msg`From ${{ branch: resolvedActiveBranch }} (remote)`)
+       : resolve(msg`From ${{ branch: resolvedActiveBranch }}`);
    }
-   return resolvedActiveBranch;
- }
 diff --git a/apps/web/src/components/BranchToolbar.tsx b/apps/web/src/components/BranchToolbar.tsx
-index 93249bcf..17aaee49 100644
+index d25a312be1..e3a014d83f 100644
 --- a/apps/web/src/components/BranchToolbar.tsx
 +++ b/apps/web/src/components/BranchToolbar.tsx
-@@ -11,6 +11,7 @@ import {
+@@ -21,6 +21,7 @@ import {
    type MouseEvent as ReactMouseEvent,
    type ReactNode,
    memo,
@@ -468,17 +538,19 @@ index 93249bcf..17aaee49 100644
    useImperativeHandle,
    useRef,
    useState,
-@@ -20,17 +21,24 @@ import { flushSync } from "react-dom";
- import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
+@@ -44,19 +45,26 @@ import { primaryServerKeybindingsAtom } from "../state/server";
  import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
- import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
+ import { ProjectPinButton } from "./ProjectPinButton";
+ import { useProject } from "../state/entities";
 +import { useEnvironmentQuery } from "../state/query";
+ import { environmentThreadShells } from "../state/threads";
 +import { vcsEnvironment } from "../state/vcs";
  import {
    ADD_TO_MACHINE_LABEL_CLASS,
    type EnvMode,
    type EnvironmentOption,
 +  type NewWorktreeBranchPlan,
+   type PreviousWorktreeSeed,
 +  type WorktreeOption,
 +  parseWorktreeSelectValue,
    resolveContextStripLabelsCompact,
@@ -494,33 +566,33 @@ index 93249bcf..17aaee49 100644
  } from "./BranchToolbar.logic";
  import {
    BranchToolbarBranchSelector,
-@@ -40,7 +48,6 @@ import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSele
+@@ -66,7 +74,6 @@ import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSele
  import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
  import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
  import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 -import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
+ import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
+ import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
  import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
- import {
-   THREAD_DETAILS_PANEL_ICON_CLASS,
-@@ -63,7 +70,6 @@ import {
+@@ -90,7 +97,6 @@ import {
+   MenuTrigger,
  } from "./ui/menu";
  import { Separator } from "./ui/separator";
- import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 -import { MiddleTruncate } from "./ui/middle-truncate";
  import { ComposerSurface } from "./chat/ComposerSurface";
  import { useComposerMenuProps } from "./chat/composerEventScope";
  import { cn } from "~/lib/utils";
-@@ -74,6 +80,9 @@ export interface BranchToolbarHandle {
+@@ -134,6 +140,9 @@ export interface BranchToolbarHandle {
    usePreviousWorktree: () => void;
  }
-
+ 
 +// The picker does not paginate; one page covers any repo with a worktree per branch.
 +const WORKTREE_REF_PAGE_LIMIT = 200;
 +
  interface BranchToolbarProps {
    layout?: "composer" | "panel";
-   panelSection?: "all" | "workspace" | "branch";
-@@ -92,6 +101,11 @@ interface BranchToolbarProps {
+   panelSection?: "all" | "machine" | "workspace" | "branch";
+@@ -159,6 +168,11 @@ interface BranchToolbarProps {
    onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
    startFromOrigin: boolean;
    onStartFromOriginChange: (startFromOrigin: boolean) => void;
@@ -532,7 +604,7 @@ index 93249bcf..17aaee49 100644
    autoEnvironmentLabel?: string | undefined;
    onAutoEnvironment?: (() => void) | undefined;
    envLocked: boolean;
-@@ -155,9 +169,9 @@ interface RunContextSelectorProps {
+@@ -225,9 +239,9 @@ interface RunContextSelectorProps {
    effectiveEnvMode: EnvMode;
    activeWorktreePath: string | null;
    onEnvModeChange: (mode: EnvMode) => void;
@@ -545,8 +617,8 @@ index 93249bcf..17aaee49 100644
    addTargets: readonly AddProjectTarget[];
    onAddToMachine: (environmentId: EnvironmentId) => void;
  }
-@@ -178,9 +192,9 @@ const RunContextSelector = memo(function RunContextSelector({
-   effectiveEnvMode,
+@@ -250,9 +264,9 @@ const RunContextSelector = memo(function RunContextSelector({
+   effectiveEnvMode: requestedEnvMode,
    activeWorktreePath,
    onEnvModeChange,
 -  previousWorktreeLabel,
@@ -558,14 +630,14 @@ index 93249bcf..17aaee49 100644
    addTargets,
    onAddToMachine,
  }: RunContextSelectorProps) {
-@@ -188,18 +202,25 @@ const RunContextSelector = memo(function RunContextSelector({
-   const activeEnvironment =
-     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
+@@ -274,18 +288,25 @@ const RunContextSelector = memo(function RunContextSelector({
+   const forceNewWorktree = offersWorkspaceModes && requestedForceNewWorktree;
+   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
    const WorkspaceIcon =
 -    effectiveEnvMode === "worktree"
 +    effectiveEnvMode === "worktree" && !activeWorktreePath
        ? FolderGit2Icon
-       : activeWorktreePath
+       : activeWorktreePath && offersWorkspaceModes
          ? FolderGitIcon
          : FolderIcon;
 +  const hasCurrentOption = worktreeOptions.some((option) => option.isCurrent);
@@ -573,32 +645,38 @@ index 93249bcf..17aaee49 100644
 +    worktreeOptions.find((option) => !option.isCurrent && option.path === activeWorktreePath) ??
 +    null;
    const workspaceLabel = forceNewWorktree
-     ? resolveEnvModeLabel("worktree")
+     ? resolveEnvModeLabel("worktree", m)
      : envModeLocked
--      ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode)
+-      ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)
 -      : effectiveEnvMode === "worktree"
--        ? resolveEnvModeLabel("worktree")
--        : resolveCurrentWorkspaceLabel(activeWorktreePath);
+-        ? resolveEnvModeLabel("worktree", m)
+-        : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
 +      ? (activeWorktreeOption?.label ??
-+        resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode))
++        resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m))
 +      : activeWorktreeOption
 +        ? activeWorktreeOption.label
 +        : effectiveEnvMode === "worktree"
-+          ? resolveEnvModeLabel("worktree")
-+          : resolveCurrentWorkspaceLabel(activeWorktreePath);
-   const isPanel = displayMode === "panel";
-   const isLocked = envLocked || (envModeLocked && (!isPanel || !showEnvironmentPicker));
-   const workspacePath =
-@@ -281,7 +302,7 @@ const RunContextSelector = memo(function RunContextSelector({
++          ? resolveEnvModeLabel("worktree", m)
++          : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
+   const isPanel = mode !== "toolbar";
+   const showMachineMenu = mode !== "workspace" && (showEnvironmentPicker || addTargets.length > 0);
+   const showWorkspaceMenu =
+@@ -388,7 +409,13 @@ const RunContextSelector = memo(function RunContextSelector({
    }
-
+ 
    return (
--    <Menu>
-+    <Menu onOpenChange={onOpenChange}>
+-    <Menu open={menuOpen} onOpenChange={setMenuOpen}>
++    <Menu
++      open={menuOpen}
++      onOpenChange={(open) => {
++        setMenuOpen(open);
++        onOpenChange(open);
++      }}
++    >
        <MenuTrigger
          render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
          className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
-@@ -309,13 +330,7 @@ const RunContextSelector = memo(function RunContextSelector({
+@@ -412,13 +439,7 @@ const RunContextSelector = memo(function RunContextSelector({
        <MenuPopup
          align="start"
          side={isPanel ? "bottom" : "top"}
@@ -610,85 +688,91 @@ index 93249bcf..17aaee49 100644
 -              : undefined
 -        }
 +        className={isPanel ? "w-(--anchor-width)" : "w-[min(21rem,calc(100vw-2rem))]"}
-         {...(!isPanel ? composerFloatingLayerProps : {})}
-       >
-         {availableEnvironments &&
-@@ -394,36 +409,57 @@ const RunContextSelector = memo(function RunContextSelector({
-         <MenuGroup>
-           <MenuGroupLabel>Workspace</MenuGroupLabel>
-           <MenuRadioGroup
--            value={effectiveEnvMode}
-+            value={
-+              activeWorktreeOption
-+                ? worktreeSelectValue(activeWorktreeOption.path)
-+                : effectiveEnvMode
-+            }
-             onValueChange={(value) => {
--              if (value === "previous-worktree") {
--                onUsePreviousWorktree();
-+              const worktreePath =
-+                typeof value === "string" ? parseWorktreeSelectValue(value) : null;
-+              if (worktreePath !== null) {
-+                const option = worktreeOptions.find((candidate) => candidate.path === worktreePath);
-+                if (option) onSelectWorktree(option);
-                 return;
-               }
-               onEnvModeChange(value as EnvMode);
-             }}
-           >
--            <MenuRadioItem disabled={envModeLocked || forceNewWorktree} value="local" closeOnClick>
--              <span className="flex min-w-0 items-center gap-1.5">
--                {activeWorktreePath ? (
--                  <FolderGitIcon className="size-3" />
--                ) : (
-+            {hasCurrentOption ? null : (
-+              <MenuRadioItem
-+                disabled={envModeLocked || forceNewWorktree}
-+                value="local"
-+                closeOnClick
-+              >
-+                <span className="flex min-w-0 items-center gap-1.5">
-                   <FolderIcon className="size-3" />
--                )}
--                <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath)} />
--              </span>
--            </MenuRadioItem>
-+                  <span className="min-w-0 truncate">{resolveEnvModeLabel("local")}</span>
-+                </span>
-+              </MenuRadioItem>
-+            )}
-+            {worktreeOptions.map((option) => (
-+              <MenuRadioItem
-+                key={option.path}
-+                disabled={envModeLocked || forceNewWorktree}
-+                value={worktreeOptionValue(option)}
-+                closeOnClick
-+              >
-+                <span className="flex min-w-0 items-center gap-1.5">
-+                  {option.isCurrent ? (
-+                    <FolderIcon className="size-3" />
-+                  ) : (
-+                    <FolderGitIcon className="size-3" />
-+                  )}
-+                  <span className="min-w-0 truncate">{option.label}</span>
-+                </span>
-+              </MenuRadioItem>
-+            ))}
-             <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
-               <span className="flex min-w-0 items-center gap-1.5">
-                 <FolderGit2Icon className="size-3" />
-                 <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree")}</span>
-               </span>
-             </MenuRadioItem>
--            {previousWorktreeLabel ? (
--              <MenuRadioItem disabled={envModeLocked} value="previous-worktree" closeOnClick>
--                <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+         onKeyDown={(event) =>
+           handleHighlightedPinKeyDown(
+             event,
+@@ -532,40 +553,59 @@ const RunContextSelector = memo(function RunContextSelector({
+               <T>Workspace</T>
+             </MenuGroupLabel>
+             <MenuRadioGroup
+-              value={effectiveEnvMode}
++              value={
++                activeWorktreeOption
++                  ? worktreeSelectValue(activeWorktreeOption.path)
++                  : effectiveEnvMode
++              }
+               onValueChange={(value) => {
+-                if (value === "previous-worktree") {
+-                  onUsePreviousWorktree();
++                const worktreePath =
++                  typeof value === "string" ? parseWorktreeSelectValue(value) : null;
++                if (worktreePath !== null) {
++                  const option = worktreeOptions.find(
++                    (candidate) => candidate.path === worktreePath,
++                  );
++                  if (option) onSelectWorktree(option);
+                   return;
+                 }
+                 onEnvModeChange(value as EnvMode);
+               }}
+             >
+-              <MenuRadioItem
+-                disabled={envModeLocked || forceNewWorktree}
+-                value="local"
+-                closeOnClick
+-              >
+-                <span className="flex min-w-0 items-center gap-1.5">
+-                  {activeWorktreePath ? (
+-                    <FolderGitIcon className="size-3" />
+-                  ) : (
++              {hasCurrentOption ? null : (
++                <MenuRadioItem
++                  disabled={envModeLocked || forceNewWorktree}
++                  value="local"
++                  closeOnClick
++                >
++                  <span className="flex min-w-0 items-center gap-1.5">
+                     <FolderIcon className="size-3" />
+-                  )}
+-                  <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
+-                </span>
 -              </MenuRadioItem>
--            ) : null}
-           </MenuRadioGroup>
-         </MenuGroup>
-       </MenuPopup>
-@@ -610,6 +646,10 @@ export const BranchToolbar = memo(function BranchToolbar({
++                    <span className="min-w-0 truncate">{resolveEnvModeLabel("local", m)}</span>
++                  </span>
++                </MenuRadioItem>
++              )}
++              {worktreeOptions.map((option) => (
++                <MenuRadioItem
++                  key={option.path}
++                  disabled={envModeLocked || forceNewWorktree}
++                  value={worktreeOptionValue(option)}
++                  closeOnClick
++                >
++                  <span className="flex min-w-0 items-center gap-1.5">
++                    {option.isCurrent ? (
++                      <FolderIcon className="size-3" />
++                    ) : (
++                      <FolderGitIcon className="size-3" />
++                    )}
++                    <span className="min-w-0 truncate">{option.label}</span>
++                  </span>
++                </MenuRadioItem>
++              ))}
+               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
+                 <span className="flex min-w-0 items-center gap-1.5">
+                   <FolderGit2Icon className="size-3" />
+                   <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
+                 </span>
+               </MenuRadioItem>
+-              {previousWorktreeLabel ? (
+-                <MenuRadioItem disabled={envModeLocked} value="previous-worktree" closeOnClick>
+-                  <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
+-                </MenuRadioItem>
+-              ) : null}
+             </MenuRadioGroup>
+           </MenuGroup>
+         ) : null}
+@@ -756,6 +796,10 @@ export const BranchToolbar = memo(function BranchToolbar({
    onActiveThreadBranchOverrideChange,
    startFromOrigin,
    onStartFromOriginChange,
@@ -699,13 +783,26 @@ index 93249bcf..17aaee49 100644
    autoEnvironmentLabel,
    onAutoEnvironment,
    envLocked,
-@@ -629,26 +669,67 @@ export const BranchToolbar = memo(function BranchToolbar({
+@@ -778,44 +822,78 @@ export const BranchToolbar = memo(function BranchToolbar({
    const effectiveEnvMode = forceNewWorktree ? "worktree" : envMode;
    const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
-
+ 
 -  const canUsePreviousWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
--  const projectRefsForWorktreeLookup = canUsePreviousWorktree ? [activeProjectRef] : [];
 +  const canUseExistingWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
++  // Backs the previous-worktree keybinding; the menu lists every worktree instead.
+   const previousWorktreeSeed = useAtomValue(
+-    canUsePreviousWorktree
++    canUseExistingWorktree
+       ? previousWorktreeSeedAtomFamily(
+           JSON.stringify([environmentId, projectId, activeWorktreePath]),
+         )
+       : EMPTY_PREVIOUS_WORKTREE_SEED_ATOM,
+   );
+-  const previousWorktreeLabel = previousWorktreeSeed
+-    ? resolvePreviousWorktreeLabel(previousWorktreeSeed, m)
+-    : null;
+-  const onUsePreviousWorktree = () => {
+-    if (!previousWorktreeSeed) return;
 +  const worktreeRefsQuery = useEnvironmentQuery(
 +    canUseExistingWorktree && activeProject
 +      ? vcsEnvironment.listRefs({
@@ -734,41 +831,21 @@ index 93249bcf..17aaee49 100644
 +    activeProjectCwd,
 +  });
 +  const selectWorktree = (worktree: { branch: string | null; worktreePath: string }) => {
-+    setDraftThreadContext(draftId ?? threadRef, {
+     setDraftThreadContext(draftId ?? threadRef, {
+-      branch: previousWorktreeSeed.branch,
+-      worktreePath: previousWorktreeSeed.worktreePath,
 +      branch: worktree.branch,
 +      worktreePath: worktree.worktreePath,
-+      envMode: "worktree",
-+      projectRef: activeProjectRef,
-+    });
-+  };
+       envMode: "worktree",
+       projectRef: activeProjectRef,
+     });
+   };
 +  const onSelectWorktree = (option: WorktreeOption) =>
 +    selectWorktree({ branch: option.branch, worktreePath: option.path });
 +  // Worktrees come and go outside this picker and the ref atom is cached, so re-read on open.
 +  const onWorkspaceMenuOpenChange = (open: boolean) => {
 +    if (open) worktreeRefsQuery.refresh();
 +  };
-+
-+  // Backs the previous-worktree keybinding; the menu lists every worktree instead.
-+  const projectRefsForWorktreeLookup = canUseExistingWorktree ? [activeProjectRef] : [];
-   const projectThreads = useThreadShellsForProjectRefs(projectRefsForWorktreeLookup);
--  const previousWorktreeSeed = canUsePreviousWorktree
-+  const previousWorktreeSeed = canUseExistingWorktree
-     ? resolvePreviousWorktreeSeed({
-         threads: projectThreads,
-         currentWorktreePath: activeWorktreePath,
-       })
-     : null;
--  const previousWorktreeLabel = previousWorktreeSeed
--    ? resolvePreviousWorktreeLabel(previousWorktreeSeed)
--    : null;
--  const onUsePreviousWorktree = () => {
--    if (!previousWorktreeSeed) return;
--    setDraftThreadContext(draftId ?? threadRef, {
--      branch: previousWorktreeSeed.branch,
--      worktreePath: previousWorktreeSeed.worktreePath,
--      envMode: "worktree",
--      projectRef: activeProjectRef,
--    });
 +
 +  // "New worktree" is the way into the ref list, so choosing it opens the picker.
 +  const [localBranchPickerSignal, setLocalBranchPickerSignal] = useState(0);
@@ -778,10 +855,10 @@ index 93249bcf..17aaee49 100644
 +    if (mode !== "worktree") return;
 +    if (onBranchPickerOpenRequest) onBranchPickerOpenRequest();
 +    else setLocalBranchPickerSignal((signal) => signal + 1);
-   };
-
++  };
+ 
    useImperativeHandle(
-@@ -656,18 +737,12 @@ export const BranchToolbar = memo(function BranchToolbar({
+     ref,
      () => ({
        openBranchPicker: () => branchSelectorRef.current?.open(),
        usePreviousWorktree: () => {
@@ -801,24 +878,24 @@ index 93249bcf..17aaee49 100644
 -    ],
 +    [onComposerFocusRequest, previousWorktreeSeed, selectWorktree, showGitControls],
    );
-
-   const addTargets = useAddProjectTargets(activeProject, availableEnvironments);
-@@ -707,10 +782,10 @@ export const BranchToolbar = memo(function BranchToolbar({
-             onEnvironmentChange={onEnvironmentChange}
-             effectiveEnvMode={effectiveEnvMode}
-             activeWorktreePath={activeWorktreePath}
--            onEnvModeChange={onEnvModeChange}
--            previousWorktreeLabel={previousWorktreeLabel}
--            previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
--            onUsePreviousWorktree={onUsePreviousWorktree}
-+            onEnvModeChange={onEnvModeSelected}
-+            worktreeOptions={worktreeOptions}
-+            onSelectWorktree={onSelectWorktree}
-+            onOpenChange={onWorkspaceMenuOpenChange}
-             addTargets={addTargets}
-             onAddToMachine={onAddToMachine}
-           />
-@@ -728,6 +803,9 @@ export const BranchToolbar = memo(function BranchToolbar({
+ 
+   const cloneTargets = useAddProjectTargets(activeProject, availableEnvironments);
+@@ -862,10 +940,10 @@ export const BranchToolbar = memo(function BranchToolbar({
+     onEnvironmentChange,
+     effectiveEnvMode,
+     activeWorktreePath,
+-    onEnvModeChange,
+-    previousWorktreeLabel,
+-    previousWorktreeBranch: previousWorktreeSeed?.branch ?? null,
+-    onUsePreviousWorktree,
++    onEnvModeChange: onEnvModeSelected,
++    worktreeOptions,
++    onSelectWorktree,
++    onOpenChange: onWorkspaceMenuOpenChange,
+     addTargets,
+     onAddToMachine,
+   } satisfies RunContextSelectorProps;
+@@ -907,6 +985,9 @@ export const BranchToolbar = memo(function BranchToolbar({
              {...(onActiveThreadBranchOverrideChange ? { onActiveThreadBranchOverrideChange } : {})}
              startFromOrigin={startFromOrigin}
              onStartFromOriginChange={onStartFromOriginChange}
@@ -827,23 +904,8 @@ index 93249bcf..17aaee49 100644
 +            onNewWorktreeBranchPlanChange={onNewWorktreeBranchPlanChange}
              {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
              {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
-           />
-@@ -757,10 +835,10 @@ export const BranchToolbar = memo(function BranchToolbar({
-             onEnvironmentChange={onEnvironmentChange}
-             effectiveEnvMode={effectiveEnvMode}
-             activeWorktreePath={activeWorktreePath}
--            onEnvModeChange={onEnvModeChange}
--            previousWorktreeLabel={previousWorktreeLabel}
--            previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
--            onUsePreviousWorktree={onUsePreviousWorktree}
-+            onEnvModeChange={onEnvModeSelected}
-+            worktreeOptions={worktreeOptions}
-+            onSelectWorktree={onSelectWorktree}
-+            onOpenChange={onWorkspaceMenuOpenChange}
-             addTargets={addTargets}
-             onAddToMachine={onAddToMachine}
-           />
-@@ -800,10 +878,10 @@ export const BranchToolbar = memo(function BranchToolbar({
+             composerTarget={composerTarget}
+@@ -961,10 +1042,10 @@ export const BranchToolbar = memo(function BranchToolbar({
                envLocked={envModeLocked}
                effectiveEnvMode={effectiveEnvMode}
                activeWorktreePath={activeWorktreePath}
@@ -858,7 +920,7 @@ index 93249bcf..17aaee49 100644
              />
            ) : null}
          </div>
-@@ -823,6 +901,9 @@ export const BranchToolbar = memo(function BranchToolbar({
+@@ -1004,6 +1085,9 @@ export const BranchToolbar = memo(function BranchToolbar({
            {...(onActiveThreadBranchOverrideChange ? { onActiveThreadBranchOverrideChange } : {})}
            startFromOrigin={startFromOrigin}
            onStartFromOriginChange={onStartFromOriginChange}
@@ -869,30 +931,25 @@ index 93249bcf..17aaee49 100644
            {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
          />
 diff --git a/apps/web/src/components/BranchToolbarBranchSelector.tsx b/apps/web/src/components/BranchToolbarBranchSelector.tsx
-index 9782f258..f1ff724e 100644
+index fb35d7a45a..8a5c9ae497 100644
 --- a/apps/web/src/components/BranchToolbarBranchSelector.tsx
 +++ b/apps/web/src/components/BranchToolbarBranchSelector.tsx
-@@ -21,6 +21,7 @@ import {
-   useEffect,
-   useImperativeHandle,
-   useOptimistic,
-+  useRef,
-   useState,
-   useTransition,
-   type MouseEvent as ReactMouseEvent,
-@@ -45,8 +46,11 @@ import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-
- import { getSourceControlPresentation } from "../sourceControlPresentation";
+@@ -59,11 +59,14 @@ import { getSourceControlPresentation } from "../sourceControlPresentation";
+ import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
  import { useComposerMenuProps } from "./chat/composerEventScope";
  import {
 +  AUTO_NEW_WORKTREE_BRANCH_PLAN,
+   type BranchHold,
 +  type NewWorktreeBranchPlan,
    deriveLocalBranchNameFromRemoteRef,
+   isBranchHoldCurrent,
+   isWorktreeChangeBlocked,
    resolveBranchTriggerLabel,
 +  resolveNewWorktreeBranchPlan,
    resolveBranchToolbarPrBranch,
    resolveBranchSelectionTarget,
    resolveBranchToolbarValue,
-@@ -86,6 +90,10 @@ interface BranchToolbarBranchSelectorProps {
+@@ -109,6 +112,10 @@ interface BranchToolbarBranchSelectorProps {
    onActiveThreadBranchOverrideChange?: (refName: string | null) => void;
    startFromOrigin: boolean;
    onStartFromOriginChange: (startFromOrigin: boolean) => void;
@@ -902,8 +959,8 @@ index 9782f258..f1ff724e 100644
 +  onNewWorktreeBranchPlanChange: (plan: NewWorktreeBranchPlan) => void;
    onCheckoutPullRequestRequest?: (reference: string) => void;
    onComposerFocusRequest?: () => void;
- }
-@@ -108,6 +116,9 @@ export function BranchToolbarBranchSelector({
+   composerTarget?: ComposerThreadTarget | undefined;
+@@ -139,6 +146,9 @@ export function BranchToolbarBranchSelector({
    onActiveThreadBranchOverrideChange,
    startFromOrigin,
    onStartFromOriginChange,
@@ -912,9 +969,9 @@ index 9782f258..f1ff724e 100644
 +  onNewWorktreeBranchPlanChange,
    onCheckoutPullRequestRequest,
    onComposerFocusRequest,
- }: BranchToolbarBranchSelectorProps) {
-@@ -240,6 +251,9 @@ export function BranchToolbarBranchSelector({
-   });
+   composerTarget,
+@@ -333,6 +343,9 @@ export function BranchToolbarBranchSelector({
+   );
    const refs = branchRefState.refs;
    const branchByName = new Map(refs.map((refName) => [refName.name, refName] as const));
 +  const localBranchNames = new Set(
@@ -923,7 +980,7 @@ index 9782f258..f1ff724e 100644
    const normalizedBranchQuery = trimmedBranchQuery.toLowerCase();
    const prReference = parsePullRequestReference(trimmedBranchQuery);
    const isSelectingWorktreeBase =
-@@ -248,8 +262,7 @@ export function BranchToolbarBranchSelector({
+@@ -355,8 +368,7 @@ export function BranchToolbarBranchSelector({
      canChangeThreadBranch && prReference && onCheckoutPullRequestRequest
        ? `__checkout_pull_request__:${prReference}`
        : null;
@@ -933,29 +990,29 @@ index 9782f258..f1ff724e 100644
    const newRefName = sanitizeNewRefName(trimmedBranchQuery);
    const hasExactBranchMatch = branchByName.has(newRefName);
    const createBranchItemValue = canCreateBranch
-@@ -387,7 +400,17 @@ export function BranchToolbarBranchSelector({
-     if (!canUpdateThreadBranch || !branchCwd || !activeProjectCwd || isBranchActionPending) return;
-
+@@ -555,7 +567,17 @@ export function BranchToolbarBranchSelector({
+     let latest = readLatestThreadState();
      if (isSelectingWorktreeBase) {
--      setThreadBranch(refName.name, null);
+       if (latest.worktreePath) return;
+-      setThreadBranch(listedRef.name, null, false, listedRef.isRemote === true);
 +      // A branch already checked out elsewhere cannot be checked out again, so go to where it lives.
 +      const existingWorktreePath =
-+        refName.worktreePath && refName.worktreePath !== activeProjectCwd
-+          ? refName.worktreePath
++        listedRef.worktreePath && listedRef.worktreePath !== activeProjectCwd
++          ? listedRef.worktreePath
 +          : null;
 +      onNewWorktreeBranchPlanChange(
 +        existingWorktreePath
 +          ? AUTO_NEW_WORKTREE_BRANCH_PLAN
-+          : resolveNewWorktreeBranchPlan({ ref: refName, localBranchNames }),
++          : resolveNewWorktreeBranchPlan({ ref: listedRef, localBranchNames }),
 +      );
-+      setThreadBranch(refName.name, existingWorktreePath);
-       setIsBranchMenuOpen(false);
++      setThreadBranch(listedRef.name, existingWorktreePath, false, listedRef.isRemote === true);
+       handleOpenChange(false);
        onComposerFocusRequest?.();
        return;
-@@ -453,6 +476,13 @@ export function BranchToolbarBranchSelector({
-     setIsBranchMenuOpen(false);
+@@ -673,6 +695,13 @@ export function BranchToolbarBranchSelector({
+     handleOpenChange(false);
      onComposerFocusRequest?.();
-
+ 
 +    // The server cuts the ref from the current checkout when the thread starts.
 +    if (isSelectingWorktreeBase) {
 +      onNewWorktreeBranchPlanChange({ kind: "named", name });
@@ -966,22 +1023,10 @@ index 9782f258..f1ff724e 100644
      runBranchAction(async () => {
        const previousBranch = resolvedActiveBranch;
        setOptimisticBranch(name);
-@@ -482,9 +512,10 @@ export function BranchToolbarBranchSelector({
-     });
-   };
-
-+  // New worktrees branch off the current checkout; origin/HEAD only when HEAD is unresolvable.
-   const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
-     ? null
--    : (defaultBranchName ?? currentGitBranch);
-+    : (currentGitBranch ?? defaultBranchName);
-
-   // The server sets started threads' branches; defaulting here would detach the agent from its worktree.
-   const threadStarted = serverSession !== null;
-@@ -519,6 +550,14 @@ export function BranchToolbarBranchSelector({
+@@ -788,6 +817,14 @@ export function BranchToolbarBranchSelector({
      }
    };
-
+ 
 +  const lastOpenSignalRef = useRef(openSignal);
 +  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens this picker after the workspace menu, a separate popup, commits its "New worktree" choice and closes
 +  useEffect(() => {
@@ -993,28 +1038,40 @@ index 9782f258..f1ff724e 100644
    useImperativeHandle(
      ref,
      () => ({
-@@ -536,6 +575,7 @@ export function BranchToolbarBranchSelector({
-     resolvedActiveBranch,
-     resolvedActiveBranchIsRemote,
-     startFromOrigin,
-+    newWorktreeBranchPlan,
-   });
-
-   const branchPrBranch = resolveBranchToolbarPrBranch({
-@@ -617,7 +657,11 @@ export function BranchToolbarBranchSelector({
-           value={itemValue}
+@@ -807,6 +844,7 @@ export function BranchToolbarBranchSelector({
+       resolvedActiveBranch,
+       resolvedActiveBranchIsRemote,
+       startFromOrigin,
++      newWorktreeBranchPlan,
+     },
+     messages,
+   );
+@@ -899,9 +937,21 @@ export function BranchToolbarBranchSelector({
            onClick={() => selectPickerItem(itemValue)}
          >
--          <span className="truncate">Create new ref &quot;{newRefName}&quot;</span>
-+          <span className="truncate">
-+            {isSelectingWorktreeBase
-+              ? `New branch "${newRefName}"${currentGitBranch ? ` from ${currentGitBranch}` : ""}`
-+              : `Create new ref "${newRefName}"`}
-+          </span>
+           <span className="truncate">
+-            <T>
+-              Create new ref &quot;<Var>{newRefName}</Var>&quot;
+-            </T>
++            {isSelectingWorktreeBase ? (
++              currentGitBranch ? (
++                <T>
++                  New branch &quot;<Var>{newRefName}</Var>&quot; from <Var>{currentGitBranch}</Var>
++                </T>
++              ) : (
++                <T>
++                  New branch &quot;<Var>{newRefName}</Var>&quot;
++                </T>
++              )
++            ) : (
++              <T>
++                Create new ref &quot;<Var>{newRefName}</Var>&quot;
++              </T>
++            )}
+           </span>
          </ComboboxItem>
        );
-     }
-@@ -672,7 +716,7 @@ export function BranchToolbarBranchSelector({
+@@ -964,7 +1014,7 @@ export function BranchToolbarBranchSelector({
              : "branch"
        }
        originControl={
@@ -1024,12 +1081,12 @@ index 9782f258..f1ff724e 100644
            : undefined
        }
 diff --git a/apps/web/src/components/BranchToolbarEnvModeSelector.tsx b/apps/web/src/components/BranchToolbarEnvModeSelector.tsx
-index ca511de4..e684021e 100644
+index 53949cc843..ff5943b7c2 100644
 --- a/apps/web/src/components/BranchToolbarEnvModeSelector.tsx
 +++ b/apps/web/src/components/BranchToolbarEnvModeSelector.tsx
-@@ -4,13 +4,16 @@ import { FolderGit2Icon, FolderGitIcon, FolderIcon } from "lucide-react";
- import { memo, type MouseEvent as ReactMouseEvent } from "react";
-
+@@ -5,13 +5,16 @@ import { memo, type MouseEvent as ReactMouseEvent } from "react";
+ import { T, useGT, useMessages } from "gt-react";
+ 
  import {
 +  parseWorktreeSelectValue,
    resolveCurrentWorkspaceLabel,
@@ -1045,10 +1102,10 @@ index ca511de4..e684021e 100644
  import {
    Select,
    SelectGroup,
-@@ -24,17 +27,15 @@ import { useAtomValue } from "@effect/atom-react";
- import { shortcutLabelForCommand } from "../keybindings";
+@@ -25,17 +28,15 @@ import { shortcutLabelForCommand } from "../keybindings";
  import { primaryServerKeybindingsAtom } from "../state/server";
-
+ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+ 
 -const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
 -
  interface BranchToolbarEnvModeSelectorProps {
@@ -1064,9 +1121,9 @@ index ca511de4..e684021e 100644
 +  onSelectWorktree: (option: WorktreeOption) => void;
 +  onOpenChange: (open: boolean) => void;
  }
-
+ 
  export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSelector({
-@@ -43,25 +44,26 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
+@@ -44,9 +45,9 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
    effectiveEnvMode,
    activeWorktreePath,
    onEnvModeChange,
@@ -1077,8 +1134,9 @@ index ca511de4..e684021e 100644
 +  onSelectWorktree,
 +  onOpenChange,
  }: BranchToolbarEnvModeSelectorProps) {
-   const composerFloatingLayerProps = useComposerMenuProps();
-   const shortcutLabel = shortcutLabelForCommand(
+   const gt = useGT();
+   const m = useMessages();
+@@ -55,16 +56,17 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
      useAtomValue(primaryServerKeybindingsAtom),
      "composer.workspace",
    );
@@ -1090,53 +1148,53 @@ index ca511de4..e684021e 100644
    const envModeItems = [
 -    {
 -      value: "local",
--      label: resolveCurrentWorkspaceLabel(activeWorktreePath),
+-      label: resolveCurrentWorkspaceLabel(activeWorktreePath, m),
 -    },
-+    ...(hasCurrentOption ? [] : [{ value: "local", label: resolveEnvModeLabel("local") }]),
++    ...(hasCurrentOption ? [] : [{ value: "local", label: resolveEnvModeLabel("local", m) }]),
 +    ...worktreeOptions.map((option) => ({
 +      value: worktreeOptionValue(option),
 +      label: option.label,
 +    })),
-     { value: "worktree", label: resolveEnvModeLabel("worktree") },
+     { value: "worktree", label: resolveEnvModeLabel("worktree", m) },
 -    ...(showPreviousWorktree && previousWorktreeLabel
 -      ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
 -      : []),
    ];
-
+ 
    const stopContextMenuMouseDown = (event: ReactMouseEvent) => {
-@@ -71,6 +73,9 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
+@@ -74,6 +76,9 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
    };
-
+ 
    if (envLocked || forceNewWorktree) {
 +    const lockedLabel =
 +      activeWorktreeOption?.label ??
-+      resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode);
++      resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m);
      const lockedRow = (
        <span
          className="inline-flex h-7 min-w-0 items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
-@@ -84,9 +89,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
+@@ -87,11 +92,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
            <FolderIcon className="size-3" />
          )}
          <ComposerContextLabel>
--          {forceNewWorktree
--            ? resolveEnvModeLabel("worktree")
--            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode)}
-+          {forceNewWorktree ? resolveEnvModeLabel("worktree") : lockedLabel}
+-          <bdi dir="ltr">
+-            {forceNewWorktree
+-              ? resolveEnvModeLabel("worktree", m)
+-              : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)}
+-          </bdi>
++          <bdi dir="ltr">{forceNewWorktree ? resolveEnvModeLabel("worktree", m) : lockedLabel}</bdi>
          </ComposerContextLabel>
        </span>
      );
-@@ -95,9 +98,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
-       <Tooltip>
-         <TooltipTrigger render={lockedRow} />
-         <TooltipPopup>
--          {forceNewWorktree
--            ? "Each model starts in its own worktree."
--            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode)}
-+          {forceNewWorktree ? "Each model starts in its own worktree." : lockedLabel}
-         </TooltipPopup>
-       </Tooltip>
-     );
-@@ -106,10 +107,15 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
+@@ -105,7 +106,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
+           ) : activeWorktreePath ? (
+             <bdi dir="ltr">{activeWorktreePath}</bdi>
+           ) : (
+-            resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)
++            lockedLabel
+           )
+         }
+       />
+@@ -115,10 +116,15 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
    return (
      <Select
        modal={false}
@@ -1155,37 +1213,37 @@ index ca511de4..e684021e 100644
            return;
          }
          onEnvModeChange(value as EnvMode);
-@@ -129,7 +135,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
-             />
-           }
-         >
--          {effectiveEnvMode === "worktree" ? (
-+          {effectiveEnvMode === "worktree" && !activeWorktreePath ? (
-             <FolderGit2Icon className="size-3" />
-           ) : activeWorktreePath ? (
-             <FolderGitIcon className="size-3" />
-@@ -141,40 +147,42 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
-           </ComposerContextLabel>
-         </TooltipTrigger>
-         <TooltipPopup>
--          {effectiveEnvMode === "worktree"
--            ? resolveEnvModeLabel("worktree")
--            : resolveCurrentWorkspaceLabel(activeWorktreePath)}
-+          {activeWorktreeOption?.label ??
-+            (effectiveEnvMode === "worktree"
-+              ? resolveEnvModeLabel("worktree")
-+              : resolveCurrentWorkspaceLabel(activeWorktreePath))}
-           {shortcutLabel ? ` · ${shortcutLabel}` : null}
-         </TooltipPopup>
-       </Tooltip>
--      <SelectPopup
--        alignItemWithTrigger={false}
--        {...composerFloatingLayerProps}
+@@ -138,14 +144,15 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
+         }
+         label={
+           <>
+-            {effectiveEnvMode === "worktree"
+-              ? resolveEnvModeLabel("worktree", m)
+-              : resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
++            {activeWorktreeOption?.label ??
++              (effectiveEnvMode === "worktree"
++                ? resolveEnvModeLabel("worktree", m)
++                : resolveCurrentWorkspaceLabel(activeWorktreePath, m))}
+             {shortcutLabel ? ` · ${shortcutLabel}` : null}
+           </>
+         }
+       >
+-        {effectiveEnvMode === "worktree" ? (
++        {effectiveEnvMode === "worktree" && !activeWorktreePath ? (
+           <FolderGit2Icon className="size-3" />
+         ) : activeWorktreePath ? (
+           <FolderGitIcon className="size-3" />
+@@ -159,33 +166,38 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
+       <SelectPopup
+         alignItemWithTrigger={false}
+         {...composerFloatingLayerProps}
 -        className={showPreviousWorktree ? "w-[min(21rem,calc(100vw-2rem))]" : undefined}
--      >
-+      <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
++        className="w-[min(21rem,calc(100vw-2rem))]"
+       >
          <SelectGroup>
-           <SelectGroupLabel>Workspace</SelectGroupLabel>
+           <SelectGroupLabel>
+             <T>Workspace</T>
+           </SelectGroupLabel>
 -          <SelectItem value="local">
 -            <span className="inline-flex items-center gap-1.5">
 -              {activeWorktreePath ? (
@@ -1196,10 +1254,10 @@ index ca511de4..e684021e 100644
 +              <span className="inline-flex items-center gap-1.5">
                  <FolderIcon className="size-3" />
 -              )}
--              {resolveCurrentWorkspaceLabel(activeWorktreePath)}
+-              {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
 -            </span>
 -          </SelectItem>
-+                {resolveEnvModeLabel("local")}
++                {resolveEnvModeLabel("local", m)}
 +              </span>
 +            </SelectItem>
 +          )}
@@ -1218,7 +1276,7 @@ index ca511de4..e684021e 100644
            <SelectItem value="worktree">
              <span className="inline-flex items-center gap-1.5">
                <FolderGit2Icon className="size-3" />
-               {resolveEnvModeLabel("worktree")}
+               {resolveEnvModeLabel("worktree", m)}
              </span>
            </SelectItem>
 -          {showPreviousWorktree && previousWorktreeLabel ? (
@@ -1230,19 +1288,19 @@ index ca511de4..e684021e 100644
        </SelectPopup>
      </Select>
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 6daf189f..875f89f5 100644
+index c2dc3f3c38..8b66352fdf 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -292,6 +292,8 @@ import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
- import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
+@@ -415,6 +415,8 @@ import {
+ import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
  import { NoActiveThreadState } from "./NoActiveThreadState";
  import {
 +  AUTO_NEW_WORKTREE_BRANCH_PLAN,
 +  type NewWorktreeBranchPlan,
+   offersWorkspaceModes,
    resolveEffectiveEnvMode,
    resolveLocalCheckoutBranchMismatch,
-   shouldShowComposerContextStrip,
-@@ -698,6 +700,10 @@ export default function ChatView(props: ChatViewProps) {
+@@ -1001,6 +1003,10 @@ export default function ChatView(props: ChatViewProps) {
      readonly threadId: ThreadId;
      readonly branch: string | null;
    } | null>(null);
@@ -1253,9 +1311,9 @@ index 6daf189f..875f89f5 100644
    const [
      pendingServerThreadStartFromOriginByThreadId,
      setPendingServerThreadStartFromOriginByThreadId,
-@@ -2189,6 +2195,13 @@ export default function ChatView(props: ChatViewProps) {
-   const setPendingServerThreadBranch = (branch: string | null) => {
-     if (activeThread) setPendingServerThreadBranchEntry({ threadId: activeThread.id, branch });
+@@ -2738,6 +2744,13 @@ export default function ChatView(props: ChatViewProps) {
+       setPendingServerThreadBranchEntry({ threadId: pendingBranchThreadId, branch });
+     }
    };
 +  const newWorktreeBranchPlan =
 +    newWorktreeBranchPlanEntry !== null && newWorktreeBranchPlanEntry.threadId === activeThread?.id
@@ -1267,23 +1325,23 @@ index 6daf189f..875f89f5 100644
    const envMode: DraftThreadEnvMode = canOverrideServerThreadEnvMode
      ? (pendingServerThreadEnvMode ?? draftThread?.envMode ?? derivedEnvMode)
      : derivedEnvMode;
-@@ -2843,6 +2856,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3639,6 +3652,7 @@ export default function ChatView(props: ChatViewProps) {
      canOverrideServerThreadEnvMode,
      setPendingServerThreadEnvModeEntry,
      setPendingServerThreadStartFromOriginByThreadId,
 +    setNewWorktreeBranchPlan,
-     scheduleComposerFocus,
+     scheduleComposerFocus: scheduleComposerFocusStable,
    });
    const { onResume, isResuming } = useComposerResume({
-@@ -2883,6 +2897,7 @@ export default function ChatView(props: ChatViewProps) {
-     runtimeMode,
+@@ -3684,6 +3698,7 @@ export default function ChatView(props: ChatViewProps) {
      sendEnvMode,
+     worktreeRepositories,
      startFromOrigin,
 +    newWorktreeBranchPlan,
      localCheckoutBranchMismatch,
      logicalProjectEnvironments,
      providerInstanceEntries,
-@@ -3733,6 +3748,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4732,6 +4747,8 @@ export default function ChatView(props: ChatViewProps) {
                                    onEnvModeChange={onEnvModeChangeStable}
                                    startFromOrigin={startFromOrigin}
                                    onStartFromOriginChange={onStartFromOriginChange}
@@ -1292,7 +1350,7 @@ index 6daf189f..875f89f5 100644
                                    envMode={envMode}
                                    {...(canOverrideServerThreadEnvMode
                                      ? {
-@@ -3868,6 +3885,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4878,6 +4895,8 @@ export default function ChatView(props: ChatViewProps) {
                      : {})}
                    startFromOrigin={startFromOrigin}
                    onStartFromOriginChange={onStartFromOriginChange}
@@ -1302,13 +1360,13 @@ index 6daf189f..875f89f5 100644
                      ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
                      : {})}
 diff --git a/apps/web/src/components/chat/ThreadDetailsPanel.tsx b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
-index 5c648016..77ea9ef6 100644
+index 9905562aa7..9f5e1ef858 100644
 --- a/apps/web/src/components/chat/ThreadDetailsPanel.tsx
 +++ b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
-@@ -9,7 +9,11 @@ import type {
-
- import type { DraftId } from "../../composerDraftStore";
- import { useT3ProjectFileScripts } from "../../hooks/useT3ProjectFileScripts";
+@@ -8,7 +8,11 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+ 
+ import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
+ import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
 -import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 +import {
 +  type EnvMode,
@@ -1316,9 +1374,9 @@ index 5c648016..77ea9ef6 100644
 +  type NewWorktreeBranchPlan,
 +} from "../BranchToolbar.logic";
  import { BranchToolbar } from "../BranchToolbar";
- import BaseGitActionsControl from "../GitActionsControl";
- import ProjectScriptsControl, {
-@@ -73,6 +77,8 @@ interface ThreadDetailsPanelProps extends Pick<
+ import GitActionsControl from "../GitActionsControl";
+ import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
+@@ -91,6 +95,8 @@ interface ThreadDetailsPanelProps extends Pick<
    onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
    startFromOrigin: boolean;
    onStartFromOriginChange: (startFromOrigin: boolean) => void;
@@ -1327,16 +1385,16 @@ index 5c648016..77ea9ef6 100644
    onCheckoutPullRequestRequest?: (reference: string) => void;
    onComposerFocusRequest: () => void;
    onOpenChanges?: () => void;
-@@ -94,6 +100,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
-     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
-   );
-   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
+@@ -146,6 +152,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+     props.offersWorkspaceModes &&
+     (props.forceNewWorktree || (props.envMode === "worktree" && props.worktreePath === null));
+   const showChanges = visible.changes && !awaitsNewWorktree;
 +  // The workspace and branch rows are separate toolbars, so "New worktree" opens the picker through here.
 +  const [branchPickerOpenSignal, setBranchPickerOpenSignal] = useState(0);
    const branchToolbarProps = {
-     showGitControls: props.isGitRepo,
+     showGitControls: folderIsRepo,
      environmentId: props.environmentId,
-@@ -105,6 +113,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+@@ -157,6 +165,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
      onEnvModeChange: props.onEnvModeChange,
      startFromOrigin: props.startFromOrigin,
      onStartFromOriginChange: props.onStartFromOriginChange,
@@ -1348,42 +1406,42 @@ index 5c648016..77ea9ef6 100644
      ...(props.activeThreadBranchOverride !== undefined
        ? { activeThreadBranchOverride: props.activeThreadBranchOverride }
 diff --git a/apps/web/src/components/chat/useComposerSelection.ts b/apps/web/src/components/chat/useComposerSelection.ts
-index 1563c8c5..138816d5 100644
+index 8ea84af07c..e57a20fd64 100644
 --- a/apps/web/src/components/chat/useComposerSelection.ts
 +++ b/apps/web/src/components/chat/useComposerSelection.ts
-@@ -20,6 +20,7 @@ import { toastManager } from "../ui/toast";
- import { resolveAppModelSelectionForInstance } from "../../modelSelection";
- import { resolveNewDraftStartFromOrigin } from "../../lib/chatThreadActions";
- import { type DraftThreadEnvMode, useComposerDraftStore } from "../../composerDraftStore";
+@@ -28,6 +28,7 @@ import {
+   useComposerDraftStore,
+ } from "../../composerDraftStore";
+ import { cancelHeldComposerSend } from "./preparingComposerImages";
 +import { AUTO_NEW_WORKTREE_BRANCH_PLAN, type NewWorktreeBranchPlan } from "../BranchToolbar.logic";
  import {
    getStartedThreadModelChangeBlockReason,
    deriveLockedProvider,
-@@ -48,6 +49,7 @@ interface ComposerSelectionInput {
+@@ -56,6 +57,7 @@ interface ComposerSelectionInput {
    readonly setPendingServerThreadStartFromOriginByThreadId: Dispatch<
      SetStateAction<Record<string, boolean>>
    >;
 +  readonly setNewWorktreeBranchPlan: (plan: NewWorktreeBranchPlan) => void;
    readonly scheduleComposerFocus: () => void;
  }
-
-@@ -73,6 +75,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
+ 
+@@ -85,6 +87,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
      canOverrideServerThreadEnvMode,
      setPendingServerThreadEnvModeEntry,
      setPendingServerThreadStartFromOriginByThreadId,
 +    setNewWorktreeBranchPlan,
      scheduleComposerFocus,
    } = input;
-   const navigate = useNavigate();
-@@ -196,6 +199,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
-   const onProviderModelSelectStable = useStableCallback(onProviderModelSelect);
+   const messages = useMessages();
+@@ -254,6 +257,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
    const onEnvModeChange = (mode: DraftThreadEnvMode) => {
      if (multipleModelSelections !== null) return;
+     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
 +    setNewWorktreeBranchPlan(AUTO_NEW_WORKTREE_BRANCH_PLAN);
      if (canOverrideServerThreadEnvMode) {
        if (activeThread) setPendingServerThreadEnvModeEntry({ threadId: activeThread.id, mode });
        scheduleComposerFocus();
-@@ -208,7 +212,8 @@ export function useComposerSelection(input: ComposerSelectionInput) {
+@@ -267,7 +271,8 @@ export function useComposerSelection(input: ComposerSelectionInput) {
            envMode: mode,
            newWorktreesStartFromOrigin: activeProjectSettings.settings.newWorktreesStartFromOrigin,
          }),
@@ -1394,10 +1452,10 @@ index 1563c8c5..138816d5 100644
      }
      scheduleComposerFocus();
 diff --git a/apps/web/src/components/chat/useComposerSend.ts b/apps/web/src/components/chat/useComposerSend.ts
-index 1371324a..a9f3f1cd 100644
+index 3c478d1351..8836fc3a9b 100644
 --- a/apps/web/src/components/chat/useComposerSend.ts
 +++ b/apps/web/src/components/chat/useComposerSend.ts
-@@ -56,6 +56,7 @@ import {
+@@ -66,6 +66,7 @@ import {
    type ComposerSubmissionIntent,
    collapseExpandedComposerCursor,
  } from "../../composer-logic";
@@ -1405,29 +1463,30 @@ index 1371324a..a9f3f1cd 100644
  import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
  import { recordPromptSent } from "../GitHubStarPrompt";
  import { stackedThreadToast, toastManager } from "../ui/toast";
-@@ -176,6 +177,7 @@ interface ComposerSendInput {
-   readonly runtimeMode: RuntimeMode;
-   readonly sendEnvMode: DraftThreadEnvMode;
+@@ -259,6 +260,7 @@ interface ComposerSendInput {
+   /** Tracked repositories a new worktree takes; undefined leaves the choice to the server. */
+   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
    readonly startFromOrigin: boolean;
 +  readonly newWorktreeBranchPlan: NewWorktreeBranchPlan;
    readonly localCheckoutBranchMismatch: {
      readonly threadBranch: string;
      readonly currentBranch: string;
-@@ -273,6 +275,7 @@ export function useComposerSend(input: ComposerSendInput) {
-     runtimeMode,
+@@ -364,6 +366,7 @@ export function useComposerSend(input: ComposerSendInput) {
      sendEnvMode,
+     worktreeRepositories,
      startFromOrigin,
 +    newWorktreeBranchPlan,
      localCheckoutBranchMismatch,
      logicalProjectEnvironments,
      providerInstanceEntries,
-@@ -1207,7 +1210,15 @@ export function useComposerSend(input: ComposerSendInput) {
-                     prepareWorktree: {
-                       projectCwd: activeProject.workspaceRoot,
-                       baseBranch: baseBranchForWorktree,
+@@ -1706,7 +1709,16 @@ export function useComposerSend(input: ComposerSendInput) {
+                       ...(baseBranchForWorktree === undefined
+                         ? plainProjectBaseBranch && { plainProjectBaseBranch }
+                         : { baseBranch: baseBranchForWorktree }),
 -                      ...(startFromOrigin ? { startFromOrigin: true } : {}),
 +                      // A branch naming the base checks it out; start from origin would detach it.
-+                      ...(newWorktreeBranchPlan.kind === "checkout"
++                      ...(newWorktreeBranchPlan.kind === "checkout" &&
++                      baseBranchForWorktree !== undefined
 +                        ? { branch: baseBranchForWorktree }
 +                        : {
 +                            ...(newWorktreeBranchPlan.kind === "named"
@@ -1435,14 +1494,14 @@ index 1371324a..a9f3f1cd 100644
 +                              : {}),
 +                            ...(startFromOrigin ? { startFromOrigin: true } : {}),
 +                          }),
+                       ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
                      },
                      runSetupScript: true,
-                   }
 diff --git a/apps/web/src/hooks/useThreadActions.ts b/apps/web/src/hooks/useThreadActions.ts
-index e91f1706..2beb91be 100644
+index 246afda850..b8a5f9eeef 100644
 --- a/apps/web/src/hooks/useThreadActions.ts
 +++ b/apps/web/src/hooks/useThreadActions.ts
-@@ -4,7 +4,11 @@ import {
+@@ -10,7 +10,11 @@ import {
    scopeThreadRef,
    scopedThreadKey,
  } from "@t3tools/client-runtime/environment";
@@ -1455,9 +1514,9 @@ index e91f1706..2beb91be 100644
  import { canSnooze, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
  import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
  import {
-@@ -51,7 +55,12 @@ import { clearThreadPreviewState } from "../previewStateStore";
- import { useRightPanelStore } from "../rightPanelStore";
+@@ -69,7 +73,12 @@ import { useRightPanelStore } from "../rightPanelStore";
  import { useTerminalUiStateStore } from "../terminalUiStateStore";
+ import { removeThreadDetailsExpanded } from "../threadDetailsExpandedStore";
  import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
 -import { formatWorktreePathForDisplay, getOrphanedWorktreePathForThread } from "../worktreeCleanup";
 +import {
@@ -1469,7 +1528,7 @@ index e91f1706..2beb91be 100644
  import { stackedThreadToast, toastManager } from "../components/ui/toast";
  import { useClientSettings } from "./useSettings";
  import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-@@ -332,6 +341,9 @@ export function useThreadActions() {
+@@ -437,6 +446,9 @@ export function useThreadActions() {
    const refreshVcsStatus = useAtomCommand(vcsEnvironment.refreshStatus, {
      reportFailure: false,
    });
@@ -1479,10 +1538,10 @@ index e91f1706..2beb91be 100644
    const sidebarThreadSortOrder = useClientSettings((settings) => settings.sidebarThreadSortOrder);
    const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
    const confirmThreadUnpin = useClientSettings((settings) => settings.confirmThreadUnpin);
-@@ -783,6 +795,138 @@ export function useThreadActions() {
+@@ -1027,6 +1039,139 @@ export function useThreadActions() {
      return result;
    };
-
+ 
 +  // Mirrors the delete flow's checks: sole live user, not a scratch folder, and allowed to remove it.
 +  const resolveFreedWorktree = async (
 +    threadRef: ScopedThreadRef,
@@ -1509,6 +1568,7 @@ index e91f1706..2beb91be 100644
 +      threads,
 +      threadId: threadRef.threadId,
 +      projectCwd: project.workspaceRoot,
++      projects: readProjects().filter((entry) => entry.environmentId === threadRef.environmentId),
 +    });
 +    if (offer === null || environmentConfig?.shellThreadFamilies !== true) return offer;
 +    // The shell can leave idle subagent children out, so the server's list decides.
@@ -1562,14 +1622,14 @@ index e91f1706..2beb91be 100644
 +      toastManager.add(
 +        stackedThreadToast({
 +          type: "error",
-+          title: `Could not remove ${displayPath}`,
-+          description: error instanceof Error ? error.message : "An error occurred.",
++          title: m(msg`Could not remove ${{ path: displayPath }}`),
++          description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
 +          // git refuses a worktree with uncommitted work; discarding it must be asked for.
 +          ...(opts.force
 +            ? {}
 +            : {
 +                actionProps: {
-+                  children: "Remove anyway",
++                  children: m(msg("Remove anyway")),
 +                  onClick: () => {
 +                    void removeThreadWorktree(threadRef, target, { force: true });
 +                  },
@@ -1601,16 +1661,16 @@ index e91f1706..2beb91be 100644
 +          type: "error",
 +          title:
 +            metadataResult._tag === "Failure"
-+              ? `Removed ${displayPath}, but the thread still points at it`
-+              : "Worktree removed, but Git status refresh failed",
-+          description: error instanceof Error ? error.message : "An error occurred.",
++              ? m(msg`Removed ${{ path: displayPath }}, but the thread still points at it`)
++              : m(msg("Worktree removed, but Git status refresh failed")),
++          description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
 +        }),
 +      );
 +      return;
 +    }
 +    toastManager.add({
 +      type: "success",
-+      title: "Worktree removed",
++      title: m(msg("Worktree removed")),
 +      description: displayPath,
 +    });
 +  };
@@ -1618,9 +1678,9 @@ index e91f1706..2beb91be 100644
    const settleThread = async (target: ScopedThreadRef) => {
      if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
        return AsyncResult.failure(
-@@ -821,6 +965,40 @@ export function useThreadActions() {
+@@ -1064,6 +1209,40 @@ export function useThreadActions() {
        undo: () => runUndoPlan(target, undoPlan),
-       failureTitle: "Failed to undo settle",
+       failureTitle: msg("Failed to undo settle"),
      });
 +    // A left-behind worktree is the one settle side effect nothing else reclaims.
 +    const freedWorktree = await resolveFreedWorktree(target);
@@ -1648,8 +1708,8 @@ index e91f1706..2beb91be 100644
 +        toastManager.add(
 +          stackedThreadToast({
 +            type: "error",
-+            title: `Could not offer to remove ${freedWorktree.displayPath}`,
-+            description: error instanceof Error ? error.message : "An error occurred.",
++            title: m(msg`Could not offer to remove ${{ path: freedWorktree.displayPath }}`),
++            description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
 +          }),
 +        );
 +      } else if (confirmation.value) {
@@ -1658,21 +1718,417 @@ index e91f1706..2beb91be 100644
 +    }
      return result;
    };
-
+ 
+diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
+index 7ad901c91b..8de4ecdc8f 100644
+--- a/apps/web/src/i18n/translations/de.json
++++ b/apps/web/src/i18n/translations/de.json
+@@ -3006,6 +3006,8 @@
+   "b1c1e5a7e24221a9": ["Vorheriger Worktree (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Vorheriger Worktree",
+   "08313078e159e90b": "Ref auswählen",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["Von ", ["branch"], " (Remote)"],
+   "26219f91e1ed3059": ["Von ", ["branch"]],
+   "3751256d2cd6d469": "Vollständigen Pfad kopieren",
+@@ -3034,6 +3036,8 @@
+   "ea8f9e590847b239": "Ref konnte nicht erstellt und gewechselt werden.",
+   "a4a93c4de965adfb": [["term", "select", { "cr": "Änderungsanfrage auschecken", "mr": "Merge Request auschecken", "other": "Pull Request auschecken" }]],
+   "cfda2965d282afc2": ["Branch: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Neue Ref „", { "i": 1, "v": "v" }, "“ erstellen"],
+   "d4b2f7ee5a355f8b": "Arbeitsbereich",
+   "52fe31800606ec22": "Zu einem anderen Rechner hinzufügen",
+@@ -4277,7 +4281,13 @@
+   "172d26ad9ab3c6e3": [["path"], " konnte nicht entfernt werden. ", ["message"]],
+   "397b79de870fa784": "1 Thread angeheftet",
+   "f61766fb193b1c87": "Loslösen konnte nicht rückgängig gemacht werden",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "Erledigen konnte nicht rückgängig gemacht werden",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "Thread „dieser Thread“ löschen?",
+   "73ea724d46b688d0": "Seitenleiste eingeblendet",
+   "1ed74c01ee24f8c4": "Seitenleiste ausgeblendet",
+diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
+index d25251dd9c..ac70c49d78 100644
+--- a/apps/web/src/i18n/translations/en.json
++++ b/apps/web/src/i18n/translations/en.json
+@@ -2410,6 +2410,8 @@
+   "b1c1e5a7e24221a9": ["Previous worktree (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Previous worktree",
+   "08313078e159e90b": "Select ref",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["From ", ["branch"], " (remote)"],
+   "26219f91e1ed3059": ["From ", ["branch"]],
+   "3751256d2cd6d469": "Copy full path",
+@@ -2438,6 +2440,8 @@
+   "ea8f9e590847b239": "Failed to create and switch ref.",
+   "a4a93c4de965adfb": ["Checkout ", ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]],
+   "cfda2965d282afc2": ["Branch: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Create new ref \"", { "i": 1, "v": "v" }, "\""],
+   "d4b2f7ee5a355f8b": "Workspace",
+   "52fe31800606ec22": "Add to another machine",
+@@ -3618,7 +3622,13 @@
+   "172d26ad9ab3c6e3": ["Could not remove ", ["path"], ". ", ["message"]],
+   "397b79de870fa784": "Pinned 1 thread",
+   "f61766fb193b1c87": "Failed to undo unpin",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "Failed to undo settle",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "Delete thread \"this thread\"?",
+   "73ea724d46b688d0": "Sidebar shown",
+   "1ed74c01ee24f8c4": "Sidebar hidden",
+diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
+index 7ba4088412..99db7c9f17 100644
+--- a/apps/web/src/i18n/translations/es.json
++++ b/apps/web/src/i18n/translations/es.json
+@@ -2892,6 +2892,8 @@
+   "b1c1e5a7e24221a9": ["Worktree anterior (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Worktree anterior",
+   "08313078e159e90b": "Seleccionar ref",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["Desde ", ["branch"], " (remota)"],
+   "26219f91e1ed3059": ["Desde ", ["branch"]],
+   "3751256d2cd6d469": "Copiar ruta completa",
+@@ -2920,6 +2922,8 @@
+   "ea8f9e590847b239": "No se pudo crear la ref y cambiar a ella.",
+   "a4a93c4de965adfb": [["term", "select", { "cr": "Hacer checkout de la solicitud de cambios", "mr": "Hacer checkout de la merge request", "other": "Hacer checkout de la pull request" }]],
+   "cfda2965d282afc2": ["Rama: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Crear la ref \"", { "i": 1, "v": "v" }, "\""],
+   "d4b2f7ee5a355f8b": "Espacio de trabajo",
+   "52fe31800606ec22": "Añadir a otra máquina",
+@@ -4112,7 +4116,13 @@
+   "172d26ad9ab3c6e3": ["No se pudo quitar ", ["path"], ". ", ["message"]],
+   "397b79de870fa784": "Se fijó 1 hilo",
+   "f61766fb193b1c87": "No se pudo deshacer el desfijado",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "No se pudo deshacer la resolución",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "¿Eliminar el hilo \"este hilo\"?",
+   "73ea724d46b688d0": "Barra lateral visible",
+   "1ed74c01ee24f8c4": "Barra lateral oculta",
+diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
+index 5f2136e8c6..10af3843d0 100644
+--- a/apps/web/src/i18n/translations/fr.json
++++ b/apps/web/src/i18n/translations/fr.json
+@@ -2918,6 +2918,8 @@
+   "b1c1e5a7e24221a9": ["Worktree précédent (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Worktree précédent",
+   "08313078e159e90b": "Sélectionner une ref",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["Depuis ", ["branch"], " (distante)"],
+   "26219f91e1ed3059": ["Depuis ", ["branch"]],
+   "3751256d2cd6d469": "Copier le chemin complet",
+@@ -2946,6 +2948,8 @@
+   "ea8f9e590847b239": "Échec de la création de la ref et du basculement.",
+   "a4a93c4de965adfb": ["Extraire la ", ["term", "select", { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }]],
+   "cfda2965d282afc2": ["Branche : ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Créer la ref « ", { "i": 1, "v": "v" }, " »"],
+   "d4b2f7ee5a355f8b": "Espace de travail",
+   "52fe31800606ec22": "Ajouter à une autre machine",
+@@ -4143,7 +4147,13 @@
+   "172d26ad9ab3c6e3": ["Impossible de supprimer ", ["path"], ". ", ["message"]],
+   "397b79de870fa784": "1 fil épinglé",
+   "f61766fb193b1c87": "Échec de l’annulation du désépinglage",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "Échec de l’annulation de la clôture",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "Supprimer le fil « ce fil » ?",
+   "73ea724d46b688d0": "Barre latérale affichée",
+   "1ed74c01ee24f8c4": "Barre latérale masquée",
+diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
+index 47ddfa97c5..02bca4961b 100644
+--- a/apps/web/src/i18n/translations/ja.json
++++ b/apps/web/src/i18n/translations/ja.json
+@@ -2932,6 +2932,8 @@
+   "b1c1e5a7e24221a9": ["前のワークツリー (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "前のワークツリー",
+   "08313078e159e90b": "ref を選択",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": [["branch"], " から (リモート)"],
+   "26219f91e1ed3059": [["branch"], " から"],
+   "3751256d2cd6d469": "フルパスをコピー",
+@@ -2960,6 +2962,8 @@
+   "ea8f9e590847b239": "ref を作成して切り替えられませんでした。",
+   "a4a93c4de965adfb": [["term", "select", { "cr": "変更リクエストをチェックアウト", "mr": "マージリクエストをチェックアウト", "other": "プルリクエストをチェックアウト" }]],
+   "cfda2965d282afc2": ["ブランチ: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["新しい ref \"", { "i": 1, "v": "v" }, "\" を作成"],
+   "d4b2f7ee5a355f8b": "ワークスペース",
+   "52fe31800606ec22": "別のマシンに追加",
+@@ -4186,7 +4190,13 @@
+   "172d26ad9ab3c6e3": [["path"], " を削除できませんでした。", ["message"]],
+   "397b79de870fa784": "1 件のスレッドをピン留めしました",
+   "f61766fb193b1c87": "ピン留め解除を元に戻せませんでした",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "対応済みを元に戻せませんでした",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "スレッド「このスレッド」を削除しますか？",
+   "73ea724d46b688d0": "サイドバーを表示しました",
+   "1ed74c01ee24f8c4": "サイドバーを非表示にしました",
+diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
+index 99f7094580..f62ff3aa87 100644
+--- a/apps/web/src/i18n/translations/ko.json
++++ b/apps/web/src/i18n/translations/ko.json
+@@ -2240,6 +2240,8 @@
+   "b1c1e5a7e24221a9": ["이전 워크트리(", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "이전 워크트리",
+   "08313078e159e90b": "참조 선택",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": [["branch"], "에서(원격)"],
+   "26219f91e1ed3059": [["branch"], "에서"],
+   "3751256d2cd6d469": "전체 경로 복사",
+@@ -2268,6 +2270,8 @@
+   "ea8f9e590847b239": "참조를 만들고 전환하지 못했습니다.",
+   "a4a93c4de965adfb": [["term", "select", { "cr": "변경 요청", "mr": "병합 요청", "other": "풀 리퀘스트" }], " 체크아웃"],
+   "cfda2965d282afc2": ["브랜치: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["새 참조 \"", { "i": 1, "v": "v" }, "\" 만들기"],
+   "d4b2f7ee5a355f8b": "작업 영역",
+   "52fe31800606ec22": "다른 머신에 추가",
+@@ -3424,7 +3428,13 @@
+   "172d26ad9ab3c6e3": [["path"], "을(를) 제거할 수 없습니다. ", ["message"]],
+   "397b79de870fa784": "스레드 1개 고정함",
+   "f61766fb193b1c87": "고정 해제를 실행 취소하지 못했습니다",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "정리를 실행 취소하지 못했습니다",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "\"이 스레드\"를 삭제할까요?",
+   "73ea724d46b688d0": "사이드바 표시됨",
+   "1ed74c01ee24f8c4": "사이드바 숨겨짐",
+diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
+index 80931a668a..87e0dab276 100644
+--- a/apps/web/src/i18n/translations/pl.json
++++ b/apps/web/src/i18n/translations/pl.json
+@@ -3339,6 +3339,8 @@
+   "b1c1e5a7e24221a9": ["Poprzedni worktree (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Poprzedni worktree",
+   "08313078e159e90b": "Wybierz referencję",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["Z ", ["branch"], " (remote)"],
+   "26219f91e1ed3059": ["Z ", ["branch"]],
+   "3751256d2cd6d469": "Skopiuj pełną ścieżkę",
+@@ -3369,6 +3371,8 @@
+   "ea8f9e590847b239": "Nie udało się utworzyć i przełączyć referencji.",
+   "a4a93c4de965adfb": ["Checkout ", ["term", "select", { "cr": "zgłoszenie zmian", "mr": "merge request", "other": "pull request" }]],
+   "cfda2965d282afc2": ["Gałąź: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Utwórz nową referencję \"", { "i": 1, "v": "v" }, "\""],
+   "d4b2f7ee5a355f8b": "Workspace",
+   "52fe31800606ec22": "Dodaj na innym komputerze",
+@@ -4616,7 +4620,13 @@
+   "172d26ad9ab3c6e3": ["Nie udało się usunąć ", ["path"], ". ", ["message"]],
+   "397b79de870fa784": "Przypięto 1 wątek",
+   "f61766fb193b1c87": "Nie udało się cofnąć odpięcia",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "Nie udało się cofnąć dokończenia",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "Usunąć wątek \\\"ten wątek\\\"?",
+   "73ea724d46b688d0": "Pasek boczny pokazany",
+   "1ed74c01ee24f8c4": "Pasek boczny ukryty",
+diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
+index 5e9a7fe2a8..1709ba2604 100644
+--- a/apps/web/src/i18n/translations/pt-BR.json
++++ b/apps/web/src/i18n/translations/pt-BR.json
+@@ -2856,6 +2856,8 @@
+   "b1c1e5a7e24221a9": ["Worktree anterior (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Worktree anterior",
+   "08313078e159e90b": "Selecionar ref",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["A partir de ", ["branch"], " (remoto)"],
+   "26219f91e1ed3059": ["A partir de ", ["branch"]],
+   "3751256d2cd6d469": "Copiar caminho completo",
+@@ -2884,6 +2886,8 @@
+   "ea8f9e590847b239": "Falha ao criar e trocar de ref.",
+   "a4a93c4de965adfb": ["Fazer checkout ", ["term", "select", { "cr": "da solicitação de alteração", "mr": "do merge request", "other": "do pull request" }]],
+   "cfda2965d282afc2": ["Branch: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Criar nova ref \"", { "i": 1, "v": "v" }, "\""],
+   "d4b2f7ee5a355f8b": "Workspace",
+   "52fe31800606ec22": "Adicionar a outra máquina",
+@@ -4076,7 +4080,13 @@
+   "172d26ad9ab3c6e3": ["Não foi possível remover ", ["path"], ". ", ["message"]],
+   "397b79de870fa784": "1 thread fixada",
+   "f61766fb193b1c87": "Falha ao desfazer a desafixação",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "Falha ao desfazer a conclusão",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "Excluir a thread \"esta thread\"?",
+   "73ea724d46b688d0": "Barra lateral exibida",
+   "1ed74c01ee24f8c4": "Barra lateral oculta",
+diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
+index ead24dd3e0..6f0b9fea33 100644
+--- a/apps/web/src/i18n/translations/ru.json
++++ b/apps/web/src/i18n/translations/ru.json
+@@ -3131,6 +3131,8 @@
+   "b1c1e5a7e24221a9": ["Предыдущее рабочее дерево (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Предыдущее рабочее дерево",
+   "08313078e159e90b": "Выберите ссылку",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["От ", ["branch"], " (удалённая)"],
+   "26219f91e1ed3059": ["От ", ["branch"]],
+   "3751256d2cd6d469": "Копировать полный путь",
+@@ -3159,6 +3161,8 @@
+   "ea8f9e590847b239": "Не удалось создать ссылку и переключиться на неё.",
+   "a4a93c4de965adfb": [["term", "select", { "cr": "Checkout запроса на изменение", "mr": "Checkout мерж-реквеста", "other": "Checkout пул-реквеста" }]],
+   "cfda2965d282afc2": ["Ветка: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Создать ссылку «", { "i": 1, "v": "v" }, "»"],
+   "d4b2f7ee5a355f8b": "Рабочая область",
+   "52fe31800606ec22": "Добавить на другую машину",
+@@ -4488,7 +4492,13 @@
+   "172d26ad9ab3c6e3": ["Не удалось удалить ", ["path"], ". ", ["message"]],
+   "397b79de870fa784": "Закреплён 1 тред",
+   "f61766fb193b1c87": "Не удалось отменить открепление",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "Не удалось отменить разбор",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "Удалить тред «этот тред»?",
+   "73ea724d46b688d0": "Боковая панель показана",
+   "1ed74c01ee24f8c4": "Боковая панель скрыта",
+diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
+index 567a6dec5b..b82d08aed8 100644
+--- a/apps/web/src/i18n/translations/sv.json
++++ b/apps/web/src/i18n/translations/sv.json
+@@ -2662,6 +2662,8 @@
+   "b1c1e5a7e24221a9": ["Föregående worktree (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Föregående worktree",
+   "08313078e159e90b": "Välj ref",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["Från ", ["branch"], " (fjärr)"],
+   "26219f91e1ed3059": ["Från ", ["branch"]],
+   "3751256d2cd6d469": "Kopiera fullständig sökväg",
+@@ -2690,6 +2692,8 @@
+   "ea8f9e590847b239": "Det gick inte att skapa och byta ref.",
+   "a4a93c4de965adfb": ["Checka ut ", ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]],
+   "cfda2965d282afc2": ["Gren: ", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["Skapa ny ref ”", { "i": 1, "v": "v" }, "”"],
+   "d4b2f7ee5a355f8b": "Arbetsyta",
+   "52fe31800606ec22": "Lägg till på en annan dator",
+@@ -3870,7 +3874,13 @@
+   "172d26ad9ab3c6e3": ["Kunde inte ta bort ", ["path"], ". ", ["message"]],
+   "397b79de870fa784": "Fäste 1 tråd",
+   "f61766fb193b1c87": "Det gick inte att ångra lossningen",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "Det gick inte att ångra markeringen som klar",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "Ta bort tråden ”den här tråden”?",
+   "73ea724d46b688d0": "Sidofältet visas",
+   "1ed74c01ee24f8c4": "Sidofältet är dolt",
+diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
+index 49e2ffd2b3..286400deda 100644
+--- a/apps/web/src/i18n/translations/zh.json
++++ b/apps/web/src/i18n/translations/zh.json
+@@ -2037,6 +2037,8 @@
+   "b1c1e5a7e24221a9": ["上一个工作树（", ["branch"], "）"],
+   "f21a2cf51b1d4f5b": "上一个工作树",
+   "08313078e159e90b": "选择引用",
++  "42935b6918a41978": [["name"], " from ", ["branch"], " (remote)"],
++  "3683963f5e26005b": [["name"], " from ", ["branch"]],
+   "f652df7b3176c9d3": ["基于 ", ["branch"], "（远程）"],
+   "26219f91e1ed3059": ["基于 ", ["branch"]],
+   "3751256d2cd6d469": "复制完整路径",
+@@ -2065,6 +2067,8 @@
+   "ea8f9e590847b239": "创建并切换引用失败。",
+   "a4a93c4de965adfb": ["检出 ", ["term", "select", { "cr": "change request", "mr": "MR", "other": "PR" }]],
+   "cfda2965d282afc2": ["分支：", ["branch"]],
++  "3a8a3408bfc9e44f": ["New branch \"", { "i": 1, "v": "v" }, "\" from ", { "i": 2, "v": "v" }],
++  "bc6e3fa4c6efacf1": ["New branch \"", { "i": 1, "v": "v" }, "\""],
+   "56e37d3423dd9ed7": ["创建新引用“", { "i": 1, "v": "v" }, "”"],
+   "d4b2f7ee5a355f8b": "工作区",
+   "52fe31800606ec22": "添加到另一台机器",
+@@ -3221,7 +3225,13 @@
+   "172d26ad9ab3c6e3": ["无法移除 ", ["path"], "。", ["message"]],
+   "397b79de870fa784": "已置顶 1 个会话",
+   "f61766fb193b1c87": "无法撤销取消置顶",
++  "ba5d464399d0e3e2": ["Could not remove ", ["path"]],
++  "6834025c038f028b": "Remove anyway",
++  "225f63cc671bcdde": ["Removed ", ["path"], ", but the thread still points at it"],
++  "a806f895cde5a226": "Worktree removed, but Git status refresh failed",
++  "6de5c6209ed9171a": "Worktree removed",
+   "94a54b6af4ff09a7": "无法撤销“搞定”",
++  "b16288ec2304674f": ["Could not offer to remove ", ["path"]],
+   "d87195520fdeccd9": "删除会话“此会话”？",
+   "73ea724d46b688d0": "侧边栏已显示",
+   "1ed74c01ee24f8c4": "侧边栏已隐藏",
 diff --git a/apps/web/src/worktreeCleanup.test.ts b/apps/web/src/worktreeCleanup.test.ts
-index 76256b38..2c85fdba 100644
+index e12630ca90..a8c7487191 100644
 --- a/apps/web/src/worktreeCleanup.test.ts
 +++ b/apps/web/src/worktreeCleanup.test.ts
-@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
-
+@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
+ 
  import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "./types";
  import { makeThreadFixture } from "./test-fixtures";
 -import { getOrphanedWorktreePathForThread } from "./worktreeCleanup";
 +import { getOrphanedWorktreePathForThread, resolveWorktreeRemovalOffer } from "./worktreeCleanup";
-
+ 
  const localEnvironmentId = EnvironmentId.make("environment-local");
-
-@@ -89,3 +89,85 @@ describe("getOrphanedWorktreePathForThread", () => {
+ 
+@@ -112,3 +112,96 @@ describe("getOrphanedWorktreePathForThread", () => {
      expect(result).toBe("/tmp/repo/worktrees/feature-a");
    });
  });
@@ -1752,6 +2208,17 @@ index 76256b38..2c85fdba 100644
 +    ).toBeNull();
 +  });
 +
++  it("offers nothing when a project lives inside the worktree", () => {
++    expect(
++      resolveWorktreeRemovalOffer({
++        threads: soleOwner,
++        threadId,
++        projectCwd: "/home/me/repo",
++        projects: [{ workspaceRoot: "/home/me/repo--feature/packages/app" }],
++      }),
++    ).toBeNull();
++  });
++
 +  it("offers nothing without a project to remove the worktree from", () => {
 +    expect(
 +      resolveWorktreeRemovalOffer({ threads: soleOwner, threadId, projectCwd: null }),
@@ -1759,10 +2226,10 @@ index 76256b38..2c85fdba 100644
 +  });
 +});
 diff --git a/apps/web/src/worktreeCleanup.ts b/apps/web/src/worktreeCleanup.ts
-index 1c2a4bb1..5231411a 100644
+index ff8c31d4f6..c737eda41f 100644
 --- a/apps/web/src/worktreeCleanup.ts
 +++ b/apps/web/src/worktreeCleanup.ts
-@@ -40,3 +40,34 @@ export function formatWorktreePathForDisplay(worktreePath: string): string {
+@@ -44,3 +44,35 @@ export function formatWorktreePathForDisplay(worktreePath: string): string {
    const lastPart = parts[parts.length - 1]?.trim() ?? "";
    return lastPart.length > 0 ? lastPart : trimmed;
  }
@@ -1780,6 +2247,7 @@ index 1c2a4bb1..5231411a 100644
 +  >;
 +  threadId: ThreadShell["id"];
 +  projectCwd: string | null;
++  projects?: ReadonlyArray<Pick<Project, "workspaceRoot">>;
 +}): WorktreeRemovalOffer | null {
 +  // Settled and archived threads are done with it, or the last of several to settle is never offered.
 +  const occupants = input.threads.filter(
@@ -1787,7 +2255,7 @@ index 1c2a4bb1..5231411a 100644
 +      thread.id === input.threadId ||
 +      (thread.archivedAt === null && thread.settledOverride !== "settled"),
 +  );
-+  const worktreePath = getOrphanedWorktreePathForThread(occupants, input.threadId);
++  const worktreePath = getOrphanedWorktreePathForThread(occupants, input.threadId, input.projects);
 +  if (!worktreePath || !input.projectCwd) {
 +    return null;
 +  }

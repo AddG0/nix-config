@@ -197,7 +197,7 @@
     # MT7927 (Filogic 380) Wi-Fi 7 driver patches + firmware, for demon's X870E
     # Hero; consumed by hosts/nixos/demon/mt7927.nix.
     mt7927-driver = {
-      url = "github:jetm/mediatek-mt7927-dkms/05614ebc5dec99daef52098ab25b18d53473a936";
+      url = "github:jetm/mediatek-mt7927-dkms/947f133f739eb177cfa127f8a962e1f1d919100f";
       flake = false;
     };
 

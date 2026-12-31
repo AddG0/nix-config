@@ -9,8 +9,8 @@ _: _final: prev: let
   glassTintAnchor = "color-mix(in srgb, var(--background) var(--glass-opacity), transparent)";
   glassTintPatch = "var(--popover)";
   # dropdown-glass: menus, dropdowns and toasts.
-  dropdownTintAnchor = "  background: color-mix(\n    in srgb,\n    var(--popover) 18%,\n    color-mix(in srgb, var(--popover) var(--glass-opacity), transparent)\n  );";
-  dropdownTintPatch = "  background: var(--popover);";
+  dropdownTintAnchor = "  background: color-mix(\n    in srgb,\n    var(--dropdown-glass-surface) 18%,\n    color-mix(in srgb, var(--dropdown-glass-surface) var(--glass-opacity), transparent)\n  );";
+  dropdownTintPatch = "  background: var(--dropdown-glass-surface);";
   # The composer card floats over the messages; its backdrop blur doesn't take in the transparent window.
   composerAnchor = "bg-(--chat-composer-glass-surface)/(--glass-opacity)";
   composerPatch = "bg-(--chat-composer-glass-surface)";

@@ -1,73 +1,20 @@
-# Resolves ssh-alias remotes with `ssh -G` so MR links and the provider registry see the real host; drop once t3code does. Patched in `unwrapped`: see README.md.
+# Resolves ssh-alias remotes with `ssh -G` so MR links and the provider registry see the real host; drop once t3code resolves more than the identity key. Patched in `unwrapped`: see README.md.
 _: _final: prev: let
   inherit (prev.lib) escapeShellArg;
 
-  hostCanonicalizerAnchor = "const resolveRepositoryIdentityFromCacheKey = Effect.fn(";
-  hostCanonicalizerPatch = builtins.concatStringsSep "\n" [
-    "/** `ssh -G` prints one lowercased `key value` line per resolved option. */"
-    "const SSH_RESOLVED_HOSTNAME = /^hostname (\\S+)$/mu;"
-    "const SCP_STYLE_REMOTE = /^([a-zA-Z0-9._-]+@)([^:/\\s]+)(:[^/\\s]+(?:\\/[^/\\s]+)+)$/u;"
-    ""
-    "/**"
-    " * The hostname behind a remote's ssh alias, or the remote untouched. Git resolves the alias"
-    " * at transport time and leaves it in `.git/config`, so every identity derived from the"
-    " * remote inherits a host no provider recognises."
-    " */"
-    "const canonicalizeRemoteHost = Effect.fn(\"RepositoryIdentityResolver.canonicalizeRemoteHost\")("
-    "  function* ("
-    "    remoteUrl: string,"
-    "  ): Effect.fn.Return<string, never, ProcessRunner.ProcessRunner> {"
-    "    const trimmed = remoteUrl.trim();"
-    "    const scp = SCP_STYLE_REMOTE.exec(trimmed);"
-    "    let url: URL | null = null;"
-    "    if (scp === null) {"
-    "      try {"
-    "        const parsed = new URL(trimmed);"
-    "        if (parsed.protocol === \"ssh:\") url = parsed;"
-    "      } catch {"
-    "        return remoteUrl;"
-    "      }"
-    "    }"
-    "    const alias = scp?.[2] ?? url?.hostname;"
-    "    if (alias === undefined || alias.length === 0) return remoteUrl;"
-    ""
-    "    const processRunner = yield* ProcessRunner.ProcessRunner;"
-    "    const result = yield* processRunner"
-    "      .run({ command: \"ssh\", args: [\"-G\", alias], timeoutBehavior: \"timedOutResult\" })"
-    "      .pipe(Effect.option);"
-    "    // No ssh, no answer, or an alias that resolves to itself: the remote stands as written."
-    "    if (result._tag === \"None\" || result.value.code !== 0) return remoteUrl;"
-    "    const hostname = SSH_RESOLVED_HOSTNAME.exec(result.value.stdout)?.[1];"
-    "    if (hostname === undefined || hostname.toLowerCase() === alias.toLowerCase()) {"
-    "      return remoteUrl;"
-    "    }"
-    "    if (scp !== null) return `\${scp[1]}\${hostname}\${scp[3]}`;"
-    "    if (url === null) return remoteUrl;"
-    "    url.hostname = hostname;"
-    "    return url.toString();"
-    "  },"
-    ");"
-    ""
-    hostCanonicalizerAnchor
-  ];
-
+  # Upstream resolves the alias only for the identity key; MR matching and the provider read remoteUrl.
   identityRemoteAnchor = builtins.concatStringsSep "\n" [
-    "  const remote = pickPrimaryRemote(remotes);"
-    "  return remote"
-    "    ? buildRepositoryIdentity({"
-    "        ...remote,"
-    "        originUrl: remotes.get(\"origin\"),"
-    "        rootPath: cacheKey.rootPath,"
-    "      })"
-    "    : null;"
+    "  return buildRepositoryIdentity({"
+    "    ...remote,"
+    "    keyUrl,"
+    "    originUrl,"
   ];
   identityRemotePatch = builtins.concatStringsSep "\n" [
-    "  const remote = pickPrimaryRemote(remotes);"
-    "  if (remote === null) return null;"
-    "  const remoteUrl = yield* canonicalizeRemoteHost(remote.remoteUrl);"
-    "  const origin = remotes.get(\"origin\");"
-    "  const originUrl = origin === undefined ? undefined : yield* canonicalizeRemoteHost(origin);"
-    "  return buildRepositoryIdentity({ ...remote, remoteUrl, originUrl, rootPath: cacheKey.rootPath });"
+    "  return buildRepositoryIdentity({"
+    "    ...remote,"
+    "    remoteUrl: keyUrl,"
+    "    keyUrl,"
+    "    originUrl: originUrl === undefined ? undefined : originKeyUrl,"
   ];
 
   driverImportAnchor = "import * as NodeBuffer from \"node:buffer\";";
@@ -143,7 +90,6 @@ in {
         (old.postPatch or "")
         + ''
           substituteInPlace apps/server/src/project/RepositoryIdentityResolver.ts \
-            --replace-fail ${escapeShellArg hostCanonicalizerAnchor} ${escapeShellArg hostCanonicalizerPatch} \
             --replace-fail ${escapeShellArg identityRemoteAnchor} ${escapeShellArg identityRemotePatch}
           substituteInPlace apps/server/src/vcs/GitVcsDriver.ts \
             --replace-fail ${escapeShellArg driverImportAnchor} ${escapeShellArg driverImportPatch} \

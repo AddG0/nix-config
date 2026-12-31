@@ -8,16 +8,16 @@
 }: let
   kernel = config.boot.kernelPackages.kernel;
 
-  # Clang from the kernel's own nixpkgs — same-version drift breaks objtool.
+  # Clang from the kernel's own nixpkgs at the kernel's major — same-version drift breaks objtool.
   cachyosLlvm =
     inputs.nix-cachyos-kernel.inputs.nixpkgs.legacyPackages
-    .${pkgs.stdenv.hostPlatform.system}.llvmPackages_21;
+    .${pkgs.stdenv.hostPlatform.system}."llvmPackages_${lib.versions.major kernel.stdenv.cc.version}";
 
   # Mainline version whose mt76 source jetm's patches apply onto.
-  mt76Kver = "7.2";
+  mt76Kver = "7.4";
   kernelSrc = pkgs.fetchurl {
     url = "mirror://kernel/linux/kernel/v7.x/linux-${mt76Kver}.tar.xz";
-    hash = "sha256-+f7z0UwN9TgZAm9L50RZg1wqCw3L9bW72eoZ8IKUArM=";
+    hash = "sha256-WeSkSScQEgwru7QwiiMBN9QOXDrd/aZW70QxU/AsXbY=";
   };
 
   # A fixed-output derivation, as ASUS signs an expiring CDN URL fetchurl can't produce; if ASUS pulls the file, `nix store add-file` a saved copy.
@@ -54,10 +54,10 @@
         "$base?model=$model&Signature=$sig&Expires=$exp&Key-Pair-Id=$kid"
     '';
 
-  # FLAKE-UPDATE: drop this module once linux-firmware ships mediatek/mt7927/* and the four mt7927-wifi-*.patch land upstream.
+  # FLAKE-UPDATE: drop this module once linux-firmware ships mediatek/mt7927/BT_RAM_CODE_MT6639_2_1_hdr.bin and the four mt7927-wifi-*.patch land upstream.
   mt7927 = pkgs.stdenv.mkDerivation {
     pname = "mt7927-mt76";
-    version = "2.14-${kernel.modDirVersion}";
+    version = "2.19-${kernel.modDirVersion}";
     src = inputs.mt7927-driver;
 
     # Unwrapped clang — cc-wrapper's --target/-nostdlibinc fight kbuild's own.
@@ -81,8 +81,9 @@
       mkdir -p _build/mt76/compat/include/linux/soc/airoha
       cp "$src"/compat-airoha-offload.h \
         _build/mt76/compat/include/linux/soc/airoha/airoha_offload.h
+      cp "$src"/compat-devm-obj.h _build/mt76/compat/include/mt76-devm-obj.h
 
-      python3 "$src"/extract_firmware.py ${driverZip} _build/firmware
+      python3 "$src"/extract_firmware.py --bluetooth-only ${driverZip} _build/firmware
 
       kdir=${kernel.dev}/lib/modules/${kernel.modDirVersion}/build
       llvm=$(grep -qs '^CONFIG_CC_IS_CLANG=y' "$kdir/.config" && echo LLVM=1 || true)
@@ -99,9 +100,8 @@
       # aggregateModules needs each module's .ko.cer, which only Kbuild's modules_install would sign out.
       find "$inst" -name '*.ko' -exec kmodigest {} \;
 
-      fw=$out/lib/firmware/mediatek/mt7927
-      install -dm755 "$fw"
-      install -m644 _build/firmware/*.bin "$fw/"
+      # Wi-Fi blobs come from linux-firmware; ours, from the ASUS ZIP, would shadow its newer ones.
+      install -Dm644 -t $out/lib/firmware/mediatek/mt7927 _build/firmware/BT_RAM_CODE_MT6639_2_1_hdr.bin
       runHook postInstall
     '';
 

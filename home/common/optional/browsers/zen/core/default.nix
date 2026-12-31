@@ -58,6 +58,9 @@ in {
         "accessibility.warn_on_browsewithcaret" = false;
       };
 
+      # Zen 1.25 sends links from other apps to Little Zen when this is unset.
+      spaceRouting.defaultExternalRoute = "most-recent-space";
+
       userContent = ''
         @-moz-document url-prefix("http") {
           body, button, input, select, textarea {
