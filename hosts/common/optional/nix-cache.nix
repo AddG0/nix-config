@@ -19,6 +19,57 @@
   awsCredentialsPath = "${rootHome}/.aws/credentials";
 
   nixCacheSops = "${inputs.nix-secrets}/global/nix-cache.yaml";
+
+  qbh = config.services.queued-build-hook;
+
+  # Pauses uploads exactly while GameMode has a client: idle scheduling yields CPU, not heat or uplink bandwidth.
+  gamePause = pkgs.writeShellApplication {
+    name = "queued-build-cache-game-pause";
+    runtimeInputs = [pkgs.glib pkgs.gnugrep qbh.package];
+    text = ''
+      socket="${qbh.controlSocketPath}"
+
+      game_active() {
+        local out
+        out=$(gdbus call --session \
+          --dest com.feralinteractive.GameMode \
+          --object-path /com/feralinteractive/GameMode \
+          --method org.freedesktop.DBus.Properties.Get \
+          com.feralinteractive.GameMode ClientCount 2>/dev/null) || return 1
+        # gdbus prints the variant between angle brackets, e.g. "(<2>,)".
+        [[ "$out" =~ \<([0-9]+)\> ]] && [ "''${BASH_REMATCH[1]}" -gt 0 ]
+      }
+
+      last=""
+      reconcile() {
+        local want
+        if game_active; then want=paused; else want=running; fi
+        if [ "$want" = "$last" ]; then return 0; fi
+        last="$want"
+        if [ "$want" = paused ]; then
+          if queued-build-hook pause --socket "$socket"; then
+            echo "game active — paused cache uploads"
+          else
+            echo "warning: failed to pause cache uploads via $socket" >&2
+          fi
+        else
+          if queued-build-hook resume --socket "$socket"; then
+            echo "no game running — resumed cache uploads"
+          else
+            echo "warning: failed to resume cache uploads via $socket" >&2
+          fi
+        fi
+      }
+
+      # Catch a game already running, then wake on ClientCount changes and on gamemoded restarts, which reset it silently.
+      reconcile
+      gdbus monitor --session \
+        --dest com.feralinteractive.GameMode \
+        --object-path /com/feralinteractive/GameMode 2>/dev/null \
+        | grep --line-buffered -E 'PropertiesChanged.*ClientCount|is owned by|does not have an owner' \
+        | while IFS= read -r _; do reconcile; done
+    '';
+  };
 in {
   imports = [
     inputs.queued-build-hook.nixosModules.queued-build-hook
@@ -54,9 +105,27 @@ in {
       };
     };
 
-    systemd.tmpfiles.rules = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [
-      "d ${rootHome}/.aws 0700 root root -"
-    ];
+    systemd = {
+      tmpfiles.rules = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [
+        "d ${rootHome}/.aws 0700 root root -"
+      ];
+
+      # Every user session runs one; they share the gamemode-owned control socket.
+      user.services.queued-build-cache-game-pause = lib.mkIf config.programs.gamemode.enable {
+        description = "Pause nix binary-cache uploads while a game is running";
+        after = ["graphical-session.target"];
+        partOf = ["graphical-session.target"];
+        wantedBy = ["graphical-session.target"];
+        serviceConfig = {
+          ExecStart = lib.getExe gamePause;
+          # Never leave uploads parked after logout; timeout so a daemon already gone can't stall teardown.
+          ExecStopPost = "${pkgs.coreutils}/bin/timeout 8 ${lib.getExe' qbh.package "queued-build-hook"} resume --socket ${qbh.controlSocketPath}";
+          # A session-bus hiccup can end gdbus monitor cleanly, which would silently stop the pause.
+          Restart = "always";
+          RestartSec = 5;
+        };
+      };
+    };
 
     system.activationScripts.nixCacheAwsDir = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       text = ''
@@ -86,12 +155,7 @@ in {
       # nothing dropped. No busctl polling, no dispatcher script.
       pauseOnMetered = config.networking.networkmanager.enable;
 
-      # Control-only socket (pause/resume/status, never enqueue) driven by the
-      # per-user queued-build-cache-game-pause service to stop hogging bandwidth
-      # while a game runs. Path must match that service
-      # (home/common/optional/gaming/queued-build-cache-pause.nix). Group-owned by
-      # `gamemode` — the set of users allowed to game — so any gamer's session can
-      # pause; `others` get nothing (0660) and the daemon refuses Enqueue here.
+      # Control-only socket for queued-build-cache-game-pause; gamemode-owned so any gamer's session can pause.
       controlSocketPath = lib.mkIf config.programs.gamemode.enable "/var/lib/nix/queued-build-hook-control.sock";
       controlSocketGroup = lib.mkIf config.programs.gamemode.enable "gamemode";
 

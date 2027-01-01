@@ -38,7 +38,6 @@ in {
       epic-games-launcher
       minecraft
       nitrox
-      queued-build-cache-pause
       r2modman
       rocket-league
     ])
