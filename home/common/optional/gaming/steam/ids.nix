@@ -42,6 +42,7 @@
   "007-first-light" = 3768760;
   mini-motorways = 1127500;
   fnaf-security-breach = 747660;
+  party-animals = 1260320;
 
   # VR
   steamvr = 250820;
